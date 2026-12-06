@@ -73,6 +73,14 @@ Thumbs.db
 traces.jsonl
 *.trace
 
+# NBA local journal, locks, cursor, raw provider captures
+data/nba/prospective/
+
+# Frontend dependencies and offline outputs
+research-client/node_modules/
+artifacts/
+benchmarks/
+
 # Temporary files
 *.tmp
 *.temp

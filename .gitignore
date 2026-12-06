@@ -11,6 +11,7 @@ downloads/
 eggs/
 .eggs/
 lib/
+!research-client/lib/
 lib64/
 parts/
 sdist/
@@ -68,3 +69,12 @@ Thumbs.db
 *.sqlite3
 traces.jsonl
 *.trace
+
+# NBA local journal, cursor, locks, pids, launchd logs, raw provider captures
+data/nba/prospective/
+
+# Benchmark run outputs (keep frozen baseline tracked)
+artifacts/benchmarks/phase3c_latest.json
+artifacts/benchmarks/phase3c_latest.md
+artifacts/benchmarks/*_live.json
+artifacts/benchmarks/*_live.md
