@@ -6,6 +6,5 @@ import { GameScreen } from "@/components/GameScreen";
 export default function GamePage() {
   const params = useParams<{ id: string }>();
   const gameId = typeof params.id === "string" ? params.id : "";
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  return <GameScreen gameId={gameId} timeZone={timeZone} />;
+  return <GameScreen gameId={gameId} />;
 }

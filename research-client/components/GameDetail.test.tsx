@@ -203,6 +203,73 @@ describe("NBA game detail", () => {
     expect(document.querySelector('[data-classification="closing"]')).toBeNull();
   });
 
+  it("pins the executable Kalshi pair first and sinks older unmatched placeholders", async () => {
+    const base = view();
+    const live = base.kalshi[0];
+    base.kalshi = [
+      {
+        ...live,
+        ticker: null,
+        yes_team_id: null,
+        status: "kalshi_unmatched",
+        window: "before_window",
+        yes_bid: null,
+        yes_ask: null,
+        no_bid: null,
+        no_ask: null,
+        yes_ask_size: null,
+        no_ask_size: null,
+        last_trade_yes: null,
+        last_trade_at: null,
+        observed_at: "2026-12-02T10:00:00Z",
+        executable: false,
+      },
+      {
+        ...live,
+        ticker: "KXNBAGAME-26DEC03UTAPOR-UTA",
+        yes_team_id: "uta",
+        window: "before_window",
+        observed_at: "2026-12-03T19:52:55Z",
+        executable: false,
+      },
+      live,
+    ];
+    render(<GameScreen gameId="0022600340" timeZone={ZONE} load={() => Promise.resolve(jsonResponse(base))} />);
+    await waitFor(() => expect(screen.getByTestId("kalshi")).toBeInTheDocument());
+    const rows = within(screen.getByTestId("kalshi")).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.getAttribute("data-executable"))).toEqual(["true", "false", "false"]);
+    expect(rows[0]).toHaveTextContent("KXNBAGAME-26DEC03UTAPOR-POR");
+    expect(rows[0]).toHaveTextContent("Executable");
+    expect(rows[0]).not.toHaveTextContent("Not executable");
+    expect(rows[1]).toHaveTextContent("KXNBAGAME-26DEC03UTAPOR-UTA");
+    expect(rows[1]).toHaveTextContent("Not executable");
+    expect(rows[2]).toHaveTextContent("Unmatched contract");
+    expect(within(screen.getByTestId("kalshi")).getAllByText("Executable")).toHaveLength(1);
+  });
+
+  it("shows the slate date in the header and links back to that slate", async () => {
+    render(<GameScreen gameId="0022600340" timeZone={ZONE} load={() => Promise.resolve(jsonResponse(view()))} />);
+    await waitFor(() => expect(screen.getByTestId("game-detail")).toBeInTheDocument());
+    expect(screen.getByTestId("header-date")).toHaveTextContent("Thu, Dec 3, 2026");
+    expect(screen.getByRole("link", { name: "NBA Market Edge" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /Dec 3 slate/ })).toHaveAttribute("href", "/?date=2026-12-03");
+  });
+
+  it("names the HTTP status and message when the game cannot be loaded", async () => {
+    const { unmount } = render(
+      <GameScreen
+        gameId="0022609999"
+        timeZone={ZONE}
+        load={() => Promise.resolve(jsonResponse({ detail: "Game 0022609999 is not stored." }, 404))}
+      />,
+    );
+    expect(await screen.findByTestId("game-error")).toHaveTextContent("HTTP 404: Game 0022609999 is not stored.");
+    unmount();
+    render(<GameScreen gameId="0022609999" timeZone={ZONE} load={() => Promise.reject(new Error("fetch failed"))} />);
+    expect(await screen.findByTestId("game-error")).toHaveTextContent("Network error: fetch failed");
+  });
+
   it("renders an explicit empty market state", async () => {
     const empty = view();
     empty.markets.moneylines = [];

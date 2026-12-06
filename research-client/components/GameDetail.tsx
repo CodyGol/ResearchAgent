@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { Moneyline, MovementPoint, NbaGameView, RecentGame, TeamSide } from "@/lib/nbaGame";
+import { formatShortDate, orderKalshi, slateDate } from "@/lib/nbaMarket";
 
 function american(value: number | null | undefined): string {
   if (value == null) return "—";
@@ -128,10 +130,17 @@ function movementLabel(point: MovementPoint): string {
 export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: string }) {
   const included = view.markets.moneylines.filter((book) => book.included_in_consensus);
   const latest = latestOutside(view);
+  const kalshi = orderKalshi(view.kalshi);
   const consensus = view.markets.consensus;
   return (
     <article className="mx-auto max-w-5xl space-y-8 px-4 py-8" data-testid="game-detail">
       <header>
+        <Link
+          href={`/?date=${slateDate(view.game)}`}
+          className="mb-3 inline-block text-sm text-stone-500 hover:text-stone-900"
+        >
+          ← {formatShortDate(slateDate(view.game))} slate
+        </Link>
         <p className="text-sm uppercase tracking-wide text-stone-500">Official game {view.game.official_game_id}</p>
         <h1 className="mt-1 text-3xl font-semibold">
           {view.game.away_name} at {view.game.home_name}
@@ -201,7 +210,7 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
           </div>
           <div>
             <dt className="text-stone-500">Sportsbook consensus</dt>
-            <dd data-testid="consensus">
+            <dd data-testid="consensus" className="tabular-nums">
               {consensus.available
                 ? `Home ${consensus.home_probability} · Away ${consensus.away_probability}`
                 : consensus.reason}
@@ -237,10 +246,26 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
         {view.kalshi.length === 0 ? (
           <p className="mt-2 text-sm text-stone-500">No Kalshi order book is stored for this game.</p>
         ) : (
-          <ul className="mt-3 space-y-3">
-            {view.kalshi.map((contract) => (
-              <li key={`${contract.ticker}-${contract.observed_at}`} className="rounded-lg border border-stone-200 bg-white p-3 text-sm">
-                <p className="font-medium">{contract.ticker ?? "Unmatched contract"} · {contract.window} · {contract.status}</p>
+          <ul className="mt-3 space-y-3 tabular-nums">
+            {kalshi.map((contract) => (
+              <li
+                key={`${contract.ticker}-${contract.observed_at}`}
+                data-executable={contract.executable}
+                className={`rounded-lg border p-3 text-sm ${
+                  contract.executable ? "border-emerald-300 bg-emerald-50/40" : "border-stone-200 bg-white text-stone-700"
+                }`}
+              >
+                <p className="font-medium">
+                  {contract.ticker ?? "Unmatched contract"} · {contract.window} · {contract.status}
+                  {contract.yes_team_id ? ` · YES ${contract.yes_team_id.toUpperCase()}` : ""}
+                  {contract.executable ? (
+                    <span className="ml-2 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-medium text-white">Executable</span>
+                  ) : (
+                    <span className="ml-2 rounded-full bg-stone-200 px-2 py-0.5 text-xs font-medium text-stone-600">
+                      Not executable
+                    </span>
+                  )}
+                </p>
                 {contract.window !== "inside" && contract.yes_ask ? (
                   <p>Latest observed book · outside window · manual snapshot. Not an in-window comparison.</p>
                 ) : null}
@@ -258,7 +283,7 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
         <h2 className="text-xl font-semibold">Model reference</h2>
         <p className="mt-1 text-sm">{view.model.label}</p>
         {view.model.available ? (
-          <p className="mt-2">
+          <p className="mt-2 tabular-nums">
             {view.model.version} home {view.model.home_probability} · away {view.model.away_probability}
           </p>
         ) : (

@@ -1,8 +1,9 @@
-"use client";
+import { redirect } from "next/navigation";
+import { isDateKey } from "@/lib/nbaMarket";
 
-import { GameSlateScreen } from "@/components/GameSlateScreen";
-
-export default function GamesPage() {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  return <GameSlateScreen timeZone={timeZone} />;
+/** The slate lives at `/`. This route keeps old links working and preserves `?date=`. */
+export default async function GamesPage({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
+  const { date } = await searchParams;
+  const requested = Array.isArray(date) ? date[0] : date;
+  redirect(isDateKey(requested) ? `/?date=${requested}` : "/");
 }

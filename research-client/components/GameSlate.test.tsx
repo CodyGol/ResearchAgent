@@ -1,35 +1,23 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { GameSlate } from "@/components/GameSlate";
 import { GameSlateScreen } from "@/components/GameSlateScreen";
 import type { NbaSlate, SlateGame } from "@/lib/nbaSlate";
 
-const ZONE = "America/New_York";
+const ZONE = "America/Los_Angeles";
 
-function game(overrides: Partial<SlateGame> = {}): SlateGame {
-  return {
-    official_game_id: "0022601202",
-    league_date: "2026-12-04",
-    tipoff: "2026-12-05T00:00:00Z",
-    status: "scheduled",
-    season_type: "Regular Season",
-    away: team("bos", "BOS", "Boston Celtics", 12, 7),
-    home: team("atl", "ATL", "Atlanta Hawks", null, null, false),
-    home_score: null,
-    away_score: null,
-    market: {
-      freshness: "unavailable",
-      observed_at: null,
-      consensus_home: null,
-      consensus_away: null,
-      book_count: 0,
-      kalshi_home_ask: null,
-      kalshi_away_ask: null,
-      kalshi_observed_at: null,
-    },
-    ...overrides,
-  };
-}
+type Market = SlateGame["market"];
+
+const NO_MARKET: Market = {
+  freshness: "unavailable",
+  observed_at: null,
+  consensus_home: null,
+  consensus_away: null,
+  book_count: 0,
+  kalshi_home_ask: null,
+  kalshi_away_ask: null,
+  kalshi_observed_at: null,
+};
 
 function team(
   id: string,
@@ -53,6 +41,36 @@ function team(
   };
 }
 
+function game(overrides: Partial<SlateGame> = {}): SlateGame {
+  return {
+    official_game_id: "0022601202",
+    league_date: "2026-12-06",
+    tipoff: "2026-12-06T20:30:00Z",
+    status: "scheduled",
+    season_type: "Regular Season",
+    away: team("bos", "BOS", "Boston Celtics", 12, 7),
+    home: team("atl", "ATL", "Atlanta Hawks", null, null, false),
+    home_score: null,
+    away_score: null,
+    market: NO_MARKET,
+    ...overrides,
+  };
+}
+
+function inWindow(overrides: Partial<Market> = {}): Market {
+  return {
+    freshness: "in_window",
+    observed_at: "2026-12-06T20:12:00Z",
+    consensus_home: "0.60000000",
+    consensus_away: "0.40000000",
+    book_count: 9,
+    kalshi_home_ask: "0.6600",
+    kalshi_away_ask: "0.3600",
+    kalshi_observed_at: "2026-12-06T20:12:00Z",
+    ...overrides,
+  };
+}
+
 function slate(games: SlateGame[], refreshEnabled = true): NbaSlate {
   return {
     refresh_enabled: refreshEnabled,
@@ -69,84 +87,134 @@ function slate(games: SlateGame[], refreshEnabled = true): NbaSlate {
   };
 }
 
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-describe("NBA games slate", () => {
-  it("filters upcoming and completed games, formats local time, and links to the game", async () => {
-    const body = slate([
-      game(),
-      game({
-        official_game_id: "0022600340",
-        league_date: "2026-12-03",
-        tipoff: "2026-12-04T03:00:00Z",
-        status: "final",
-        away: team("uta", "UTA", "Utah Jazz", 5, 17),
-        home: team("por", "POR", "Portland Trail Blazers", 14, 7),
-        home_score: 118,
-        away_score: 109,
-        market: {
-          freshness: "in_window",
-          observed_at: "2026-12-04T02:44:50Z",
-          consensus_home: "0.77617368",
-          consensus_away: "0.22382632",
-          book_count: 9,
-          kalshi_home_ask: "0.7900",
-          kalshi_away_ask: "0.2200",
-          kalshi_observed_at: "2026-12-04T02:44:50Z",
-        },
-      }),
-      game({
-        official_game_id: "0022600337",
-        status: "final",
-        away: team("was", "WAS", "Washington Wizards", 3, 16),
-        home: team("mia", "MIA", "Miami Heat", 12, 8),
-        market: {
-          freshness: "outside_window",
-          observed_at: "2026-12-03T19:52:55Z",
-          consensus_home: null,
-          consensus_away: null,
-          book_count: 0,
-          kalshi_home_ask: null,
-          kalshi_away_ask: null,
-          kalshi_observed_at: null,
-        },
-      }),
-    ]);
-    render(<GameSlateScreen timeZone={ZONE} load={() => Promise.resolve(jsonResponse(body))} />);
+/** Dec 5 (ET) game, two Dec 6 (ET) games including one that tips after midnight UTC, and a Dec 7 game. */
+function week(): SlateGame[] {
+  return [
+    game({ official_game_id: "0022601201", league_date: "2026-12-05", tipoff: "2026-12-06T00:30:00Z" }),
+    game({ official_game_id: "0022601210", tipoff: "2026-12-06T20:30:00Z", market: inWindow() }),
+    game({
+      official_game_id: "0022601214",
+      tipoff: "2026-12-07T02:00:00Z",
+      away: team("okc", "OKC", "Oklahoma City Thunder", 15, 3),
+      home: team("den", "DEN", "Denver Nuggets", 11, 8),
+    }),
+    game({ official_game_id: "0022601220", league_date: "2026-12-07", tipoff: "2026-12-08T00:00:00Z" }),
+  ];
+}
+
+describe("NBA Market Edge slate", () => {
+  it("opens on the Dec 6 slate by Eastern tip-off date with a count header and tip-off times", async () => {
+    render(<GameSlateScreen timeZone={ZONE} load={() => Promise.resolve(jsonResponse(slate(week())))} />);
     await waitFor(() => expect(screen.getByTestId("game-slate")).toBeInTheDocument());
-    expect(screen.getByText(/Dec 4, 7:00 PM/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Boston Celtics at Atlanta Hawks/ })).toHaveAttribute("href", "/games/0022601202");
+    expect(screen.getByTestId("header-date")).toHaveTextContent("Sun, Dec 6, 2026");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sun, Dec 6, 2026");
+    expect(screen.getByTestId("game-count")).toHaveTextContent("2 games");
+    expect(screen.getByTestId("executable-count")).toHaveTextContent("1 with executable Kalshi books");
+    expect(screen.getByRole("link", { name: /Boston Celtics @ Atlanta Hawks/ })).toHaveAttribute("href", "/games/0022601210");
+    expect(screen.getByRole("link", { name: /Oklahoma City Thunder @ Denver Nuggets/ })).toBeInTheDocument();
+    expect(document.querySelectorAll('a[href^="/games/"]')).toHaveLength(2);
+    expect(screen.getByText(/12:30 PM PST/)).toBeInTheDocument();
+    expect(screen.getByText(/6:00 PM PST/)).toBeInTheDocument();
+  });
+
+  it("switches slate dates from the pill bar and from the keyboard arrows", async () => {
+    render(<GameSlateScreen timeZone={ZONE} load={() => Promise.resolve(jsonResponse(slate(week())))} />);
+    await waitFor(() => expect(screen.getByTestId("game-slate")).toBeInTheDocument());
+    const nav = screen.getByRole("navigation", { name: "Slate dates" });
+    expect(within(nav).getByRole("button", { name: "Sun, Dec 6, 2026" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(within(nav).getByRole("button", { name: "Sat, Dec 5, 2026" }));
+    expect(screen.getByTestId("game-count")).toHaveTextContent("1 game");
+    expect(screen.getByTestId("header-date")).toHaveTextContent("Sat, Dec 5, 2026");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next slate date" }));
+    expect(screen.getByTestId("header-date")).toHaveTextContent("Sun, Dec 6, 2026");
+    expect(window.location.search).toBe("?date=2026-12-06");
+  });
+
+  it("opens on a requested date", async () => {
+    render(<GameSlateScreen timeZone={ZONE} initialDate="2026-12-07" load={() => Promise.resolve(jsonResponse(slate(week())))} />);
+    await waitFor(() => expect(screen.getByTestId("header-date")).toHaveTextContent("Mon, Dec 7, 2026"));
+  });
+
+  it("shows consensus, executable ask, and edge side by side and highlights a wide gap", () => {
+    render(<GameSlate slate={slate([game({ market: inWindow() })])} timeZone={ZONE} initialDate="2026-12-06" />);
+    expect(screen.getByTestId("consensus-home")).toHaveTextContent("60.0%");
+    expect(screen.getByTestId("consensus-home")).toHaveTextContent("fair -150");
+    expect(screen.getByTestId("ask-home")).toHaveTextContent("66.0¢");
+    expect(screen.getByTestId("delta-home")).toHaveTextContent("+6.0 pp");
+    expect(screen.getByTestId("delta-home")).toHaveAttribute("data-highlight", "true");
+    expect(screen.getByTestId("delta-away")).toHaveTextContent("-4.0 pp");
+    expect(screen.getByTestId("delta-away")).toHaveAttribute("data-highlight", "true");
+    expect(screen.getByTestId("kalshi-state")).toHaveTextContent("Executable Kalshi book");
+  });
+
+  it("leaves a small gap unhighlighted", () => {
+    const market = inWindow({ kalshi_home_ask: "0.6100", kalshi_away_ask: "0.4100" });
+    render(<GameSlate slate={slate([game({ market })])} timeZone={ZONE} initialDate="2026-12-06" />);
+    expect(screen.getByTestId("delta-home")).toHaveTextContent("+1.0 pp");
+    expect(screen.getByTestId("delta-home")).toHaveAttribute("data-highlight", "false");
+  });
+
+  it("labels an in-window game without Kalshi asks and shows no edge", () => {
+    const market = inWindow({ kalshi_home_ask: null, kalshi_away_ask: null });
+    render(<GameSlate slate={slate([game({ market })])} timeZone={ZONE} initialDate="2026-12-06" />);
+    expect(screen.getByTestId("kalshi-state")).toHaveTextContent("No executable Kalshi book");
+    expect(screen.getByTestId("ask-home")).toHaveTextContent("—");
+    expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+    expect(screen.getByTestId("executable-count")).toHaveTextContent("0 with executable Kalshi books");
+  });
+
+  it("mutes an outside-window snapshot and computes no edge from it", () => {
+    const market: Market = {
+      ...NO_MARKET,
+      freshness: "outside_window",
+      observed_at: "2026-12-06T10:00:00Z",
+      latest_home: "0.61000000",
+      latest_away: "0.39000000",
+      latest_window: "before_window",
+      latest_kalshi_home_ask: "0.7000",
+      latest_kalshi_away_ask: "0.3200",
+    };
+    render(<GameSlate slate={slate([game({ market })])} timeZone={ZONE} initialDate="2026-12-06" />);
+    const state = screen.getByTestId("kalshi-state");
+    expect(state).toHaveAttribute("data-freshness", "outside_window");
+    expect(state).toHaveTextContent("Outside window");
+    expect(state).toHaveTextContent("not an in-window comparison");
+    expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+    expect(screen.getByTestId("delta-home")).toHaveAttribute("data-highlight", "false");
+    expect(screen.getByTestId("ask-home").firstElementChild).toHaveClass("text-stone-400");
+    expect(screen.getByTestId("executable-count")).toHaveTextContent("0 with executable Kalshi books");
+  });
+
+  it("shows No market for a game with no stored market rows", () => {
+    render(<GameSlate slate={slate([game()])} timeZone={ZONE} initialDate="2026-12-06" />);
     expect(screen.getByText("No market")).toBeInTheDocument();
     expect(screen.getByText(/Record unavailable/)).toBeInTheDocument();
     expect(screen.getByText(/B2B/)).toBeInTheDocument();
-    expect(screen.queryByText("0.77617368")).not.toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Completed" }));
-    expect(screen.getByRole("link", { name: /Utah Jazz at Portland Trail Blazers/ })).toHaveAttribute("href", "/games/0022600340");
-    expect(screen.getByText(/Consensus 0.77617368/)).toBeInTheDocument();
-    expect(screen.getByText(/Kalshi home 0.7900/)).toBeInTheDocument();
-    const outside = screen.getByText("Outside window");
-    expect(outside).toHaveAttribute("data-freshness", "outside_window");
-    expect(screen.queryByText("0.78775940")).not.toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search teams" }), { target: { value: "portland" } });
-    expect(screen.getByRole("link", { name: /Portland Trail Blazers/ })).toBeInTheDocument();
-    expect(screen.queryByText("Outside window")).not.toBeInTheDocument();
+  it("shows an empty Dec 6 state with a one-click link to the latest priced slate", () => {
+    const stored = [
+      game({ official_game_id: "0022600340", league_date: "2026-12-03", tipoff: "2026-12-04T03:00:00Z", market: inWindow() }),
+      game({ official_game_id: "0022600337", league_date: "2026-12-02", tipoff: "2026-12-03T00:00:00Z" }),
+    ];
+    render(<GameSlate slate={slate(stored)} timeZone={ZONE} />);
+    const empty = screen.getByTestId("slate-empty");
+    expect(empty).toHaveTextContent("No games loaded for Dec 6 yet — run refresh_nba_slate.py to populate");
+    expect(screen.getByTestId("game-count")).toHaveTextContent("0 games");
+    fireEvent.click(screen.getByTestId("latest-slate"));
+    expect(screen.getByTestId("header-date")).toHaveTextContent("Thu, Dec 3, 2026");
+    expect(screen.getByRole("link", { name: /Boston Celtics @ Atlanta Hawks/ })).toHaveAttribute("href", "/games/0022600340");
+    expect(screen.queryByTestId("slate-empty")).not.toBeInTheDocument();
   });
 
   it("confirms the credit, shows a loading state, then the refresh summary", async () => {
-    let release: (value: {
-      ok: boolean;
-      finals_added: number;
-      games_priced: number;
-      odds_credits_used: number;
-      credits_remaining: number;
-      last_refreshed_at: string;
-      warnings: string[];
-      errors: string[];
-    }) => void = () => {};
+    let release: (value: { ok: boolean; finals_added: number; games_priced: number; odds_credits_used: number; credits_remaining: number; last_refreshed_at: string; warnings: string[]; errors: string[] }) => void = () => {};
     const pending = new Promise<Parameters<typeof release>[0]>((resolve) => {
       release = resolve;
     });
@@ -170,45 +238,49 @@ describe("NBA games slate", () => {
     expect(screen.getByTestId("refresh-summary")).toHaveTextContent("Odds credits used 1");
   });
 
-  it("hides the refresh button when the backend reports a read-only deployment", () => {
+  it("hides the refresh button when the backend reports a read-only deployment or omits the flag", () => {
     const { unmount } = render(<GameSlate slate={slate([game()], false)} timeZone={ZONE} />);
     expect(screen.queryByRole("button", { name: "Refresh slate" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Upcoming" })).toBeInTheDocument();
     unmount();
     const missing = slate([game()]);
     delete missing.refresh_enabled;
     render(<GameSlate slate={missing} timeZone={ZONE} />);
     expect(screen.queryByRole("button", { name: "Refresh slate" })).not.toBeInTheDocument();
   });
+});
 
-  it("shows an outside-window snapshot beside the badge and leaves consensus empty", () => {
+describe("NBA slate load errors", () => {
+  it("names the HTTP status and the server message", async () => {
     render(
-      <GameSlate
-        slate={slate([
-          game({
-            status: "final",
-            market: {
-              freshness: "outside_window",
-              observed_at: "2026-12-03T19:52:55Z",
-              consensus_home: null,
-              consensus_away: null,
-              book_count: 0,
-              kalshi_home_ask: null,
-              kalshi_away_ask: null,
-              kalshi_observed_at: null,
-              latest_home: "0.61000000",
-              latest_away: "0.39000000",
-              latest_window: "before_window",
-            },
-          }),
-        ])}
+      <GameSlateScreen
         timeZone={ZONE}
+        load={() => Promise.resolve(jsonResponse({ error: "Backend responded 500" }, 502))}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Completed" }));
-    const line = screen.getByText(/Latest observed 0.61000000/);
-    expect(line).toHaveAttribute("data-freshness", "outside_window");
-    expect(line).toHaveTextContent("manual snapshot");
-    expect(screen.queryByText(/Consensus 0.61000000/)).not.toBeInTheDocument();
+    const panel = await screen.findByTestId("slate-error");
+    expect(panel).toHaveTextContent("HTTP 502: Backend responded 500");
+    expect(screen.getByRole("link", { name: "NBA Market Edge" })).toHaveAttribute("href", "/");
+  });
+
+  it("reads a FastAPI detail string and a plain-text body", async () => {
+    const { unmount } = render(
+      <GameSlateScreen timeZone={ZONE} load={() => Promise.resolve(jsonResponse({ detail: "Supabase unreachable" }, 503))} />,
+    );
+    expect(await screen.findByTestId("slate-error")).toHaveTextContent("HTTP 503: Supabase unreachable");
+    unmount();
+    render(
+      <GameSlateScreen timeZone={ZONE} load={() => Promise.resolve(new Response("upstream timeout", { status: 504 }))} />,
+    );
+    expect(await screen.findByTestId("slate-error")).toHaveTextContent("HTTP 504: upstream timeout");
+  });
+
+  it("reports a network failure and an unexpected body", async () => {
+    const { unmount } = render(
+      <GameSlateScreen timeZone={ZONE} load={() => Promise.reject(new Error("fetch failed"))} />,
+    );
+    expect(await screen.findByTestId("slate-error")).toHaveTextContent("Network error: fetch failed");
+    unmount();
+    render(<GameSlateScreen timeZone={ZONE} load={() => Promise.resolve(jsonResponse({ ok: true }))} />);
+    expect(await screen.findByTestId("slate-error")).toHaveTextContent("HTTP 200: The response was not a game slate.");
   });
 });
