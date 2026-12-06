@@ -108,11 +108,33 @@ describe("GameCard matchup context", () => {
     expect(screen.queryByText(/B2B/)).toBeNull();
   });
 
-  it("shows an injury flag with counts and notable names, and hides it when the side has no data", () => {
+  it("shows a compact injury flag with counts only, never player names, and hides it when the side has no data", () => {
     render(<GameCard game={game(summary())} timeZone={ZONE} />);
     expect(screen.getByTestId("injury-away")).toHaveTextContent("2 OUT · 1 Q");
-    expect(screen.getByTestId("injury-away")).toHaveTextContent("Jaylen Brown");
+    expect(screen.getByTestId("injury-away").textContent).toBe("2 OUT · 1 Q");
+    expect(screen.getByTestId("injury-away")).not.toHaveAttribute("title");
+    expect(screen.getByRole("link").textContent).not.toContain("Jaylen Brown");
     expect(screen.queryByTestId("injury-home")).toBeNull();
+  });
+
+  it("leads each team row with the tricode, hides the full name on narrow screens, and puts record and form underneath", () => {
+    render(<GameCard game={game(summary())} timeZone={ZONE} />);
+    const name = screen.getByText("Boston Celtics", { selector: "span" });
+    expect(name).toHaveClass("hidden", "sm:inline");
+    expect(screen.getByText("BOS")).toBeInTheDocument();
+    expect(screen.getAllByText("12-7 · WL")).toHaveLength(2); // both teams: record · last five, no spaces
+    expect(screen.getByRole("link").textContent).not.toMatch(/W L/);
+  });
+
+  it("ends with exactly one single-line status strip", () => {
+    render(<GameCard game={game(summary())} timeZone={ZONE} />);
+    const strip = screen.getByTestId("kalshi-state");
+    expect(strip.querySelectorAll("p, br")).toHaveLength(0);
+    expect(strip.lastElementChild).toHaveClass("truncate");
+    expect(strip.textContent).toBe("Executable Kalshi book · pregame window · 9 books");
+    expect(strip).toHaveClass("text-emerald-300");
+    expect(screen.queryByTestId("pre-window-note")).toBeNull();
+    expect(screen.queryByText(/books in consensus/)).toBeNull();
   });
 
   it("renders cleanly against an older backend with no matchup_summary", () => {

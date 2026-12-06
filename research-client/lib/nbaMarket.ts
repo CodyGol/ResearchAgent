@@ -9,7 +9,7 @@
  * no recommendation.
  */
 
-import type { KalshiContract } from "@/lib/nbaGame";
+import type { KalshiContract, NbaGameView } from "@/lib/nbaGame";
 import type { SlateGame, SlateMarket } from "@/lib/nbaSlate";
 
 /** The slate the product opens on when it has games. */
@@ -242,22 +242,27 @@ export function preWindowLabel(pre: PreWindowComparison): string {
 }
 
 /**
- * The qualifying detail beside the chip: when the prices were observed and whether an Edge Δ could be computed.
- * It never calls the prices live or executable.
+ * The qualifying detail after the label: when the prices were observed and whether an Edge Δ could be computed.
+ * It never calls the prices live or executable. `preWindowStrip` joins label and note into one line.
  */
 export function preWindowNote(pre: PreWindowComparison, now: number): string {
   const kalshi = observationAge(pre.kalshiAt, now);
   const consensus = observationAge(pre.consensusAt, now);
   switch (pre.basis) {
     case "comparable":
-      return `observed ${kalshi} · historical comparison`;
+      return `observed ${kalshi}`;
     case "mismatched":
-      return `Kalshi ${kalshi} · consensus ${consensus} · observed at different times, so no Edge Δ`;
+      return `Kalshi ${kalshi} · consensus ${consensus} · no Edge Δ`;
     case "no_consensus":
-      return `Kalshi ${kalshi} · no consensus observed with it, so no Edge Δ`;
+      return `Kalshi ${kalshi} · no consensus to compare`;
     case "time_unknown":
       return "observation time unknown · no Edge Δ";
   }
+}
+
+/** `Pre-window · observed 8h 53m ago`: the single status line for a stored outside-window ask. */
+export function preWindowStrip(pre: PreWindowComparison, now: number): string {
+  return `${preWindowLabel(pre)} · ${preWindowNote(pre, now)}`;
 }
 
 export interface SideQuote {
@@ -337,4 +342,83 @@ export interface SlateSummary {
 
 export function summarize(games: SlateGame[]): SlateSummary {
   return { total: games.length, executable: games.filter(isExecutable).length };
+}
+
+export interface SummaryRow {
+  side: "away" | "home";
+  tricode: string;
+  /** Sportsbook no-vig probability: in-window consensus, or the latest stored snapshot. */
+  consensus: string | null;
+  /** Kalshi YES ask for this team. */
+  ask: string | null;
+  /** Ask minus consensus in points; null whenever the two were not comparable. */
+  delta: number | null;
+  highlight: boolean;
+  /** The Elo model probability for this team, already formatted (`80.1%`). */
+  elo: string | null;
+}
+
+/** `executable`: both asks in window. `partial`: one ask in window. `pre_window`: stored outside-window ask. `none`: no ask. */
+export type SummaryKind = "executable" | "partial" | "pre_window" | "none";
+
+export interface MarketSummary {
+  kind: SummaryKind;
+  rows: [SummaryRow, SummaryRow];
+  pre: PreWindowComparison | null;
+  /** When the Kalshi ask was observed, for the badge age. */
+  kalshiAt: string | null;
+}
+
+/**
+ * The hero's at-a-glance numbers for one game. In window: consensus and executable Kalshi asks with an Edge Δ.
+ * Outside window: the latest stored snapshot, with an Edge Δ only for a comparable pre-window pair. Every value is
+ * read from the view; none is created here.
+ */
+export function marketSummary(view: NbaGameView): MarketSummary {
+  const { away, home } = view.teams;
+  const consensus = view.markets.consensus;
+  const market = view.market ?? null;
+  const executable = (teamId: string): string | null =>
+    view.kalshi.find((c) => c.executable && c.yes_team_id === teamId && open01(c.yes_ask) != null)?.yes_ask ?? null;
+
+  const inWindow = consensus.available;
+  const pre = !inWindow && market ? preWindowComparison(market) : null;
+  const eloFor = (side: "away" | "home"): string | null => {
+    if (!view.model.available) return null;
+    const value = side === "home" ? view.model.home_probability : view.model.away_probability;
+    return open01(value) == null ? null : formatPercent(value);
+  };
+
+  const build = (side: "away" | "home"): SummaryRow => {
+    const team = side === "home" ? home : away;
+    let fair: string | null = null;
+    let ask: string | null = null;
+    let delta: number | null = null;
+    if (inWindow) {
+      fair = side === "home" ? consensus.home_probability : consensus.away_probability;
+      ask = executable(team.team_id);
+      delta = pairDelta(ask, fair);
+    } else if (market) {
+      fair = (side === "home" ? market.latest_home : market.latest_away) ?? null;
+      ask = (side === "home" ? market.latest_kalshi_home_ask : market.latest_kalshi_away_ask) ?? null;
+      delta = pre?.basis === "comparable" ? pairDelta(ask, fair) : null;
+    }
+    return {
+      side,
+      tricode: team.tricode,
+      consensus: open01(fair) == null ? null : fair,
+      ask: open01(ask) == null ? null : ask,
+      delta,
+      highlight: inWindow && delta != null && Math.abs(delta) >= EDGE_HIGHLIGHT_PP,
+      elo: eloFor(side),
+    };
+  };
+
+  const rows: [SummaryRow, SummaryRow] = [build("away"), build("home")];
+  const asks = rows.filter((row) => row.ask != null).length;
+  let kind: SummaryKind = "none";
+  if (inWindow && asks === 2) kind = "executable";
+  else if (inWindow && asks === 1) kind = "partial";
+  else if (pre) kind = "pre_window";
+  return { kind, rows, pre, kalshiAt: pre?.kalshiAt ?? null };
 }

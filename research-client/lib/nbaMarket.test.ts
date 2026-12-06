@@ -10,14 +10,17 @@ import {
   groupByDate,
   isDateKey,
   kalshiState,
+  marketSummary,
   latestAvailableDate,
   observationAge,
   pairDelta,
   preWindowComparison,
   preWindowNote,
+  preWindowStrip,
   sideQuotes,
   slateDate,
 } from "@/lib/nbaMarket";
+import type { NbaGameView } from "@/lib/nbaGame";
 import type { SlateGame } from "@/lib/nbaSlate";
 
 function stub(tipoff: string, freshness = "unavailable", extra: Partial<SlateGame["market"]> = {}, id = tipoff): SlateGame {
@@ -234,10 +237,49 @@ describe("pre-window comparison", () => {
       market({ latest_kalshi_observed_at: null }),
       market({ latest_home: null, latest_away: null }),
     ].map((value) => preWindowNote(preWindowComparison(value)!, NOW));
-    expect(notes[0]).toBe("observed 14m ago · historical comparison");
-    expect(notes[1]).toBe("Kalshi 2h 11m ago · consensus 14m ago · observed at different times, so no Edge Δ");
+    expect(notes[0]).toBe("observed 14m ago");
+    expect(notes[1]).toBe("Kalshi 2h 11m ago · consensus 14m ago · no Edge Δ");
     expect(notes[2]).toBe("observation time unknown · no Edge Δ");
-    expect(notes[3]).toBe("Kalshi 14m ago · no consensus observed with it, so no Edge Δ");
+    expect(notes[3]).toBe("Kalshi 14m ago · no consensus to compare");
     expect(notes.join(" ")).not.toMatch(/executable|live|current/i);
+  });
+});
+
+describe("market summary", () => {
+  const inWindowView = (overrides: Partial<NbaGameView["kalshi"][number]>[] = []): NbaGameView =>
+    ({
+      teams: { away: { team_id: "a", tricode: "AAA" }, home: { team_id: "h", tricode: "HHH" } },
+      markets: { consensus: { available: true, home_probability: "0.60000000", away_probability: "0.40000000" } },
+      kalshi: overrides.map((o) => ({ executable: true, yes_ask: "0.6500", ...o })),
+      model: { available: true, home_probability: "0.80076514", away_probability: "0.19923486" },
+      market: null,
+    }) as unknown as NbaGameView;
+
+  it("takes asks only from executable contracts, matched to the team by yes_team_id", () => {
+    const both = marketSummary(inWindowView([{ yes_team_id: "h" }, { yes_team_id: "a", yes_ask: "0.3500" }]));
+    expect(both.kind).toBe("executable");
+    expect(both.rows.map((row) => row.ask)).toEqual(["0.3500", "0.6500"]);
+    expect(both.rows[1].delta).toBeCloseTo(5, 6);
+    expect(both.rows[1].highlight).toBe(true);
+    expect(both.rows[0].delta).toBeCloseTo(-5, 6);
+    const one = marketSummary(inWindowView([{ yes_team_id: "h" }]));
+    expect(one.kind).toBe("partial");
+    expect(one.rows[0].ask).toBeNull();
+    const stale = marketSummary(inWindowView([{ yes_team_id: "h", executable: false }]));
+    expect(stale.kind).toBe("none");
+    expect(stale.rows[1].ask).toBeNull();
+  });
+
+  it("formats the Elo probabilities to one decimal", () => {
+    const summary = marketSummary(inWindowView([]));
+    expect(summary.rows.map((row) => row.elo)).toEqual(["19.9%", "80.1%"]);
+  });
+
+  it("builds the single status line from the label and the note", () => {
+    const pre = preWindowComparison(stub("2026-12-06T20:30:00Z", "outside_window", {
+      latest_home: "0.61", latest_away: "0.39", latest_observed_at: "2026-12-06T08:57:32Z",
+      latest_kalshi_home_ask: "0.64", latest_kalshi_away_ask: "0.42", latest_kalshi_observed_at: "2026-12-06T08:57:40Z",
+    }).market)!;
+    expect(preWindowStrip(pre, Date.parse("2026-12-06T17:50:40Z"))).toBe("Pre-window · observed 8h 53m ago");
   });
 });

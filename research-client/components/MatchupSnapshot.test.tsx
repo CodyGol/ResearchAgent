@@ -184,6 +184,21 @@ describe("Matchup Snapshot: availability & lineup context", () => {
 });
 
 describe("Matchup Snapshot: whole section", () => {
+  it("writes capture times as readable local times and never as raw ISO strings", () => {
+    render(
+      <MatchupSnapshotSection
+        snapshot={snapshot()}
+        away={{ tricode: "UTA", name: "Utah Jazz" }}
+        home={{ tricode: "POR", name: "Portland Trail Blazers" }}
+        timeZone="America/Los_Angeles"
+      />,
+    );
+    expect(screen.getByTestId("stats-captured")).toHaveTextContent("Team stats captured Dec 6, 4:00 AM PST.");
+    expect(screen.getByTestId("block-availability")).toHaveTextContent("Official NBA injury report as of");
+    expect(screen.getByTestId("matchup-snapshot").textContent).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+    expect(screen.getByTestId("block-availability")).toHaveTextContent("Availability & Rest");
+  });
+
   it("says so when the backend sends no snapshot", () => {
     show(null);
     expect(screen.getByTestId("matchup-missing")).toBeInTheDocument();

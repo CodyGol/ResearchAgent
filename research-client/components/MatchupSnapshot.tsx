@@ -15,6 +15,7 @@ import {
   type TeamInjuries,
   type Winner,
 } from "@/lib/nbaMatchup";
+import { formatMoment } from "@/lib/nbaFormat";
 
 interface TeamLabel {
   tricode: string;
@@ -46,7 +47,7 @@ function Block({
 }) {
   return (
     <div
-      className={`rounded-2xl border border-line bg-surface p-5 ${className}`}
+      className={`rounded-2xl border border-line bg-surface p-4 sm:p-5 ${className}`}
       data-testid={testId}
     >
       <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-ink-2">
@@ -424,16 +425,18 @@ export function MatchupSnapshotSection({
   snapshot,
   away,
   home,
+  timeZone = "America/New_York",
 }: {
   snapshot: MatchupSnapshot | null | undefined;
   away: TeamLabel;
   home: TeamLabel;
+  /** Zone for the capture times in the footnotes. */
+  timeZone?: string;
 }) {
   if (!snapshot) {
     return (
       <section data-testid="matchup-snapshot">
-        <h2 className="text-xl font-semibold">Matchup Snapshot</h2>
-        <p className="mt-2 text-sm text-ink-3" data-testid="matchup-missing">
+        <p className="text-sm text-ink-3" data-testid="matchup-missing">
           — The matchup snapshot is not available for this game.
         </p>
       </section>
@@ -441,12 +444,11 @@ export function MatchupSnapshotSection({
   }
   return (
     <section data-testid="matchup-snapshot">
-      <h2 className="text-xl font-semibold">Matchup Snapshot</h2>
-      <p className="mt-1 text-sm text-ink-3">
-        {away.name} at {home.name}. A side-by-side comparison, not a
-        recommendation. The stronger value in each row is highlighted.
+      <p className="text-sm text-ink-3">
+        A side-by-side comparison, not a recommendation. The stronger value in
+        each row is highlighted.
       </p>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid gap-3 sm:gap-4 lg:grid-cols-2">
         <Block title="Efficiency & Form" testId="block-efficiency">
           {snapshot.efficiency ? null : (
             <p
@@ -482,7 +484,7 @@ export function MatchupSnapshotSection({
           </p>
         </Block>
         <Block
-          title="Availability & Lineup Context"
+          title="Availability & Rest"
           testId="block-availability"
           className="lg:col-span-2"
         >
@@ -502,7 +504,7 @@ export function MatchupSnapshotSection({
           <p className="mt-3 text-xs text-ink-4">
             Official NBA injury report
             {snapshot.injuries?.report_at
-              ? ` as of ${snapshot.injuries.report_at}`
+              ? ` as of ${formatMoment(snapshot.injuries.report_at, timeZone)}`
               : ""}
             . A team that has not submitted is unknown, not healthy.
           </p>
@@ -510,7 +512,7 @@ export function MatchupSnapshotSection({
       </div>
       {snapshot.team_stats_captured_at ? (
         <p className="mt-3 text-xs text-ink-4" data-testid="stats-captured">
-          Team stats captured {snapshot.team_stats_captured_at}.
+          Team stats captured {formatMoment(snapshot.team_stats_captured_at, timeZone)}.
         </p>
       ) : null}
     </section>
