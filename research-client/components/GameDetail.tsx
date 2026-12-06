@@ -1,0 +1,290 @@
+import type { Moneyline, MovementPoint, NbaGameView, RecentGame, TeamSide } from "@/lib/nbaGame";
+
+function american(value: number | null | undefined): string {
+  if (value == null) return "—";
+  return value > 0 ? `+${value}` : String(value);
+}
+
+function clock(value: string | null | undefined, timeZone: string): string {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(parsed);
+}
+
+function record(team: TeamSide): string {
+  if (team.form_available === false || team.record == null) return "Record unavailable";
+  if (team.games_counted === 0) return "No prior games";
+  return `${team.record.wins}-${team.record.losses}`;
+}
+
+function rest(team: TeamSide): string {
+  if (team.form_available === false) return "Unavailable";
+  if (team.rest_days == null) return "No prior game in this season";
+  const days = `${team.rest_days} day${team.rest_days === 1 ? "" : "s"}`;
+  if (team.back_to_back) return `${days} · back-to-back`;
+  return days;
+}
+
+function games(items: RecentGame[], empty: string) {
+  if (items.length === 0) return <p className="text-sm text-stone-500">{empty}</p>;
+  return (
+    <ul className="space-y-1 text-sm">
+      {items.map((game) => (
+        <li key={`${game.league_date}-${game.opponent_name}-${game.location}`}>
+          {game.result} {game.points_scored}-{game.points_allowed} {game.location} vs {game.opponent_name}
+          <span className="text-stone-500"> · {game.league_date}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TeamCard({ team }: { team: TeamSide }) {
+  return (
+    <section className="rounded-lg border border-stone-200 bg-white p-4" data-testid={`team-${team.team_id}`}>
+      <h3 className="text-lg font-semibold">{team.name}</h3>
+      <p className="mt-1 text-2xl tabular-nums">{record(team)}</p>
+      <p className="text-sm text-stone-600">
+        {team.games_counted == null
+          ? "Season form was not calculated"
+          : `Season ${team.season_start_year} · ${team.games_counted} games before tipoff`}
+      </p>
+      {team.record == null ? (
+        <p className="mt-3 text-sm text-stone-500">Season form is unavailable.</p>
+      ) : (
+      <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+        <div>
+          <dt className="text-stone-500">Last five</dt>
+          <dd>{team.last_five.length ? team.last_five.join(" ") : "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Last ten</dt>
+          <dd>{team.last_ten.length ? team.last_ten.map((game) => game.result).join(" ") : "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Points scored</dt>
+          <dd className="tabular-nums">{team.record.points_scored}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Points allowed</dt>
+          <dd className="tabular-nums">{team.record.points_allowed}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Home</dt>
+          <dd>{team.record.home_wins}-{team.record.home_losses}</dd>
+        </div>
+        <div>
+          <dt className="text-stone-500">Away</dt>
+          <dd>{team.record.away_wins}-{team.record.away_losses}</dd>
+        </div>
+      </dl>
+      )}
+      <p className="mt-3 text-sm">Rest: {rest(team)}</p>
+    </section>
+  );
+}
+
+function quoteRow(book: Moneyline) {
+  return (
+    <tr key={`${book.bookmaker}-${book.observed_at}`} data-included={book.included_in_consensus}>
+      <td className="py-1 pr-3">{book.bookmaker}</td>
+      <td className="py-1 pr-3 tabular-nums">{american(book.home_american)}</td>
+      <td className="py-1 pr-3 tabular-nums">{american(book.away_american)}</td>
+      <td className="py-1 pr-3">{book.window}</td>
+      <td className="py-1 text-stone-500">{book.bookmaker_updated_at ?? "—"}</td>
+    </tr>
+  );
+}
+
+function latestOutside(view: NbaGameView): Moneyline[] {
+  const priced = view.markets.moneylines.filter(
+    (book) => book.window !== "inside" && book.home_american != null && book.away_american != null,
+  );
+  if (priced.length === 0) return [];
+  const newestOutside = [...priced].sort((a, b) => a.observed_at.localeCompare(b.observed_at)).at(-1)?.observed_at;
+  const newestAny = [...view.markets.moneylines]
+    .filter((book) => book.home_american != null)
+    .sort((a, b) => a.observed_at.localeCompare(b.observed_at))
+    .at(-1)?.observed_at;
+  if (view.markets.moneylines.some((book) => book.included_in_consensus) && newestOutside !== newestAny) return [];
+  return priced.filter((book) => book.observed_at === newestOutside);
+}
+
+function movementLabel(point: MovementPoint): string {
+  if (point.classification === "in_window") return "In window";
+  if (point.classification === "outside_window") return "Outside window";
+  if (point.classification === "in_window_invalid") return "In window, invalid";
+  return point.classification;
+}
+
+export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: string }) {
+  const included = view.markets.moneylines.filter((book) => book.included_in_consensus);
+  const latest = latestOutside(view);
+  const consensus = view.markets.consensus;
+  return (
+    <article className="mx-auto max-w-5xl space-y-8 px-4 py-8" data-testid="game-detail">
+      <header>
+        <p className="text-sm uppercase tracking-wide text-stone-500">Official game {view.game.official_game_id}</p>
+        <h1 className="mt-1 text-3xl font-semibold">
+          {view.game.away_name} at {view.game.home_name}
+        </h1>
+        <p className="mt-2 text-lg">
+          {view.game.status}
+          {view.game.home_score != null && view.game.away_score != null
+            ? ` · ${view.game.away_score}-${view.game.home_score}`
+            : ""}
+        </p>
+        <p className="mt-1 text-sm">League date {view.game.league_date}</p>
+        <p className="text-sm">Local tipoff {clock(view.game.tipoff, timeZone)}</p>
+        <p className="text-sm text-stone-600">UTC {view.game.tipoff}</p>
+      </header>
+
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">Basketball matchup</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <TeamCard team={view.teams.away} />
+          <TeamCard team={view.teams.home} />
+        </div>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div>
+            <h3 className="mb-2 font-medium">Recent results · {view.teams.away.tricode}</h3>
+            {games(view.history.away_recent, "No completed games before tipoff.")}
+          </div>
+          <div>
+            <h3 className="mb-2 font-medium">Recent results · {view.teams.home.tricode}</h3>
+            {games(view.history.home_recent, "No completed games before tipoff.")}
+          </div>
+        </div>
+        <div className="mt-4">
+          <h3 className="mb-2 font-medium">Head-to-head before tipoff</h3>
+          {games(view.history.head_to_head, "No earlier meeting is stored.")}
+        </div>
+      </section>
+
+      <section data-testid="market-comparison">
+        <h2 className="text-xl font-semibold">Market comparison</h2>
+        <p className="mt-1 text-sm text-stone-600">Moneyline observations included in the consensus.</p>
+        {included.length === 0 ? (
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="markets-missing">
+            {consensus.reason ?? "No in-window moneyline is stored."}
+          </p>
+        ) : (
+          <table className="mt-3 w-full text-left text-sm">
+            <thead className="text-stone-500">
+              <tr>
+                <th className="py-1 pr-3 font-medium">Book</th>
+                <th className="py-1 pr-3 font-medium">Home</th>
+                <th className="py-1 pr-3 font-medium">Away</th>
+                <th className="py-1 pr-3 font-medium">Window</th>
+                <th className="py-1 font-medium">Source time</th>
+              </tr>
+            </thead>
+            <tbody>{included.map(quoteRow)}</tbody>
+          </table>
+        )}
+        <dl className="mt-4 grid gap-2 text-sm md:grid-cols-2">
+          <div>
+            <dt className="text-stone-500">Best home price</dt>
+            <dd>{view.markets.best_home ? `${american(view.markets.best_home.american)} · ${view.markets.best_home.bookmaker}` : "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-stone-500">Best away price</dt>
+            <dd>{view.markets.best_away ? `${american(view.markets.best_away.american)} · ${view.markets.best_away.bookmaker}` : "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-stone-500">Sportsbook consensus</dt>
+            <dd data-testid="consensus">
+              {consensus.available
+                ? `Home ${consensus.home_probability} · Away ${consensus.away_probability}`
+                : consensus.reason}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-stone-500">Contributing books</dt>
+            <dd>{consensus.book_count ? `${consensus.book_count}: ${consensus.bookmakers.join(", ")}` : "None"}</dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-sm text-stone-600">{consensus.method}</p>
+        {consensus.observed_at ? <p className="text-sm text-stone-500">Consensus collected {consensus.observed_at}</p> : null}
+        {latest.length > 0 ? (
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="latest-market">
+            <p className="font-medium">Latest observed market</p>
+            <p>outside window · manual snapshot · not an in-window comparison</p>
+            <ul className="mt-2 space-y-1">
+              {latest.map((book) => (
+                <li key={`${book.bookmaker}-${book.observed_at}`}>
+                  {book.bookmaker} {american(book.home_american)} / {american(book.away_american)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <p className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm" data-testid="spreads">
+          Spreads: {view.markets.spreads.available ? "stored" : view.markets.spreads.reason}
+        </p>
+      </section>
+
+      <section data-testid="kalshi">
+        <h2 className="text-xl font-semibold">Kalshi</h2>
+        {view.kalshi.length === 0 ? (
+          <p className="mt-2 text-sm text-stone-500">No Kalshi order book is stored for this game.</p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {view.kalshi.map((contract) => (
+              <li key={`${contract.ticker}-${contract.observed_at}`} className="rounded-lg border border-stone-200 bg-white p-3 text-sm">
+                <p className="font-medium">{contract.ticker ?? "Unmatched contract"} · {contract.window} · {contract.status}</p>
+                {contract.window !== "inside" && contract.yes_ask ? (
+                  <p>Latest observed book · outside window · manual snapshot. Not an in-window comparison.</p>
+                ) : null}
+                <p>YES bid {contract.yes_bid ?? "—"} / ask {contract.yes_ask ?? "—"} · size {contract.yes_ask_size ?? "—"}</p>
+                <p>NO bid {contract.no_bid ?? "—"} / ask {contract.no_ask ?? "—"} · size {contract.no_ask_size ?? "—"}</p>
+                <p>Last trade {contract.last_trade_yes ?? "—"} at {contract.last_trade_at ?? "—"}</p>
+                <p className="text-stone-500">Collected {contract.observed_at}. The last trade is not an executable price.</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-lg border border-indigo-200 bg-indigo-50 p-4" data-testid="model-reference">
+        <h2 className="text-xl font-semibold">Model reference</h2>
+        <p className="mt-1 text-sm">{view.model.label}</p>
+        {view.model.available ? (
+          <p className="mt-2">
+            {view.model.version} home {view.model.home_probability} · away {view.model.away_probability}
+          </p>
+        ) : (
+          <p className="mt-2 text-sm">No model estimate is stored.</p>
+        )}
+        <p className="text-sm text-stone-600">Generated {view.model.generated_at ?? "—"} · {view.model.window ?? "no window"}</p>
+      </section>
+
+      <section data-testid="movement">
+        <h2 className="text-xl font-semibold">Market movement</h2>
+        <p className="mt-1 text-sm text-stone-600">Stored observations in collection order. Each row is marked in window or outside window.</p>
+        {view.movement.length === 0 ? (
+          <p className="mt-2 text-sm text-stone-500">No market observations are stored.</p>
+        ) : (
+          <ol className="mt-3 space-y-2 text-sm">
+            {view.movement.map((point) => (
+              <li key={`${point.kind}-${point.label}-${point.observed_at}`} data-classification={point.classification}>
+                <span className="font-medium">{movementLabel(point)}</span>
+                {" · "}
+                {point.label} · {point.kind} · collected {point.observed_at}
+                {point.source_at ? ` · source ${point.source_at}` : ""}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </article>
+  );
+}

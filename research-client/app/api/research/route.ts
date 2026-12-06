@@ -54,10 +54,11 @@ export async function POST(request: NextRequest) {
       },
     });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error("Proxy Error:", error);
+    const message = error instanceof Error ? error.message : String(error);
     return NextResponse.json(
-      { error: `Proxy Error: ${error.message}` },
+      { error: `Proxy Error: ${message}` },
       { status: 500 }
     );
   }

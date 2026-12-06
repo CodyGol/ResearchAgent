@@ -162,8 +162,8 @@ export default function Home() {
           }
         }
       }
-    } catch (err: any) {
-      setError(err.message || "An unexpected error occurred");
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "An unexpected error occurred");
       setIsLoading(false);
     } finally {
       setStartTime(null);
