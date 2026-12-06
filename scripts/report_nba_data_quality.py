@@ -12,7 +12,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from services.nba.prospective import AppendLog, CollectionRun, ProspectiveObservation
+from services.nba.prospective import AppendLog, CollectionRun, LedgerRun, ProspectiveObservation
 from services.nba.reliability import alerts, reconcile
 from services.nba.results import finals_from_league_schedule
 
@@ -42,7 +42,7 @@ def main() -> None:
 def _runs() -> list[CollectionRun]:
     if not RUN_PATH.exists():
         return []
-    return [CollectionRun.model_validate_json(line) for line in RUN_PATH.read_text().splitlines() if line.strip()]
+    return [LedgerRun.model_validate_json(line) for line in RUN_PATH.read_text().splitlines() if line.strip()]
 
 
 def _document(observations: list[ProspectiveObservation], runs: list[CollectionRun]) -> str:

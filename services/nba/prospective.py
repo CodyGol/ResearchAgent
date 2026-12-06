@@ -108,6 +108,20 @@ class CollectionRun(BaseModel):
     skip_reason: str | None = None
 
 
+class LedgerRun(CollectionRun):
+    """A run row as the collector and manual refresh now write it.
+
+    The two extra fields have no typed column in migration 007. They travel in the row's `payload` JSON, which
+    the insert function stores whole, so the schema is unchanged and `CollectionRun` still matches it exactly.
+    Rows written before these fields existed validate unchanged.
+    """
+
+    #: When the request was actually sent. `observed_at` is the tick's start, shared by every attempt.
+    requested_at: datetime | None = None
+    #: 1 for the first request of a tick, 2 for its retry.
+    attempt: int | None = None
+
+
 class AppendLog:
     """Append-only JSONL. A repeated observation id is left untouched."""
 

@@ -7,7 +7,7 @@ import { MarketShell } from "@/components/MarketShell";
 import { RefreshPanel, type RefreshSummary } from "@/components/RefreshPanel";
 import {
   DEFAULT_SLATE_DATE,
-  EDGE_HIGHLIGHT_PP,
+  NET_EDGE_HIGHLIGHT_PP,
   dateWindow,
   formatShortDate,
   formatSlateDate,
@@ -155,10 +155,13 @@ export function GameSlate({
               ))}
             </ul>
             <p className="mt-6 max-w-3xl text-xs leading-relaxed text-ink-4">
-              Consensus is the no-vig sportsbook probability. Kalshi ask is the YES price for that team. Edge Δ is ask minus
-              consensus in points. It is highlighted at {EDGE_HIGHLIGHT_PP} pp or more, and only for executable in-window
-              books. A muted Pre-window Edge Δ compares prices that were observed together before the window opened; it is
-              historical and is not executable. It is a comparison, not a recommendation.
+              Consensus is the no-vig sportsbook probability. Kalshi ask is the YES price for that team. Est. net edge is
+              consensus minus the ask minus an estimated Kalshi fee, in points; the line beneath it shows the gross
+              difference and the fee. The fee is an estimate (7% × price × (1 − price), rounded up to $0.0001, one
+              contract) and can differ from the exchange. A figure is highlighted at {NET_EDGE_HIGHLIGHT_PP} pp or more, and
+              only for executable in-window books whose Kalshi and sportsbook prices were observed within 5 minutes of
+              each other. A muted Pre-window figure compares prices that were observed together before the window
+              opened; it is historical and is not executable. It is a comparison, not a recommendation.
             </p>
           </>
         )}

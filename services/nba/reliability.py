@@ -16,8 +16,9 @@ from pydantic import BaseModel, ConfigDict
 
 from domain.sports import EventStatus, SportsEvent, ensure_utc
 from services.nba.elo import ELO_VERSION
+from services.nba.checkpoints import MODE as CHECKPOINT_MODE
+from services.nba.odds_budget import allows_request
 from services.nba.prospective import (
-    CURRENT_CREDITS_PER_REQUEST,
     ProspectiveObservation,
     CollectionRun,
     window_name,
@@ -26,8 +27,12 @@ from services.nba.prospective import (
 from services.nba.results import CompletedGame
 
 RETRY_LIMIT = 2
+#: The tick sets this for the collector it starts, so that child does not take the lock its parent holds.
+LOCK_HELD_ENV = "NBA_COLLECTOR_LOCK_HELD"
 FATAL_STATUSES = {401, 403, 429}
 UNRESOLVED_AFTER = timedelta(hours=4)
+#: `skip_reason` on a run whose HTTP 200 body was not a list of events. Nothing was stored, so it is a failure.
+PARTIAL_RESPONSE = "partial_response"
 
 
 class CollectionDecision(BaseModel):
@@ -80,8 +85,15 @@ def decide_collection(
     runs: list[CollectionRun],
     *,
     quota_remaining: int | None,
+    credit_floor: int = 0,
+    retry_limit: int = RETRY_LIMIT,
 ) -> CollectionDecision:
-    """One current-slate request for the games inside the collection window."""
+    """One current-slate request for the games inside the collection window.
+
+    `credit_floor` credits are never spent: a request that would leave fewer is refused as `quota`. A transport
+    error, a 5xx, or a 200 that is not a slate counts as a failure; more than `retry_limit` of them in the window
+    stops the window.
+    """
 
     moment = ensure_utc(now)
     scheduled = _scheduled(events, moment)
@@ -104,13 +116,19 @@ def decide_collection(
             window_opens=opens,
         )
     ids = [str(event.provider_ids.get("nba")) for event in inside]
-    if quota_remaining is not None and quota_remaining < CURRENT_CREDITS_PER_REQUEST:
+    if not allows_request(quota_remaining, credit_floor):
         return CollectionDecision(request_odds=False, skip_reason="quota", game_ids=ids, cluster_tip=ensure_utc(inside[0].start_time))
     window_runs = [run for run in runs if run.requests_made > 0 and _during(run.observed_at, inside)]
     if any(classify_provider(run.http_status) == "fatal" for run in window_runs):
         return CollectionDecision(request_odds=False, skip_reason="provider_rejected", game_ids=ids, cluster_tip=ensure_utc(inside[0].start_time))
-    failures = [run for run in window_runs if classify_provider(run.http_status) == "retryable"]
-    if len(failures) > RETRY_LIMIT:
+    # A checkpoint is a separate, never-retried research request: its failures do not use up the window's retries.
+    failures = [
+        run
+        for run in window_runs
+        if run.mode != CHECKPOINT_MODE
+        and (classify_provider(run.http_status) == "retryable" or run.skip_reason == PARTIAL_RESPONSE)
+    ]
+    if len(failures) > retry_limit:
         return CollectionDecision(request_odds=False, skip_reason="retry_limit", game_ids=ids, cluster_tip=ensure_utc(inside[0].start_time))
     captured = {
         row.official_game_id
@@ -125,7 +143,7 @@ def decide_collection(
         game_ids=ids,
         cluster_tip=ensure_utc(inside[0].start_time),
         window_opens=ensure_utc(inside[0].start_time) - timedelta(minutes=20),
-        retries_remaining=RETRY_LIMIT - len(failures),
+        retries_remaining=max(0, retry_limit - len(failures)),
     )
 
 

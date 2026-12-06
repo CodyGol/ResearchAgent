@@ -66,7 +66,12 @@ function inWindow(overrides: Partial<Market> = {}): Market {
     book_count: 9,
     kalshi_home_ask: "0.6600",
     kalshi_away_ask: "0.3600",
-    kalshi_observed_at: "2026-12-06T20:12:00Z",
+    kalshi_observed_at: "2026-12-06T20:12:20Z",
+    kalshi_home_fee: "0.0158",
+    kalshi_away_fee: "0.0162",
+    kalshi_fee_multiplier: "1",
+    kalshi_fee_contracts: 1,
+    kalshi_fee_basis: "estimated",
     ...overrides,
   };
 }
@@ -141,23 +146,72 @@ describe("NBA Market Edge slate", () => {
     await waitFor(() => expect(screen.getByTestId("header-date")).toHaveTextContent("Mon, Dec 7, 2026"));
   });
 
-  it("shows consensus, executable ask, and edge side by side and highlights a wide gap", () => {
+  it("shows consensus, executable ask, and estimated net edge with its gross and fee breakdown", () => {
     render(<GameSlate slate={slate([game({ market: inWindow() })])} timeZone={ZONE} initialDate="2026-12-06" />);
     expect(screen.getByTestId("consensus-home")).toHaveTextContent("60.0%");
     expect(screen.getByTestId("consensus-home")).toHaveTextContent("fair -150");
     expect(screen.getByTestId("ask-home")).toHaveTextContent("66.0¢");
-    expect(screen.getByTestId("delta-home")).toHaveTextContent("+6.0 pp");
-    expect(screen.getByTestId("delta-home")).toHaveAttribute("data-highlight", "true");
-    expect(screen.getByTestId("delta-away")).toHaveTextContent("-4.0 pp");
-    expect(screen.getByTestId("delta-away")).toHaveAttribute("data-highlight", "true");
+    // Away: 40% consensus, 36¢ ask, 1.62¢ fee: +4.0 gross, +2.4 net, and highlighted.
+    expect(screen.getByTestId("net-away")).toHaveTextContent("+2.4 pp");
+    expect(screen.getByTestId("net-away")).toHaveAttribute("data-highlight", "true");
+    expect(screen.getByTestId("net-breakdown-away")).toHaveTextContent("+4.0 pp gross − 1.6 pp est. fee");
+    // Home: the ask is above consensus, so gross and net are both negative and nothing is highlighted.
+    expect(screen.getByTestId("net-home")).toHaveTextContent("-7.6 pp");
+    expect(screen.getByTestId("net-home")).toHaveAttribute("data-highlight", "false");
+    expect(screen.getByTestId("net-breakdown-home")).toHaveTextContent("-6.0 pp gross − 1.6 pp est. fee");
+    // The raw ask minus consensus stays available as data, not as the headline.
+    expect(screen.getByTestId("net-home")).toHaveAttribute("data-edge-delta", "6");
+    expect(screen.getByTestId("net-away")).toHaveAttribute("data-edge-delta", "-4");
+    expect(screen.getByTestId("net-away")).not.toHaveTextContent("-4.0 pp");
+    expect(screen.getByText("Est. net edge")).toBeInTheDocument();
     expect(screen.getByTestId("kalshi-state")).toHaveTextContent("Executable Kalshi book");
   });
 
-  it("leaves a small gap unhighlighted", () => {
-    const market = inWindow({ kalshi_home_ask: "0.6100", kalshi_away_ask: "0.4100" });
+  it("does not highlight +1.5 pp gross at 50 cents, which is -0.25 pp net after the estimated fee", () => {
+    const market = inWindow({
+      consensus_home: "0.51500000",
+      consensus_away: "0.48500000",
+      kalshi_home_ask: "0.5000",
+      kalshi_away_ask: "0.5100",
+      kalshi_home_fee: "0.0175",
+      kalshi_away_fee: "0.0175",
+    });
     render(<GameSlate slate={slate([game({ market })])} timeZone={ZONE} initialDate="2026-12-06" />);
-    expect(screen.getByTestId("delta-home")).toHaveTextContent("+1.0 pp");
-    expect(screen.getByTestId("delta-home")).toHaveAttribute("data-highlight", "false");
+    expect(screen.getByTestId("net-breakdown-home")).toHaveTextContent("+1.5 pp gross − 1.8 pp est. fee");
+    expect(screen.getByTestId("net-home")).toHaveAttribute("data-highlight", "false");
+    expect(screen.getByTestId("net-home")).not.toHaveTextContent("+");
+    expect(screen.getByTestId("net-home")).toHaveAttribute("title", expect.stringContaining("net -0.25 pp"));
+    expect(screen.getByTestId("net-home").querySelector("span")).toBeNull(); // no highlight pill
+  });
+
+  it("leaves a positive but small net unhighlighted", () => {
+    const market = inWindow({
+      consensus_home: "0.52000000",
+      kalshi_home_ask: "0.5000",
+      kalshi_home_fee: "0.0175",
+    });
+    render(<GameSlate slate={slate([game({ market })])} timeZone={ZONE} initialDate="2026-12-06" />);
+    expect(screen.getByTestId("net-home")).toHaveTextContent("+0.3 pp");
+    expect(screen.getByTestId("net-home")).toHaveAttribute("data-highlight", "false");
+  });
+
+  it("shows no net edge, and no zero, when Kalshi and sportsbook prices were observed more than five minutes apart", () => {
+    const market = inWindow({ kalshi_observed_at: "2026-12-06T20:00:00Z" });
+    render(<GameSlate slate={slate([game({ market })])} timeZone={ZONE} initialDate="2026-12-06" />);
+    for (const side of ["home", "away"]) {
+      expect(screen.getByTestId(`net-${side}`)).toHaveTextContent("—");
+      expect(screen.getByTestId(`net-${side}`)).not.toHaveTextContent("0.0");
+      expect(screen.getByTestId(`net-${side}`)).toHaveAttribute("data-highlight", "false");
+      expect(screen.queryByTestId(`net-breakdown-${side}`)).toBeNull();
+    }
+  });
+
+  it("keeps the gross figure and shows no net or zero against a backend that sends no fee", () => {
+    const market = inWindow({ kalshi_home_fee: undefined, kalshi_away_fee: undefined, kalshi_fee_multiplier: undefined });
+    render(<GameSlate slate={slate([game({ market })])} timeZone={ZONE} initialDate="2026-12-06" />);
+    expect(screen.getByTestId("net-away")).toHaveTextContent("—");
+    expect(screen.getByTestId("net-away")).toHaveAttribute("data-highlight", "false");
+    expect(screen.getByTestId("net-breakdown-away")).toHaveTextContent("+4.0 pp gross · est. fee unavailable");
   });
 
   it("labels an in-window game without Kalshi asks and shows no edge", () => {
@@ -165,7 +219,7 @@ describe("NBA Market Edge slate", () => {
     render(<GameSlate slate={slate([game({ market })])} timeZone={ZONE} initialDate="2026-12-06" />);
     expect(screen.getByTestId("kalshi-state")).toHaveTextContent("No executable Kalshi book");
     expect(screen.getByTestId("ask-home")).toHaveTextContent("—");
-    expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+    expect(screen.getByTestId("net-home")).toHaveTextContent("—");
     expect(screen.getByTestId("executable-count")).toHaveTextContent("0 with executable Kalshi books");
   });
 
@@ -185,8 +239,8 @@ describe("NBA Market Edge slate", () => {
     expect(state).toHaveAttribute("data-freshness", "outside_window");
     expect(state).toHaveTextContent("Historical · observation time unknown");
     expect(state).not.toHaveTextContent(/executable/i);
-    expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
-    expect(screen.getByTestId("delta-home")).toHaveAttribute("data-highlight", "false");
+    expect(screen.getByTestId("net-home")).toHaveTextContent("—");
+    expect(screen.getByTestId("net-home")).toHaveAttribute("data-highlight", "false");
     expect(screen.getByTestId("ask-home").firstElementChild).toHaveClass("text-ink-4");
     expect(screen.getByTestId("executable-count")).toHaveTextContent("0 with executable Kalshi books");
   });
@@ -206,6 +260,9 @@ describe("NBA Market Edge slate", () => {
       latest_kalshi_home_ask: "0.6400",
       latest_kalshi_away_ask: "0.4200",
       latest_kalshi_observed_at: "2026-12-06T08:57:40Z", // seconds after the odds call, as one refresh run writes it
+      latest_kalshi_home_fee: "0.0162",
+      latest_kalshi_away_fee: "0.0171",
+      kalshi_fee_multiplier: "1",
       ...overrides,
     });
     const renderCard = (market: Market, now = NOW) => {
@@ -213,17 +270,18 @@ describe("NBA Market Edge slate", () => {
       return screen.getByRole("link", { name: /Boston Celtics @ Atlanta Hawks/ });
     };
 
-    it("shows a muted Kalshi ask and Edge Δ with the observation age for a same-run pre-window book", () => {
+    it("shows a muted Kalshi ask and historical net edge with the observation age for a same-run pre-window book", () => {
       const card = renderCard(preWindow());
       expect(screen.getByTestId("ask-home")).toHaveTextContent("64.0¢");
       expect(screen.getByTestId("ask-home").firstElementChild).toHaveClass("text-ink-4");
       expect(screen.getByTestId("ask-home").firstElementChild).not.toHaveClass("text-emerald-300");
-      expect(screen.getByTestId("delta-home")).toHaveTextContent("+3.0 pp");
-      expect(screen.getByTestId("delta-away")).toHaveTextContent("+3.0 pp");
+      expect(screen.getByTestId("net-home")).toHaveTextContent("-4.6 pp");
+      expect(screen.getByTestId("net-away")).toHaveTextContent("-4.7 pp");
+      expect(screen.getByTestId("net-breakdown-home")).toHaveTextContent("-3.0 pp gross − 1.6 pp est. fee");
       for (const side of ["home", "away"]) {
-        expect(screen.getByTestId(`delta-${side}`)).toHaveAttribute("data-historical", "true");
-        expect(screen.getByTestId(`delta-${side}`)).toHaveAttribute("data-highlight", "false");
-        expect(screen.getByTestId(`delta-${side}`)).toHaveClass("text-ink-4");
+        expect(screen.getByTestId(`net-${side}`)).toHaveAttribute("data-historical", "true");
+        expect(screen.getByTestId(`net-${side}`)).toHaveAttribute("data-highlight", "false");
+        expect(screen.getByTestId(`net-${side}`)).toHaveClass("text-ink-4");
       }
       const strip = screen.getByTestId("kalshi-state");
       expect(strip).toHaveAttribute("data-basis", "comparable");
@@ -241,38 +299,38 @@ describe("NBA Market Edge slate", () => {
       expect(card.textContent).not.toMatch(/executable|live|current/i);
     });
 
-    it("shows both ages and no Edge Δ when Kalshi and consensus were observed at different times", () => {
+    it("shows both ages and no net edge when Kalshi and consensus were observed at different times", () => {
       renderCard(preWindow({ latest_kalshi_observed_at: "2026-12-06T07:50:00Z" }));
       expect(screen.getByTestId("kalshi-state")).toHaveAttribute("data-basis", "mismatched");
-      expect(screen.getByTestId("kalshi-state").textContent).toBe("Pre-window · Kalshi 1h 21m ago · consensus 14m ago · no Edge Δ");
+      expect(screen.getByTestId("kalshi-state").textContent).toBe("Pre-window · Kalshi 1h 21m ago · consensus 14m ago · no net edge");
       expect(screen.getByTestId("ask-home")).toHaveTextContent("64.0¢");
       for (const side of ["home", "away"]) {
-        expect(screen.getByTestId(`delta-${side}`)).toHaveTextContent("—");
-        expect(screen.getByTestId(`delta-${side}`)).toHaveAttribute("data-historical", "false");
+        expect(screen.getByTestId(`net-${side}`)).toHaveTextContent("—");
+        expect(screen.getByTestId(`net-${side}`)).toHaveAttribute("data-historical", "false");
       }
     });
 
-    it("qualifies a price whose freshness cannot be established as historical and computes no Edge Δ", () => {
+    it("qualifies a price whose freshness cannot be established as historical and computes no net edge", () => {
       renderCard(preWindow({ latest_kalshi_observed_at: null }));
       const strip = screen.getByTestId("kalshi-state");
-      expect(strip.textContent).toBe("Historical · observation time unknown · no Edge Δ");
+      expect(strip.textContent).toBe("Historical · observation time unknown · no net edge");
       expect(strip).not.toHaveTextContent("Pre-window");
-      expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+      expect(screen.getByTestId("net-home")).toHaveTextContent("—");
     });
 
-    it("computes no Edge Δ when there is no consensus beside the ask", () => {
+    it("computes no net edge when there is no consensus beside the ask", () => {
       renderCard(preWindow({ latest_home: null, latest_away: null }));
       expect(screen.getByTestId("kalshi-state")).toHaveAttribute("data-basis", "no_consensus");
       expect(screen.getByTestId("kalshi-state").textContent).toBe("Pre-window · Kalshi 14m ago · no consensus to compare");
       expect(screen.getByTestId("consensus-home")).toHaveTextContent("—");
-      expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+      expect(screen.getByTestId("net-home")).toHaveTextContent("—");
     });
 
-    it("computes Edge Δ only for the side that has both numbers", () => {
+    it("computes a net edge only for the side that has both numbers", () => {
       renderCard(preWindow({ latest_kalshi_away_ask: null }));
-      expect(screen.getByTestId("delta-home")).toHaveTextContent("+3.0 pp");
+      expect(screen.getByTestId("net-home")).toHaveTextContent("-4.6 pp");
       expect(screen.getByTestId("ask-away")).toHaveTextContent("—");
-      expect(screen.getByTestId("delta-away")).toHaveTextContent("—");
+      expect(screen.getByTestId("net-away")).toHaveTextContent("—");
     });
 
     it("offers nothing for an outside-window game with no Kalshi ask", () => {
@@ -280,23 +338,23 @@ describe("NBA Market Edge slate", () => {
       expect(screen.getByTestId("kalshi-state")).not.toHaveAttribute("data-basis");
       expect(screen.getByTestId("kalshi-state").textContent).toBe("Outside window · no Kalshi ask stored");
       expect(screen.getByTestId("ask-home")).toHaveTextContent("—");
-      expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+      expect(screen.getByTestId("net-home")).toHaveTextContent("—");
     });
 
     it("does not treat an ask that is not a probability as a price", () => {
       renderCard(preWindow({ latest_kalshi_home_ask: "1.0000", latest_kalshi_away_ask: "0.0000" }));
       expect(screen.getByTestId("kalshi-state")).not.toHaveAttribute("data-basis");
-      expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
-      expect(screen.getByTestId("delta-away")).toHaveTextContent("—");
+      expect(screen.getByTestId("net-home")).toHaveTextContent("—");
+      expect(screen.getByTestId("net-away")).toHaveTextContent("—");
     });
 
     it("keeps the bright executable styling and no pre-window label for an in-window book", () => {
       const card = renderCard(inWindow());
       expect(screen.getByTestId("ask-home").firstElementChild).toHaveClass("text-emerald-300");
       expect(screen.getByTestId("ask-home")).toHaveAttribute("data-pre-window", "false");
-      expect(screen.getByTestId("delta-home")).toHaveTextContent("+6.0 pp");
-      expect(screen.getByTestId("delta-home")).toHaveAttribute("data-highlight", "true");
-      expect(screen.getByTestId("delta-home")).toHaveAttribute("data-historical", "false");
+      expect(screen.getByTestId("net-away")).toHaveTextContent("+2.4 pp");
+      expect(screen.getByTestId("net-away")).toHaveAttribute("data-highlight", "true");
+      expect(screen.getByTestId("net-away")).toHaveAttribute("data-historical", "false");
       expect(screen.getByTestId("kalshi-state")).not.toHaveAttribute("data-basis");
       expect(screen.getByTestId("kalshi-state")).toHaveClass("text-emerald-300");
       expect(card).toHaveTextContent("Kalshi executable ask");

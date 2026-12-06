@@ -347,3 +347,110 @@ def test_route_returns_summary_when_authorized(monkeypatch: pytest.MonkeyPatch) 
     response = TestClient(app).post("/nba/refresh", headers={"x-nba-refresh-token": "secret"})
     assert response.status_code == 200
     assert response.json()["games_priced"] == 3 and response.json()["odds_credits_used"] == 1
+
+
+def _ledger(tmp_path: Path, *, at: datetime, remaining: int | None, requests: int = 1) -> None:
+    from services.nba.prospective import CollectionRun, current_odds_url
+
+    AppendLog(tmp_path / "runs.jsonl").append(
+        CollectionRun(
+            run_id=f"prior-{at.isoformat()}",
+            observed_at=at,
+            endpoint=current_odds_url(),
+            requests_made=requests,
+            http_status=200,
+            credits_last=1,
+            credits_remaining=remaining,
+            mode="window",
+        )
+    )
+
+
+def test_the_credit_floor_blocks_a_manual_refresh(tmp_path: Path) -> None:
+    tip = NOW + timedelta(hours=9)
+    _ledger(tmp_path, at=NOW - timedelta(hours=3), remaining=25)
+    spy = Spy(_payload(tip, NOW))
+    summary, _ = _run(tmp_path, spy, tip, credit_floor=25, cooldown_seconds=600)
+    assert spy.calls == 0
+    assert summary.blocked and not summary.ok and summary.odds_credits_used == 0
+    assert any("credit floor" in error for error in summary.errors)
+    assert len((tmp_path / "runs.jsonl").read_text().splitlines()) == 1  # nothing new recorded
+
+
+def test_one_credit_above_the_floor_is_allowed(tmp_path: Path) -> None:
+    tip = NOW + timedelta(hours=9)
+    _ledger(tmp_path, at=NOW - timedelta(hours=3), remaining=26)
+    spy = Spy(_payload(tip, NOW - timedelta(minutes=2)))
+    summary, _ = _run(tmp_path, spy, tip, credit_floor=25, cooldown_seconds=600)
+    assert spy.calls == 1 and summary.ok and not summary.blocked
+
+
+def test_the_cooldown_blocks_a_second_manual_refresh(tmp_path: Path) -> None:
+    tip = NOW + timedelta(hours=9)
+    _ledger(tmp_path, at=NOW - timedelta(seconds=100), remaining=300)
+    spy = Spy(_payload(tip, NOW))
+    summary, _ = _run(tmp_path, spy, tip, credit_floor=25, cooldown_seconds=600)
+    assert spy.calls == 0
+    assert summary.blocked and not summary.ok
+    assert any("try again in 500 seconds" in error for error in summary.errors)
+
+
+def test_the_cooldown_ends_and_zero_disables_it(tmp_path: Path) -> None:
+    tip = NOW + timedelta(hours=9)
+    _ledger(tmp_path, at=NOW - timedelta(seconds=601), remaining=300)
+    assert _run(tmp_path, Spy(_payload(tip, NOW - timedelta(minutes=2))), tip, credit_floor=25, cooldown_seconds=600)[0].ok
+
+    other = tmp_path / "second"
+    other.mkdir()
+    _ledger(other, at=NOW - timedelta(seconds=1), remaining=300)
+    spy = Spy(_payload(tip, NOW - timedelta(minutes=2)))
+    assert _run(other, spy, tip, credit_floor=25, cooldown_seconds=0)[0].ok and spy.calls == 1
+
+
+def test_a_run_without_a_request_does_not_start_the_cooldown(tmp_path: Path) -> None:
+    tip = NOW + timedelta(hours=9)
+    _ledger(tmp_path, at=NOW - timedelta(seconds=10), remaining=300, requests=0)
+    spy = Spy(_payload(tip, NOW - timedelta(minutes=2)))
+    summary, _ = _run(tmp_path, spy, tip, credit_floor=25, cooldown_seconds=600)
+    assert spy.calls == 1 and summary.ok
+
+
+def test_an_unreadable_ledger_refuses_the_request(tmp_path: Path) -> None:
+    tip = NOW + timedelta(hours=9)
+    (tmp_path / "runs.jsonl").write_text('{"run_id": "x"}\n')
+    spy = Spy(_payload(tip, NOW))
+    summary, _ = _run(tmp_path, spy, tip, credit_floor=25, cooldown_seconds=600)
+    assert spy.calls == 0
+    assert summary.blocked and any("credit ledger is unreadable" in error for error in summary.errors)
+
+
+def test_the_run_row_records_the_request_time_and_provider_credits(tmp_path: Path) -> None:
+    tip = NOW + timedelta(hours=9)
+    summary, _ = _run(tmp_path, Spy(_payload(tip, NOW - timedelta(minutes=2))), tip, credit_floor=25, cooldown_seconds=600)
+    assert summary.ok
+    row = json.loads((tmp_path / "runs.jsonl").read_text().splitlines()[-1])
+    assert row["requested_at"] is not None and row["attempt"] == 1
+    assert row["credits_last"] == 1 and row["credits_remaining"] == 496 and row["credits_used"] == 4
+    assert row["http_status"] == 200
+
+
+def test_route_answers_409_when_the_budget_guard_blocks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NBA_REFRESH_TOKEN", "secret")
+    monkeypatch.setattr(
+        game_router,
+        "refresh_slate",
+        lambda: refresh_module.RefreshSummary(ok=False, blocked=True, errors=["odds credit floor reached"]),
+    )
+    app = FastAPI()
+    app.include_router(game_router.router)
+    response = TestClient(app).post("/nba/refresh", headers={"x-nba-refresh-token": "secret"})
+    assert response.status_code == 409
+
+
+def test_a_corrupt_ledger_stops_before_any_request(tmp_path: Path) -> None:
+    tip = NOW + timedelta(hours=9)
+    (tmp_path / "runs.jsonl").write_text("{not json}\n")
+    spy = Spy(_payload(tip, NOW))
+    with pytest.raises(ValueError):
+        _run(tmp_path, spy, tip, credit_floor=25, cooldown_seconds=600)
+    assert spy.calls == 0

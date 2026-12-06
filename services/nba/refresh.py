@@ -19,12 +19,14 @@ from services.nba.journal_sync import SyncError, drain_journals, live_sender
 from services.nba.matchup_fetch import MatchupFetchResult, collect_matchup
 from services.nba.matchup_store import SnapshotError, SnapshotSender
 from services.nba.observation_source import read_only_mode, refresh_token, token_matches
+from services.nba.odds_budget import allows_request, cooldown_left, last_remaining, read_runs
 from services.nba.predictions import IndependentPrediction
 from services.nba.prospective import (
     AppendLog,
-    CollectionRun,
+    LedgerRun,
     build_observations,
     current_odds_url,
+    slate_audit,
 )
 from services.nba.prospective import _match_odds
 from services.nba.reliability import exclusive_lock, reconcile
@@ -100,8 +102,13 @@ def refresh_slate(
     matchup: MatchupFetch | None = None,
     matchup_path: Path | None = None,
     snapshot_sender: SnapshotSender | None = None,
+    credit_floor: int | None = None,
+    cooldown_seconds: int | None = None,
 ) -> RefreshSummary:
     """Append missing finals, spend at most one current-slate credit, then drain the journal.
+
+    The credit is refused when it would leave fewer than the configured floor, or when any Odds request was made
+    within the cooldown (a tick's capture counts). A refusal is `blocked`, spends nothing, and still drains.
 
     After pricing, fetch team stats and injuries and store them as snapshots. That step only adds warnings.
     """
@@ -129,6 +136,8 @@ def refresh_slate(
             sender=sender,
             upcoming=upcoming,
             predictions=predictions,
+            credit_floor=credit_floor,
+            cooldown_seconds=cooldown_seconds,
         )
         _store_matchup(summary, moment, matchup or live_matchup, matchup_path, snapshot_sender)
         return summary
@@ -211,12 +220,14 @@ def live_odds() -> tuple[list[object] | None, dict[str, object]]:
     key = (settings.the_odds_api_key or "").strip()
     if not key:
         return None, {"requests_made": 0, "http_status": None, "error": "missing_odds_key"}
+    requested_at = datetime.now(timezone.utc).replace(microsecond=0)
     response = httpx.get(
         url,
         params={"apiKey": key, "regions": REGION, "markets": NBA_MARKETS, "oddsFormat": "american"},
         timeout=30,
     )
     audit: dict[str, object] = {
+        "requested_at": requested_at,
         "requests_made": 1,
         "http_status": response.status_code,
         "credits_remaining": _header_int(response.headers, "x-requests-remaining"),
@@ -228,6 +239,7 @@ def live_odds() -> tuple[list[object] | None, dict[str, object]]:
     body = response.json()
     if not isinstance(body, list):
         return None, audit
+    audit.update(slate_audit(body))
     return body, audit
 
 
@@ -252,6 +264,8 @@ def _refresh(
     sender: Callable[[str, bytes], str] | None,
     upcoming: list[SportsEvent] | None,
     predictions: dict[str, IndependentPrediction] | None,
+    credit_floor: int | None = None,
+    cooldown_seconds: int | None = None,
 ) -> RefreshSummary:
     observations = AppendLog(observation_path)
     runs = AppendLog(run_path)
@@ -310,6 +324,13 @@ def _refresh(
         summary.ok = not summary.errors
         return summary
 
+    refusal = _budget_refusal(run_path, moment, credit_floor, cooldown_seconds)
+    if refusal is not None:
+        summary.blocked = True
+        summary.errors.append(refusal)
+        _drain(summary, observation_path, run_path, cursor_path, sender)
+        return summary
+
     payload, audit = _one_odds(odds, summary)
     _apply_credits(summary, audit)
     if summary.errors:
@@ -347,17 +368,39 @@ def _refresh(
     return summary
 
 
+def _budget_refusal(run_path: Path, moment: datetime, floor: int | None, cooldown: int | None) -> str | None:
+    """Why the manual credit may not be spent, or None. An unreadable ledger refuses: it must not read as empty."""
+
+    if floor is None or cooldown is None:
+        from config import settings
+
+        floor = settings.odds_credit_floor if floor is None else floor
+        cooldown = settings.nba_manual_refresh_cooldown_seconds if cooldown is None else cooldown
+    try:
+        runs = read_runs(run_path)
+    except (OSError, ValueError):
+        return "credit ledger is unreadable; no odds request was sent"
+    if not allows_request(last_remaining(runs), floor):
+        return f"odds credit floor reached ({floor} credits are kept); no odds request was sent"
+    wait = cooldown_left(runs, moment, cooldown)
+    if wait > 0:
+        return f"an odds request was made recently; try again in {wait} seconds"
+    return None
+
+
 def _one_odds(odds: OddsFetch, summary: RefreshSummary) -> tuple[list[object] | None, dict[str, object]]:
     """The only call site for the odds provider. It runs once and is never retried."""
 
+    requested_at = datetime.now(timezone.utc).replace(microsecond=0)
     try:
         payload, audit = odds()
     except Exception:
         summary.errors.append("odds request failed")
-        return None, {"requests_made": 1, "http_status": None}
+        return None, {"requests_made": 1, "http_status": None, "requested_at": requested_at}
     if not isinstance(audit, dict):
         summary.errors.append("odds request failed")
-        return None, {"requests_made": 1, "http_status": None}
+        return None, {"requests_made": 1, "http_status": None, "requested_at": requested_at}
+    audit.setdefault("requested_at", requested_at)
     made = int(audit.get("requests_made") or 0)
     status = audit.get("http_status")
     if audit.get("error") == "missing_odds_key":
@@ -406,7 +449,7 @@ def _append_finals(
 def _append_run(log: AppendLog, moment: datetime, audit: dict[str, object]) -> None:
     status = audit.get("http_status")
     log.append(
-        CollectionRun(
+        LedgerRun(
             run_id=hashlib.sha256(f"{moment.isoformat()}|manual_refresh|{status}".encode()).hexdigest()[:32],
             observed_at=moment,
             endpoint=current_odds_url(),
@@ -416,8 +459,13 @@ def _append_run(log: AppendLog, moment: datetime, audit: dict[str, object]) -> N
             credits_used=audit.get("credits_used") if isinstance(audit.get("credits_used"), int) else None,
             credits_remaining=audit.get("credits_remaining") if isinstance(audit.get("credits_remaining"), int) else None,
             events_returned=int(audit.get("events_returned") or 0),
+            books_seen=list(audit.get("books_seen") or []),
+            events_with_both_sides=int(audit.get("events_with_both_sides") or 0),
+            events_with_bookmaker_timestamp=int(audit.get("events_with_bookmaker_timestamp") or 0),
             historical_endpoint_called=False,
             mode="manual_refresh",
+            requested_at=audit["requested_at"] if isinstance(audit.get("requested_at"), datetime) else None,
+            attempt=1 if int(audit.get("requests_made") or 0) else None,
         )
     )
 

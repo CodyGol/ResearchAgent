@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from domain.nba_teams import team_by_tricode
 from domain.sports import ensure_utc
 from services.nba.matchup_compute import MatchupInputs, RestIndex, build_snapshot, line_movement, slate_date
+from services.nba.kalshi_fees import BASIS as KALSHI_FEE_BASIS, fee_text
 from services.nba.matchup_models import MatchupSnapshot
 from services.nba.prospective import ProspectiveObservation
 from services.nba.results import CompletedGame, load_result_file
@@ -252,6 +253,15 @@ class MarketSnapshot(BaseModel):
     latest_kalshi_away_ask: str | None = None
     #: When the Kalshi book above was observed. It can differ from ``latest_observed_at`` (the consensus time).
     latest_kalshi_observed_at: str | None = None
+    #: Estimated Kalshi taker fee per contract, in dollars, for the ask beside it (one contract; see kalshi_fees).
+    kalshi_home_fee: str | None = None
+    kalshi_away_fee: str | None = None
+    latest_kalshi_home_fee: str | None = None
+    latest_kalshi_away_fee: str | None = None
+    #: Present only when at least one fee above is. The multiplier M, the contract count C, and "estimated".
+    kalshi_fee_multiplier: str | None = None
+    kalshi_fee_contracts: int | None = None
+    kalshi_fee_basis: str | None = None
 
 
 class GameView(BaseModel):
@@ -756,8 +766,41 @@ def _unavailable_team(team_id: str, season: int) -> TeamView:
     )
 
 
-def market_snapshot(rows: list[ProspectiveObservation], home_id: str, away_id: str) -> MarketSnapshot:
-    """Consensus and Kalshi asks from valid in-window rows only."""
+def market_snapshot(
+    rows: list[ProspectiveObservation],
+    home_id: str,
+    away_id: str,
+    fee_multiplier: Decimal | None = None,
+) -> MarketSnapshot:
+    """Consensus and Kalshi asks from valid in-window rows only, with the estimated fee beside each ask."""
+
+    if fee_multiplier is None:
+        from config import settings
+
+        fee_multiplier = settings.kalshi_fee_multiplier
+    return _with_fees(_market_snapshot(rows, home_id, away_id), fee_multiplier)
+
+
+def _with_fees(snapshot: MarketSnapshot, multiplier: Decimal) -> MarketSnapshot:
+    fees = {
+        "kalshi_home_fee": fee_text(snapshot.kalshi_home_ask, multiplier),
+        "kalshi_away_fee": fee_text(snapshot.kalshi_away_ask, multiplier),
+        "latest_kalshi_home_fee": fee_text(snapshot.latest_kalshi_home_ask, multiplier),
+        "latest_kalshi_away_fee": fee_text(snapshot.latest_kalshi_away_ask, multiplier),
+    }
+    if all(value is None for value in fees.values()):
+        return snapshot
+    return snapshot.model_copy(
+        update={
+            **fees,
+            "kalshi_fee_multiplier": format(multiplier.normalize(), "f"),
+            "kalshi_fee_contracts": 1,
+            "kalshi_fee_basis": KALSHI_FEE_BASIS,
+        }
+    )
+
+
+def _market_snapshot(rows: list[ProspectiveObservation], home_id: str, away_id: str) -> MarketSnapshot:
 
     books = [_book(row) for row in rows if row.kind == "sportsbook"]
     included = [book for book in books if book.included_in_consensus]

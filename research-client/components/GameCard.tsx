@@ -8,11 +8,13 @@ import {
   type RestPill,
 } from "@/lib/nbaMatchup";
 import {
+  breakdownText,
+  edgeTitle,
   fairAmerican,
   formatCents,
-  formatDelta,
   formatPercent,
   kalshiState,
+  netText,
   preWindowComparison,
   preWindowStrip,
   sideQuotes,
@@ -109,6 +111,12 @@ function QuoteRow({
   inlineRest: boolean;
 }) {
   const muted = quote.snapshot || state !== "executable";
+  const historical = quote.historicalEdge != null;
+  const edge = quote.edge ?? quote.historicalEdge;
+  const breakdown = breakdownText(edge);
+  const title = historical
+    ? `Historical comparison of a pre-window observation. ${edgeTitle(edge, quote.feeMultiplier) ?? ""}`.trim()
+    : edgeTitle(edge, quote.feeMultiplier);
   return (
     <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)] items-center gap-2 py-3">
       <div className="min-w-0">
@@ -150,20 +158,28 @@ function QuoteRow({
         </span>
       </div>
       <div
-        className={`text-sm tabular-nums ${quote.highlight ? "font-semibold text-amber-300" : quote.historicalDelta != null ? "text-ink-4" : "text-ink-3"}`}
-        data-testid={`delta-${quote.side}`}
+        className={`text-sm tabular-nums ${quote.highlight ? "font-semibold text-amber-300" : historical ? "text-ink-4" : "text-ink-3"}`}
+        data-edge-delta={(historical ? quote.historicalDelta : quote.delta) ?? undefined}
         data-highlight={quote.highlight}
-        data-historical={quote.historicalDelta != null}
-        title={quote.historicalDelta != null ? "Historical comparison of a pre-window observation" : undefined}
+        data-historical={historical}
+        data-testid={`net-${quote.side}`}
+        title={title}
       >
         {quote.highlight ? (
-          <span className="rounded-md bg-amber-400/10 px-2 py-0.5 ring-1 ring-amber-400/30">{formatDelta(quote.delta)}</span>
-        ) : quote.historicalDelta != null ? (
-          formatDelta(quote.historicalDelta)
+          <span className="rounded-md bg-amber-400/10 px-2 py-0.5 ring-1 ring-amber-400/30">{netText(edge)}</span>
         ) : (
-          formatDelta(quote.delta)
+          netText(edge)
         )}
       </div>
+      {breakdown ? (
+        <p
+          className={`col-span-full -mt-1 text-right text-[11px] tabular-nums ${historical ? "text-ink-4" : "text-ink-3"}`}
+          data-testid={`net-breakdown-${quote.side}`}
+          title={title}
+        >
+          {breakdown}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -213,7 +229,7 @@ export function GameCard({ game, timeZone, now: pinnedNow }: { game: SlateGame; 
           <span>Team</span>
           <span>Sportsbook consensus</span>
           <span>{state === "executable" ? "Kalshi executable ask" : "Kalshi ask"}</span>
-          <span title="Kalshi ask minus consensus, in percentage points">Edge Δ</span>
+          <span title="Consensus minus (Kalshi ask + estimated fee), in percentage points">Est. net edge</span>
         </div>
         <QuoteRow
           quote={away}

@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import os
 import subprocess
+import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -16,17 +18,28 @@ from services.nba.evaluate import predict_upcoming
 from services.nba.games_page import page_props, schedule_document
 from services.nba.kalshi_fetch import fetch_kalshi
 from services.nba.market_pilot import evaluate_pilot
+from services.nba import checkpoints
+from services.nba.odds_budget import ASSUMED_CREDITS_PER_REQUEST, allows_request
 from services.nba.prospective import (
     CURRENT_CREDITS_PER_REQUEST,
     AppendLog,
-    CollectionRun,
+    LedgerRun,
     build_observations,
     comparable_rows,
     current_odds_url,
     slate_audit,
     summarize,
 )
-from services.nba.reliability import awake_seconds, consume_attempt, decide_collection, missed_window_records, notify_window
+from services.nba.reliability import (
+    LOCK_HELD_ENV,
+    PARTIAL_RESPONSE,
+    awake_seconds,
+    consume_attempt,
+    decide_collection,
+    exclusive_lock,
+    missed_window_records,
+    notify_window,
+)
 from services.nba.results import load_result_file
 from services.nba.schedule import parse_nba_schedule
 from services.sports.odds_api import NBA_MARKETS, NBA_SPORT_KEY, REGION
@@ -34,14 +47,31 @@ from services.sports.odds_api import NBA_MARKETS, NBA_SPORT_KEY, REGION
 ROOT = Path(__file__).resolve().parents[1]
 LOG_PATH = ROOT / "data" / "nba" / "prospective" / "observations.jsonl"
 RUN_PATH = ROOT / "data" / "nba" / "prospective" / "runs.jsonl"
+LOCK_PATH = ROOT / "data" / "nba" / "prospective" / "collector.lock"
 DOC_PATH = ROOT / "docs" / "NBA_PROSPECTIVE_MARKET_DATA.md"
 GAMES_PAGE = "https://www.nba.com/games"
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 
 
 def main() -> None:
+    """Collect one slate. Run directly, it takes the collector lock; the tick that starts it already holds it."""
+
     if "historical" in current_odds_url():
         raise SystemExit("Refusing to call the historical odds endpoint.")
+    held = None
+    if os.environ.get(LOCK_HELD_ENV) != "1":
+        held = exclusive_lock(LOCK_PATH)
+        if held is None:
+            print("mode duplicate_invocation odds_requests 0")
+            return
+    try:
+        _collect_once()
+    finally:
+        if held is not None:
+            held.close()
+
+
+def _collect_once() -> None:
     now = datetime.now(timezone.utc).replace(microsecond=0)
     observations = AppendLog(LOG_PATH)
     runs = AppendLog(RUN_PATH)
@@ -55,7 +85,15 @@ def main() -> None:
         raise
     prior = _run_rows(runs)
     remaining = next((run.credits_remaining for run in reversed(prior) if run.credits_remaining is not None), None)
-    decision = decide_collection(events, now, observations.observations(), prior, quota_remaining=remaining)
+    decision = decide_collection(
+        events,
+        now,
+        observations.observations(),
+        prior,
+        quota_remaining=remaining,
+        credit_floor=settings.odds_credit_floor,
+        retry_limit=settings.odds_max_retries,
+    )
     selected = [event for event in events if str(event.provider_ids.get("nba")) in set(decision.game_ids)]
     _write_doc(selected, decision.skip_reason or "window", decision.request_odds, observations.observations(), prior, None)
     if not decision.request_odds:
@@ -64,6 +102,7 @@ def main() -> None:
         runs.append(run)
         _write_doc(selected, run.mode, False, observations.observations(), _run_rows(runs), (run, [], 0))
         misses = _note_coverage(events, observations, runs, now, decision.cluster_tip)
+        captured = _checkpoints(events, now, observations, runs)
         print(
             "mode",
             run.mode,
@@ -73,13 +112,24 @@ def main() -> None:
             0,
             "missed_windows",
             misses,
+            "checkpoints",
+            captured,
             "next_tip",
             decision.cluster_tip.isoformat() if decision.cluster_tip else "none",
             "window_opens",
             decision.window_opens.isoformat() if decision.window_opens else "none",
         )
         return
-    payload, stored, kalshi_requests, run = _collect_with_retries(selected, now, decision.retries_remaining, observations, runs)
+    payload, stored, kalshi_requests, run = _collect_with_retries(
+        selected,
+        now,
+        decision.retries_remaining,
+        observations,
+        runs,
+        remaining=remaining,
+        floor=settings.odds_credit_floor,
+        backoff=settings.odds_retry_backoff_seconds,
+    )
     _note_coverage(events, observations, runs, now, decision.cluster_tip)
     _write_doc(selected, "window", True, observations.observations(), _run_rows(runs), (run, stored, kalshi_requests))
     print(
@@ -135,35 +185,106 @@ def _odds(enabled: bool) -> tuple[list[object] | None, dict[str, object]]:
     return body, audit
 
 
-def _collect_with_retries(selected, now, retries_remaining: int, observations: AppendLog, runs: AppendLog):
+def _collect_with_retries(
+    selected,
+    now,
+    retries_remaining: int,
+    observations: AppendLog,
+    runs: AppendLog,
+    *,
+    remaining: int | None = None,
+    floor: int = 0,
+    backoff: float = 0.0,
+    sleep: Callable[[float], None] = time.sleep,
+):
+    """Send the window request. A retry waits `backoff` seconds and is skipped if it would breach the credit floor."""
+
     payload: list[object] | None = None
     audit: dict[str, object] = {"requests_made": 0}
     attempt = 0
     run = _run(now, audit, "window", attempt)
     while True:
         attempt += 1
+        requested_at = datetime.now(timezone.utc).replace(microsecond=0)
         try:
             payload, audit = _odds(True)
         except httpx.HTTPError:
             payload, audit = None, {"requests_made": 1, "http_status": None}
+        audit["requested_at"] = requested_at
         run = _run(now, audit, "window", attempt)
         if audit.get("http_status") == 200 and payload is None:
-            run.skip_reason = "partial_response"
+            run.skip_reason = PARTIAL_RESPONSE
         runs.append(run)
         if audit.get("requests_made") == 0:
             break
+        reported = audit.get("credits_remaining")
+        if isinstance(reported, int):
+            remaining = reported
+        elif remaining is not None:
+            remaining -= ASSUMED_CREDITS_PER_REQUEST  # headers are missing: assume the request was charged
         action, retries_remaining = consume_attempt(
             audit.get("http_status") if isinstance(audit.get("http_status"), int) or audit.get("http_status") is None else None,
             retries_remaining,
         )
-        if action != "retry":
+        if action != "retry" or not allows_request(remaining, floor):
             break
+        sleep(backoff)
     if not payload:
         return payload, [], 0, run
     predictions = {str(event.provider_ids["nba"]): _elo(event, now) for event in selected}
     contracts, books, trades, kalshi_requests = fetch_kalshi(selected, True)
     rows = build_observations(selected, payload, predictions, contracts, books, trades, now)
     return payload, [observations.append(row) for row in rows], kalshi_requests, run
+
+
+def _checkpoints(events, now: datetime, observations: AppendLog, runs: AppendLog) -> int:
+    """Opt-in research captures before the window. Does nothing, and reads nothing, unless enabled."""
+
+    if not settings.nba_checkpoint_minutes.strip() or settings.nba_checkpoint_credit_cap <= 0:
+        return 0
+    try:
+        minutes = checkpoints.parse_minutes(settings.nba_checkpoint_minutes)
+    except checkpoints.CheckpointConfigError as exc:
+        print("checkpoints refused:", exc)
+        return 0
+    prior = _run_rows(runs)
+    known = [run.credits_remaining for run in prior if run.credits_remaining is not None]
+    due = checkpoints.due_checkpoints(
+        events,
+        now,
+        prior,
+        minutes=minutes,
+        cap=settings.nba_checkpoint_credit_cap,
+        game_ids=checkpoints.parse_game_ids(settings.nba_checkpoint_game_ids),
+        remaining=known[-1] if known else None,
+        floor=settings.odds_credit_floor,
+    )
+    for item in due:
+        ids = set(item.game_ids)
+        selected = [event for event in events if str(event.provider_ids.get("nba")) in ids]
+        _capture_checkpoint(item, selected, now, observations, runs)
+    return len(due)
+
+
+def _capture_checkpoint(item, selected, now: datetime, observations: AppendLog, runs: AppendLog) -> None:
+    """One request, never retried. The run row is written first and keys the checkpoint so it cannot repeat."""
+
+    requested_at = datetime.now(timezone.utc).replace(microsecond=0)
+    try:
+        payload, audit = _odds(True)
+    except httpx.HTTPError:
+        payload, audit = None, {"requests_made": 1, "http_status": None}
+    audit["requested_at"] = requested_at
+    run = _run(now, audit, checkpoints.MODE, 1, key=item.key)
+    run.skip_reason = item.key
+    runs.append(run)
+    if not payload:
+        return
+    predictions = {str(event.provider_ids["nba"]): _elo(event, now) for event in selected}
+    contracts, books, trades, _requests = fetch_kalshi(selected, True)
+    tag = f"checkpoint:{item.minutes}"
+    for row in build_observations(selected, payload, predictions, contracts, books, trades, now):
+        observations.append(row.model_copy(update={"detail": f"{row.detail}; {tag}" if row.detail else tag}))
 
 
 def _note_coverage(events, observations: AppendLog, runs: AppendLog, now: datetime, tipoff: datetime | None) -> int:
@@ -216,10 +337,12 @@ def _pid_alive(path: Path) -> bool:
     return True
 
 
-def _run(now: datetime, audit: dict[str, object], mode: str, attempt: int = 0) -> CollectionRun:
+def _run(now: datetime, audit: dict[str, object], mode: str, attempt: int = 0, key: str = "") -> LedgerRun:
     status = audit.get("http_status")
-    return CollectionRun(
-        run_id=hashlib.sha256(f"{now.isoformat()}|{mode}|{status}|{attempt}".encode()).hexdigest()[:32],
+    suffix = f"|{key}" if key else ""
+    requested_at = audit.get("requested_at")
+    return LedgerRun(
+        run_id=hashlib.sha256(f"{now.isoformat()}|{mode}|{status}|{attempt}{suffix}".encode()).hexdigest()[:32],
         observed_at=now,
         endpoint=current_odds_url(),
         requests_made=int(audit.get("requests_made") or 0),
@@ -234,6 +357,8 @@ def _run(now: datetime, audit: dict[str, object], mode: str, attempt: int = 0) -
         historical_endpoint_called=False,
         mode=mode,
         skip_reason=None if mode == "window" else mode,
+        requested_at=requested_at if isinstance(requested_at, datetime) else None,
+        attempt=attempt or None,
     )
 
 
@@ -256,13 +381,13 @@ def _elo(event, now: datetime):
     return elo
 
 
-def _run_rows(log: AppendLog) -> list[CollectionRun]:
+def _run_rows(log: AppendLog) -> list[LedgerRun]:
     if not log.path.exists():
         return []
-    rows: list[CollectionRun] = []
+    rows: list[LedgerRun] = []
     for line in log.path.read_text(encoding="utf-8").splitlines():
         if line.strip():
-            rows.append(CollectionRun.model_validate_json(line))
+            rows.append(LedgerRun.model_validate_json(line))
     return rows
 
 

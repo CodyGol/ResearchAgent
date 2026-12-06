@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 
 from services.nba.games_page import page_props, schedule_document
-from services.nba.prospective import AppendLog, CollectionRun
+from services.nba.prospective import AppendLog, CollectionRun, LedgerRun
 from services.nba.reliability import first_comparison_problems, lifecycle_document, missed_window_records
 from domain.sports import SportsEvent
 from services.nba.schedule import parse_nba_schedule
@@ -46,7 +46,7 @@ def _runs() -> list[CollectionRun]:
     if not RUN_PATH.exists():
         return []
     return [
-        CollectionRun.model_validate_json(line)
+        LedgerRun.model_validate_json(line)
         for line in RUN_PATH.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]

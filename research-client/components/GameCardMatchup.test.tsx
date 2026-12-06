@@ -40,7 +40,10 @@ function game(summary?: MatchupSummary | null): SlateGame {
       book_count: 9,
       kalshi_home_ask: "0.6600",
       kalshi_away_ask: "0.3600",
-      kalshi_observed_at: "2026-12-06T20:12:00Z",
+      kalshi_observed_at: "2026-12-06T20:12:20Z",
+      kalshi_home_fee: "0.0158",
+      kalshi_away_fee: "0.0162",
+      kalshi_fee_multiplier: "1",
     },
     ...(summary === undefined ? {} : { matchup_summary: summary }),
   };
@@ -68,11 +71,12 @@ function summary(overrides: Partial<MatchupSummary> = {}): MatchupSummary {
 }
 
 describe("GameCard matchup context", () => {
-  it("keeps consensus, Kalshi ask, and edge while adding movement under the home consensus", () => {
+  it("keeps consensus, Kalshi ask, and net edge while adding movement under the home consensus", () => {
     render(<GameCard game={game(summary())} timeZone={ZONE} />);
     expect(screen.getByTestId("consensus-home")).toHaveTextContent("65.0%");
     expect(screen.getByTestId("ask-home")).toHaveTextContent("66.0¢");
-    expect(screen.getByTestId("delta-home")).toHaveTextContent("+1.0 pp");
+    expect(screen.getByTestId("net-home")).toHaveTextContent("-2.6 pp");
+    expect(screen.getByTestId("net-breakdown-home")).toHaveTextContent("-1.0 pp gross − 1.6 pp est. fee");
     const movement = screen.getByTestId("movement");
     expect(movement).toHaveTextContent("Open 61% → 65%");
     expect(movement).toHaveAttribute("data-direction", "up");

@@ -34,6 +34,15 @@ export interface SlateMarket {
   latest_kalshi_away_ask?: string | null;
   /** When the Kalshi book was observed. It can differ from `latest_observed_at`, the consensus time. */
   latest_kalshi_observed_at?: string | null;
+  /** Estimated Kalshi taker fee per contract, in dollars, for the ask beside it. Absent on an older backend. */
+  kalshi_home_fee?: string | null;
+  kalshi_away_fee?: string | null;
+  latest_kalshi_home_fee?: string | null;
+  latest_kalshi_away_fee?: string | null;
+  /** The assumptions behind those fees: multiplier M, contracts C, and `estimated`. */
+  kalshi_fee_multiplier?: string | null;
+  kalshi_fee_contracts?: number | null;
+  kalshi_fee_basis?: string | null;
 }
 
 export interface SlateGame {

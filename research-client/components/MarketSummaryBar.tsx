@@ -1,7 +1,9 @@
 import {
+  breakdownText,
+  edgeTitle,
   formatCents,
-  formatDelta,
   formatPercent,
+  netText,
   preWindowStrip,
   type MarketSummary,
   type SummaryRow,
@@ -22,29 +24,39 @@ function badge(summary: MarketSummary, now: number): { text: string; tone: strin
   }
 }
 
-function DeltaCell({ row, summary }: { row: SummaryRow; summary: MarketSummary }) {
-  const historical = summary.kind === "pre_window" && row.delta != null;
+function NetCell({ row, summary }: { row: SummaryRow; summary: MarketSummary }) {
+  const historical = summary.kind === "pre_window" && row.edge != null;
   const tone = row.highlight ? "font-semibold text-amber-300" : historical ? "text-ink-4" : "text-ink-3";
+  const breakdown = breakdownText(row.edge);
+  const detail = edgeTitle(row.edge, row.feeMultiplier);
+  const title = historical ? `Historical comparison of a pre-window observation. ${detail ?? ""}`.trim() : detail;
   return (
-    <td
-      className={`py-2 pr-2 text-sm ${tone}`}
-      data-highlight={row.highlight}
-      data-historical={historical}
-      data-testid={`summary-delta-${row.side}`}
-      title={historical ? "Historical comparison of a pre-window observation" : "Kalshi ask minus consensus, in percentage points"}
-    >
-      {row.highlight ? (
-        <span className="rounded-md bg-amber-400/10 px-2 py-0.5 ring-1 ring-amber-400/30">{formatDelta(row.delta)}</span>
-      ) : (
-        formatDelta(row.delta)
-      )}
+    <td className={`py-2 pr-2 align-top text-sm ${tone}`} title={title}>
+      <span
+        className="block"
+        data-edge-delta={row.delta ?? undefined}
+        data-highlight={row.highlight}
+        data-historical={historical}
+        data-testid={`summary-net-${row.side}`}
+      >
+        {row.highlight ? (
+          <span className="rounded-md bg-amber-400/10 px-2 py-0.5 ring-1 ring-amber-400/30">{netText(row.edge)}</span>
+        ) : (
+          netText(row.edge)
+        )}
+      </span>
+      {breakdown ? (
+        <span className={`mt-0.5 block text-[11px] ${historical ? "text-ink-4" : "text-ink-3"}`} data-testid={`summary-net-breakdown-${row.side}`}>
+          {breakdown}
+        </span>
+      ) : null}
     </td>
   );
 }
 
 /**
- * The hero's at-a-glance comparison: sportsbook consensus, Kalshi ask, Edge Δ and the Elo model for each team.
- * Outside the window the ask is muted and labelled with its age; an Edge Δ appears only for a comparable pair.
+ * The hero's at-a-glance comparison: sportsbook consensus, Kalshi ask, estimated net edge and the Elo model for each team.
+ * Outside the window the ask is muted and labelled with its age; a historical net edge appears only for a comparable pair.
  */
 export function MarketSummaryBar({ summary, now }: { summary: MarketSummary; now: number }) {
   const status = badge(summary, now);
@@ -74,7 +86,7 @@ export function MarketSummaryBar({ summary, now }: { summary: MarketSummary; now
               Kalshi ask
             </th>
             <th className={HEAD} scope="col">
-              Edge Δ
+              <span title="Consensus minus (Kalshi ask + estimated fee), in percentage points">Est. net edge</span>
             </th>
             <th className={HEAD} scope="col" title="nba-elo-v1 model estimate, separate from the sportsbook consensus">
               Elo model
@@ -101,7 +113,7 @@ export function MarketSummaryBar({ summary, now }: { summary: MarketSummary; now
                   {formatCents(row.ask)}
                 </span>
               </td>
-              <DeltaCell row={row} summary={summary} />
+              <NetCell row={row} summary={summary} />
               <td className="py-2 text-base text-ink-2" data-testid={`summary-elo-${row.side}`}>
                 {row.elo ?? "—"}
               </td>

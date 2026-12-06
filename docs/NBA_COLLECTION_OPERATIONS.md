@@ -16,7 +16,7 @@ Cloud Scheduler and a GitHub Actions cron are not installed.
 
 ## Scheduling architecture
 
-`scripts/nba_collection_tick.py` takes an exclusive file lock, drains the local journals, runs `scripts/collect_nba_prospective.py`, and drains again before it releases the lock. The collector reads the NBA.com games page for the selected league date and calls `decide_collection`. The local JSONL remains the first write. Supabase receives only lines that are already on disk, through `nba_collection_insert_observation` and `nba_collection_insert_run`. A second process that cannot take the lock appends `duplicate_invocation` and does not drain or call a provider. That append takes a separate journal lock only for the duration of the one-line write and fsync, so it does not wait for the collecting tick to finish. Outcome reconciliation takes the collector lock before it appends, then drains before it releases the lock. Drain the journals without collecting:
+`scripts/nba_collection_tick.py` takes an exclusive file lock, drains the local journals, runs `scripts/collect_nba_prospective.py`, and drains again before it releases the lock. The collector reads the NBA.com games page for the selected league date and calls `decide_collection`. The local JSONL remains the first write. Supabase receives only lines that are already on disk, through `nba_collection_insert_observation` and `nba_collection_insert_run`. Running `scripts/collect_nba_prospective.py` directly takes the same lock (the tick hands its own lock to the child through `NBA_COLLECTOR_LOCK_HELD=1`). A second process that cannot take the lock appends `duplicate_invocation` and does not drain or call a provider. That append takes a separate journal lock only for the duration of the one-line write and fsync, so it does not wait for the collecting tick to finish. Outcome reconciliation takes the collector lock before it appends, then drains before it releases the lock. Drain the journals without collecting:
 
 ```
 uv run python scripts/sync_nba_journal.py --dry-run
@@ -27,7 +27,7 @@ The dry run acquires the collector lock, counts complete lines after the cursor,
 
 An invocation collects only games inside the existing window: tip minus 20 minutes through tip minus 10 minutes. Those games share one current US moneyline request. Outside that window the process appends a skip row and does not call the Odds API.
 
-A manual refresh is separate from that tick. `scripts/refresh_nba_slate.py` and `POST /nba/refresh` take the same collector lock, append missing finals from NBA.com games pages through yesterday, then make at most one current US h2h request. There is no retry. A quote is `in_window` only when the real collection time is inside tip minus 20 minutes through tip minus 10 minutes. Every other manual quote stays `outside_window`. The button on `/games` posts through the Next route and shows a confirmation before that credit is spent. `NBA_REFRESH_TOKEN`, or `SPORTS_INGEST_TOKEN` when the refresh token is unset, must match `x-nba-refresh-token`. With neither token set, only a local caller is accepted.
+A manual refresh is separate from that tick. `scripts/refresh_nba_slate.py` and `POST /nba/refresh` take the same collector lock, append missing finals from NBA.com games pages through yesterday, then make at most one current US h2h request. There is no retry. Two guards run first and send no request when either trips: the credit floor (below) and a cooldown of `NBA_MANUAL_REFRESH_COOLDOWN_SECONDS` (default 600; `0` turns it off) since the newest ledger run that made an odds request. A blocked refresh returns 409 with the reason. A ledger that cannot be read also blocks it. A quote is `in_window` only when the real collection time is inside tip minus 20 minutes through tip minus 10 minutes. Every other manual quote stays `outside_window`. The button on `/games` posts through the Next route and shows a confirmation before that credit is spent. `NBA_REFRESH_TOKEN`, or `SPORTS_INGEST_TOKEN` when the refresh token is unset, must match `x-nba-refresh-token`. With neither token set, only a local caller is accepted.
 
 ## Read-only live URL
 
@@ -59,9 +59,38 @@ Fetched by `scripts/refresh_nba_slate.py` (and `POST /nba/refresh`) after pricin
 
 `nba_api` and `pypdf` are in the optional `collector` extra (`uv sync --extra collector`) and are not in the Cloud Run image. A fetcher that fails adds a warning to the refresh summary and the run continues, so odds and Kalshi pricing are never blocked. A team that has not submitted its report, a team missing from the report, and a report for a different game date all read as `null`, which means unknown, not healthy.
 
-Pre-window Kalshi display. Kalshi rows collected outside the window already store the full book (`yes_ask`, `no_ask`, sizes) and keep their `outside_window` classification; nothing about storage changed. The read layer (`market.latest_*` on the slate and on `GET /nba/games/{id}` as `market`) offers a pre-window Kalshi ask only when the row has both a YES and a NO ask and names the home or away team, and it reports the Kalshi observation time (`latest_kalshi_observed_at`) next to the consensus time (`latest_observed_at`). The last-traded price is never used. The frontend shows a muted `Pre-window` ask with its age; an Edge Δ appears, muted and marked historical, only when the two observations are within 5 minutes of each other (one refresh run). Observations further apart show both ages and no Edge Δ, and a missing or unreadable time shows the ask as `Historical`. In-window executable asks and the amber highlight are unchanged.
+Pre-window Kalshi display. Kalshi rows collected outside the window already store the full book (`yes_ask`, `no_ask`, sizes) and keep their `outside_window` classification; nothing about storage changed. The read layer (`market.latest_*` on the slate and on `GET /nba/games/{id}` as `market`) offers a pre-window Kalshi ask only when the row has both a YES and a NO ask and names the home or away team, and it reports the Kalshi observation time (`latest_kalshi_observed_at`) next to the consensus time (`latest_observed_at`). The last-traded price is never used. The frontend shows a muted `Pre-window` ask with its age; a net edge appears, muted and marked historical, only when the two observations are within 5 minutes of each other (one refresh run). Observations further apart show both ages and no net edge, and a missing or unreadable time shows the ask as `Historical`. A pre-window figure is never highlighted.
+
+## Estimated net edge (Kalshi fee)
+
+The comparison of sportsbook consensus with a Kalshi ask is shown net of an estimated Kalshi taker fee. It is a comparison, not a recommendation, and the fee is an estimate: the schedule can change and the exchange's fee API is not called.
+
+```
+fee           = round_up_to_$0.0001( M × 0.07 × C × P × (1 − P) )
+effective_ask = executable_ask + fee / C
+gross_edge_pp = (consensus_probability − executable_ask) × 100
+net_edge_pp   = (consensus_probability − effective_ask) × 100
+```
+
+`P` is the executable YES ask in dollars, `C` the contract count (the market block assumes 1), and `M` the multiplier from `KALSHI_FEE_MULTIPLIER` (default 1, above 0 and at most 10). Per contract at one contract the fee is 0.63¢ at 10¢ and 90¢, 1.32¢ at 25¢ and 75¢, and 1.75¢ at 50¢. `services/nba/kalshi_fees.py` holds the arithmetic in `Decimal`; the last-trade price is never used as an ask.
+
+The market block (`market` on the slate and on `GET /nba/games/{id}`) gains additive fields: `kalshi_home_fee`, `kalshi_away_fee`, `latest_kalshi_home_fee`, `latest_kalshi_away_fee` (per-contract dollars, beside the ask they price), plus `kalshi_fee_multiplier`, `kalshi_fee_contracts`, and `kalshi_fee_basis` (`estimated`). Asks, consensus, and the `in_window` / `outside_window` classification are unchanged, so the raw edge remains computable from the stored fields.
+
+The frontend shows `Est. net edge` as the primary figure with `+2.4 pp gross − 1.6 pp est. fee` beneath it. A net edge is computed only when the Kalshi ask is executable and in window, the fee came from the backend, and the Kalshi and consensus observation times are known and within 5 minutes of each other; otherwise it shows `—`, never `0`. Against an older backend with no fee fields it shows the gross figure and `est. fee unavailable`. The amber highlight needs a net edge of at least 1.0 pp (judged on the displayed one-decimal value), so +1.5 pp gross at 50¢ (−0.25 pp net) is not highlighted. The old ask-minus-consensus difference stays on the cell as `data-edge-delta`.
 
 Storage: local append-only `data/nba/prospective/matchup_snapshots.jsonl`, and the Supabase table `nba_matchup_snapshots` (migration 008, not applied by any code). The newest local snapshot of each kind is pushed after each refresh, and a repeated snapshot id is ignored. With `NBA_READ_SOURCE=supabase` the API reads the newest row of each kind (cached 60 seconds). A missing table or any read failure returns `null` for those parts and never fails the request.
+
+## Research checkpoints (off by default)
+
+A checkpoint is one extra current US h2h request before the normal window, so a pre-window consensus can be compared with the later in-window one. It never changes `in_window` collection, and with the settings below unset the collector does not read the ledger for checkpoints and spends nothing extra.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `NBA_CHECKPOINT_MINUTES` | empty (off) | Minutes before tip, for example `60,30`. Values 10 to 20 are accepted and ignored because the normal window already covers them. Allowed range 10 to 180; anything else stops checkpoints with a printed `checkpoints refused` and no request. |
+| `NBA_CHECKPOINT_CREDIT_CAP` | `0` (off) | Total credits checkpoints may ever use, counted from `research_checkpoint` rows. |
+| `NBA_CHECKPOINT_GAME_IDS` | empty (all) | Comma-separated NBA.com game ids to limit checkpoints to. |
+
+A checkpoint is due from its minute until 7 minutes later, for scheduled games that have not started. Games that tip together share one request. Each (tip, minute) pair is attempted once: its key is stored in `skip_reason` of the `research_checkpoint` run row, written before the request, so a tick repeated for any reason, and a failed attempt, never send it again. A checkpoint is never retried and does not use the window retry budget. The credit floor and the cap both apply. Checkpoint quotes are stored as `outside_window` with `checkpoint:<minutes>` in `detail`; Kalshi is fetched in the same step and is free. Example: `NBA_CHECKPOINT_MINUTES=60,30 NBA_CHECKPOINT_CREDIT_CAP=6`.
 
 ## Invocation frequency
 
@@ -69,7 +98,7 @@ The launch agent interval is 300 seconds. A night with several tip times still c
 
 ## Cost
 
-One current US h2h request is 1 credit. Kalshi and the games page are not Odds API credits. The launch agent itself has no charge. The last recorded balance is on the collection run row. The collector refuses a request when that balance is below 1. A season of clusters can use more credits than the free monthly allowance. This phase does not buy more.
+One current US h2h request is 1 credit. Kalshi and the games page are not Odds API credits. The launch agent itself has no charge. The last recorded balance is on the collection run row. The collector and the manual refresh refuse a request when sending it would leave the balance below `ODDS_CREDIT_FLOOR` (default 25, so the last 25 credits are kept). The balance is the newest `credits_remaining` from a provider header in `runs.jsonl`; credits spent are recorded from `x-requests-last` and are assumed to be 1 only when the header is missing. Every run row also stores `requested_at` (when the request was sent), `attempt` (1 for the first try), `mode`, `http_status`, and `run_id`. `requested_at` and `attempt` have no typed column in migration 007; they ride in the row's `payload` (the insert function stores the line whole), so the schema is unchanged and older rows read as before (`LedgerRun` extends `CollectionRun` with them). A season of clusters can use more credits than the free monthly allowance. This phase does not buy more.
 
 ## Security model
 
@@ -77,7 +106,7 @@ There is no collection HTTP endpoint. The odds key stays in `.env` and is passed
 
 ## Retry behavior
 
-Inside one process, a transport error or a 5xx response may be retried twice. HTTP 401, 403, and 429 are fatal and are not retried. The launch agent does not restart the process on failure. The next interval is a new decision, and the quota, fatal, and retry-limit checks still apply. Retries cannot exceed two extra odds requests for that process.
+Inside one window, a transport error, a 5xx response, or an HTTP 200 that is not an event list (`partial_response`) may be retried `ODDS_MAX_RETRIES` times (default 1, at most 2), after `ODDS_RETRY_BACKOFF_SECONDS` (default 5). The credit floor is checked again before each retry. HTTP 401, 403, and 429 are fatal and are not retried. The launch agent does not restart the process on failure. The next interval is a new decision, and the quota, fatal, and retry-limit checks still apply. Failures count across ticks inside the same window, so retries cannot exceed the limit for that window. Manual refresh and checkpoints are never retried.
 
 ## Failure handling
 
@@ -87,9 +116,9 @@ Inside one process, a transport error or a 5xx response may be retried twice. HT
 | Before the window | `before_window` | not called |
 | No future games on the page | `no_eligible_games` | not called |
 | Window already closed | `window_passed` | not called |
-| Balance below 1 credit | `quota` | not called |
+| Sending would breach the credit floor | `quota` | not called |
 | 401, 403, or 429 | `provider_rejected` on the next decision | not called again |
-| 5xx or transport, after two retries | `retry_limit` | stopped |
+| 5xx or transport, after the retry limit | `retry_limit` | stopped |
 | HTTP 200 that is not an event list | `partial_response` | that response only |
 | Kalshi request failed | `kalshi_request_failed` on the observation | unchanged |
 | No Elo prediction supplied | `model_missing` | unchanged |

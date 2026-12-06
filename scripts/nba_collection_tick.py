@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -14,7 +15,7 @@ import httpx
 from services.nba.collection_backfill import RpcSender, SupabaseRpc
 from services.nba.journal_sync import SyncError, drain_journals
 from services.nba.prospective import AppendLog, CollectionRun, current_odds_url
-from services.nba.reliability import exclusive_lock
+from services.nba.reliability import LOCK_HELD_ENV, exclusive_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 PROSPECTIVE = ROOT / "data" / "nba" / "prospective"
@@ -97,6 +98,8 @@ def _collect() -> int:
     completed = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "collect_nba_prospective.py")],
         cwd=ROOT,
+        # This tick holds the collector lock, so the collector it starts must not try to take it.
+        env={**os.environ, LOCK_HELD_ENV: "1"},
         check=False,
     )
     return completed.returncode

@@ -1,5 +1,7 @@
 """Configuration management using pydantic-settings for validation."""
 
+from decimal import Decimal
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -152,6 +154,67 @@ class Settings(BaseSettings):
         default=None,
         description="Optional key for one dry-run against the-odds-api.com. Never logged.",
         validation_alias="THE_ODDS_API_KEY",
+    )
+    odds_credit_floor: int = Field(
+        default=25,
+        description=(
+            "Odds API credits that are never spent. No tick, manual refresh, or checkpoint sends a request "
+            "that would leave fewer than this many credits."
+        ),
+        ge=0,
+        le=100_000,
+        validation_alias="ODDS_CREDIT_FLOOR",
+    )
+    odds_max_retries: int = Field(
+        default=1,
+        description="Extra Odds API requests after a transport error or 5xx inside one tick.",
+        ge=0,
+        le=2,
+        validation_alias="ODDS_MAX_RETRIES",
+    )
+    odds_retry_backoff_seconds: float = Field(
+        default=5.0,
+        description="Pause before an Odds API retry.",
+        ge=0,
+        le=60,
+        validation_alias="ODDS_RETRY_BACKOFF_SECONDS",
+    )
+    nba_manual_refresh_cooldown_seconds: int = Field(
+        default=600,
+        description="A manual refresh is refused when any Odds API request was made this recently.",
+        ge=0,
+        le=86_400,
+        validation_alias="NBA_MANUAL_REFRESH_COOLDOWN_SECONDS",
+    )
+    nba_checkpoint_minutes: str = Field(
+        default="",
+        description=(
+            "Opt-in research checkpoints: comma-separated minutes before tip, for example `60,30`. "
+            "Empty disables them. Minutes from 10 to 20 fall inside the normal window and cost nothing extra."
+        ),
+        validation_alias="NBA_CHECKPOINT_MINUTES",
+    )
+    nba_checkpoint_game_ids: str = Field(
+        default="",
+        description="Comma-separated official game ids to checkpoint. Empty means every game at that tip.",
+        validation_alias="NBA_CHECKPOINT_GAME_IDS",
+    )
+    nba_checkpoint_credit_cap: int = Field(
+        default=0,
+        description="Total Odds API credits all checkpoints may spend. 0 disables checkpoints.",
+        ge=0,
+        le=10_000,
+        validation_alias="NBA_CHECKPOINT_CREDIT_CAP",
+    )
+    kalshi_fee_multiplier: Decimal = Field(
+        default=Decimal("1"),
+        description=(
+            "Assumed Kalshi taker-fee multiplier M in fee = M * 0.07 * C * P * (1 - P). The API's own value is "
+            "not stored, so this is an estimate."
+        ),
+        gt=Decimal("0"),
+        le=Decimal("10"),
+        validation_alias="KALSHI_FEE_MULTIPLIER",
     )
     nba_schedule_url: str = Field(
         default="https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json",

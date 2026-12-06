@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SLATE_DATE,
+  NET_EDGE_HIGHLIGHT_PP,
+  breakdownText,
   dateWindow,
+  edgeParts,
+  edgeTitle,
   fairAmerican,
   formatCents,
   formatDelta,
@@ -9,14 +13,17 @@ import {
   formatSlateDate,
   groupByDate,
   isDateKey,
+  isNetHighlight,
   kalshiState,
   marketSummary,
   latestAvailableDate,
+  netText,
   observationAge,
   pairDelta,
   preWindowComparison,
   preWindowNote,
   preWindowStrip,
+  sameMoment,
   sideQuotes,
   slateDate,
 } from "@/lib/nbaMarket";
@@ -204,18 +211,36 @@ describe("pre-window comparison", () => {
   });
 
   it("keeps the executable edge for in-window games and gives them no historical one", () => {
-    const inWindow: SlateGame = {
-      ...stub("2026-12-06T20:30:00Z", "in_window", {
-        consensus_home: "0.60000000",
-        consensus_away: "0.40000000",
-        kalshi_home_ask: "0.6600",
-        kalshi_away_ask: "0.3600",
-      }),
-    };
+    const inWindow = stub("2026-12-06T20:30:00Z", "in_window", IN_WINDOW);
     const [away, home] = sideQuotes(inWindow);
     expect(home.delta).toBeCloseTo(6, 10);
-    expect(home.highlight).toBe(true);
+    expect(home.edge).toEqual({ gross: -6, fee: 1.58, net: -7.58 });
+    expect(home.highlight).toBe(false);
+    expect(away.edge).toEqual({ gross: 4, fee: 1.62, net: 2.38 });
+    expect(away.highlight).toBe(true);
     expect([away.historicalDelta, home.historicalDelta]).toEqual([null, null]);
+    expect([away.historicalEdge, home.historicalEdge]).toEqual([null, null]);
+  });
+
+  it("computes no net edge when Kalshi and consensus were observed more than five minutes apart or at an unknown time", () => {
+    for (const kalshi_observed_at of ["2026-12-06T20:06:59Z", "2026-12-06T20:18:01Z", null, "soon"]) {
+      const [away, home] = sideQuotes(stub("2026-12-06T20:30:00Z", "in_window", { ...IN_WINDOW, kalshi_observed_at }));
+      expect([away.edge, home.edge]).toEqual([null, null]);
+      expect([away.highlight, home.highlight]).toEqual([false, false]);
+    }
+    const [edge] = sideQuotes(stub("2026-12-06T20:30:00Z", "in_window", { ...IN_WINDOW, kalshi_observed_at: "2026-12-06T20:17:00Z" }));
+    expect(edge.edge).not.toBeNull(); // exactly five minutes is still one run
+  });
+
+  it("keeps the gross figure and no net when the backend sent no fee", () => {
+    const { kalshi_home_fee, kalshi_away_fee, ...bare } = IN_WINDOW;
+    void kalshi_home_fee;
+    void kalshi_away_fee;
+    const [away, home] = sideQuotes(stub("2026-12-06T20:30:00Z", "in_window", bare));
+    expect(home.edge).toEqual({ gross: -6, fee: null, net: null });
+    expect(away.highlight).toBe(false);
+    expect(netText(away.edge)).toBe("—");
+    expect(breakdownText(away.edge)).toBe("+4.0 pp gross · est. fee unavailable");
   });
 
   it("formats an age without ever reading a future time as negative", () => {
@@ -238,8 +263,8 @@ describe("pre-window comparison", () => {
       market({ latest_home: null, latest_away: null }),
     ].map((value) => preWindowNote(preWindowComparison(value)!, NOW));
     expect(notes[0]).toBe("observed 14m ago");
-    expect(notes[1]).toBe("Kalshi 2h 11m ago · consensus 14m ago · no Edge Δ");
-    expect(notes[2]).toBe("observation time unknown · no Edge Δ");
+    expect(notes[1]).toBe("Kalshi 2h 11m ago · consensus 14m ago · no net edge");
+    expect(notes[2]).toBe("observation time unknown · no net edge");
     expect(notes[3]).toBe("Kalshi 14m ago · no consensus to compare");
     expect(notes.join(" ")).not.toMatch(/executable|live|current/i);
   });
@@ -260,7 +285,8 @@ describe("market summary", () => {
     expect(both.kind).toBe("executable");
     expect(both.rows.map((row) => row.ask)).toEqual(["0.3500", "0.6500"]);
     expect(both.rows[1].delta).toBeCloseTo(5, 6);
-    expect(both.rows[1].highlight).toBe(true);
+    expect(both.rows[1].edge).toBeNull(); // no market block, so no fee and no timestamps
+    expect(both.rows[1].highlight).toBe(false);
     expect(both.rows[0].delta).toBeCloseTo(-5, 6);
     const one = marketSummary(inWindowView([{ yes_team_id: "h" }]));
     expect(one.kind).toBe("partial");
@@ -268,6 +294,33 @@ describe("market summary", () => {
     const stale = marketSummary(inWindowView([{ yes_team_id: "h", executable: false }]));
     expect(stale.kind).toBe("none");
     expect(stale.rows[1].ask).toBeNull();
+  });
+
+  it("subtracts the estimated fee from the executable edge when the market block describes the same ask", () => {
+    const view = inWindowView([{ yes_team_id: "h", yes_ask: "0.5000" }, { yes_team_id: "a", yes_ask: "0.3500" }]);
+    const withMarket = (market: Partial<SlateGame["market"]>): NbaGameView =>
+      ({ ...view, market: stub("2026-12-06T20:30:00Z", "in_window", market).market }) as unknown as NbaGameView;
+    const fresh = {
+      observed_at: "2026-12-06T20:12:00Z",
+      kalshi_observed_at: "2026-12-06T20:12:20Z",
+      kalshi_home_ask: "0.5000",
+      kalshi_away_ask: "0.3500",
+      kalshi_home_fee: "0.0175",
+      kalshi_away_fee: "0.0159",
+      kalshi_fee_multiplier: "1",
+    };
+    const summary = marketSummary(withMarket(fresh));
+    const [away, home] = summary.rows;
+    expect(home.edge).toEqual({ gross: 10, fee: 1.75, net: 8.25 });
+    expect(home.highlight).toBe(true);
+    expect(away.edge).toEqual({ gross: 5, fee: 1.59, net: 3.41 });
+    expect(away.delta).toBeCloseTo(-5, 6); // the raw ask minus consensus is kept
+
+    const otherAsk = marketSummary(withMarket({ ...fresh, kalshi_home_ask: "0.5100" })).rows[1];
+    expect(otherAsk.edge).toEqual({ gross: 10, fee: null, net: null }); // a fee for a different ask is not applied
+    const stale = marketSummary(withMarket({ ...fresh, kalshi_observed_at: "2026-12-06T19:50:00Z" })).rows;
+    expect(stale.map((row) => row.edge)).toEqual([null, null]);
+    expect(stale.map((row) => row.highlight)).toEqual([false, false]);
   });
 
   it("formats the Elo probabilities to one decimal", () => {
@@ -281,5 +334,92 @@ describe("market summary", () => {
       latest_kalshi_home_ask: "0.64", latest_kalshi_away_ask: "0.42", latest_kalshi_observed_at: "2026-12-06T08:57:40Z",
     }).market)!;
     expect(preWindowStrip(pre, Date.parse("2026-12-06T17:50:40Z"))).toBe("Pre-window · observed 8h 53m ago");
+  });
+});
+
+const IN_WINDOW: Partial<SlateGame["market"]> = {
+  observed_at: "2026-12-06T20:12:00Z",
+  consensus_home: "0.60000000",
+  consensus_away: "0.40000000",
+  kalshi_home_ask: "0.6600",
+  kalshi_away_ask: "0.3600",
+  kalshi_observed_at: "2026-12-06T20:12:20Z",
+  kalshi_home_fee: "0.0158",
+  kalshi_away_fee: "0.0162",
+  kalshi_fee_multiplier: "1",
+  kalshi_fee_contracts: 1,
+  kalshi_fee_basis: "estimated",
+};
+
+describe("estimated net edge", () => {
+  it("is consensus minus the ask minus the estimated fee, in points", () => {
+    expect(edgeParts("0.5000", "0.5275", "0.0175", true)).toEqual({ gross: 2.75, fee: 1.75, net: 1 });
+    expect(edgeParts("0.4000", "0.5000", "0.0168", true)).toEqual({ gross: 10, fee: 1.68, net: 8.32 });
+  });
+
+  it("is not computed for mismatched moments, or for numbers that are not probabilities", () => {
+    expect(edgeParts("0.50", "0.55", "0.0175", false)).toBeNull();
+    expect(edgeParts(null, "0.55", "0.0175", true)).toBeNull();
+    expect(edgeParts("0.50", null, "0.0175", true)).toBeNull();
+    expect(edgeParts("1", "0.55", "0.0175", true)).toBeNull();
+    expect(edgeParts("0.50", "0", "0.0175", true)).toBeNull();
+  });
+
+  it("never turns a missing or unusable fee into zero", () => {
+    for (const fee of [null, undefined, "", "0", "-0.01", "abc", "1.5"]) {
+      expect(edgeParts("0.50", "0.55", fee, true)).toEqual({ gross: 5, fee: null, net: null });
+    }
+    expect(netText(edgeParts("0.50", "0.55", null, true))).toBe("—");
+    expect(netText(null)).toBe("—");
+  });
+
+  it("does not highlight +1.5 pp gross at 50 cents, which is -0.25 pp net", () => {
+    const edge = edgeParts("0.5000", "0.5150", "0.0175", true);
+    expect(edge).toEqual({ gross: 1.5, fee: 1.75, net: -0.25 });
+    expect(isNetHighlight(edge)).toBe(false);
+    expect(edgeTitle(edge, "1")).toBe("Gross +1.50 pp − est. fee 1.75 pp = net -0.25 pp (1 contract, fee multiplier 1, estimated)");
+  });
+
+  it("highlights only a positive net of at least one point, judged on the displayed value", () => {
+    expect(NET_EDGE_HIGHLIGHT_PP).toBe(1);
+    expect(isNetHighlight(edgeParts("0.5000", "0.5275", "0.0175", true))).toBe(true); // net +1.00
+    expect(isNetHighlight(edgeParts("0.5000", "0.5264", "0.0175", true))).toBe(false); // net +0.89 shows +0.9
+    expect(isNetHighlight(edgeParts("0.5000", "0.6000", "0.0175", true))).toBe(true);
+    expect(isNetHighlight(edgeParts("0.5000", "0.4000", "0.0175", true))).toBe(false); // large but negative
+    expect(isNetHighlight(edgeParts("0.5000", "0.6000", null, true))).toBe(false); // no fee, no net
+    expect(isNetHighlight(null)).toBe(false);
+  });
+
+  it("writes the breakdown as gross minus the estimated fee", () => {
+    expect(breakdownText(edgeParts("0.5000", "0.5240", "0.0160", true))).toBe("+2.4 pp gross − 1.6 pp est. fee");
+    expect(breakdownText(edgeParts("0.5000", "0.4900", "0.0175", true))).toBe("-1.0 pp gross − 1.8 pp est. fee");
+    expect(breakdownText(null)).toBe("");
+    expect(netText(edgeParts("0.5000", "0.5240", "0.0160", true))).toBe("+0.8 pp");
+  });
+
+  it("treats observations within five minutes, inclusive, as one moment", () => {
+    expect(sameMoment("2026-12-06T20:12:00Z", "2026-12-06T20:17:00Z")).toBe(true);
+    expect(sameMoment("2026-12-06T20:12:00Z", "2026-12-06T20:17:01Z")).toBe(false);
+    expect(sameMoment(null, "2026-12-06T20:12:00Z")).toBe(false);
+    expect(sameMoment("later", "2026-12-06T20:12:00Z")).toBe(false);
+  });
+
+  it("gives a comparable pre-window pair a historical net edge and never a highlight", () => {
+    const [away, home] = sideQuotes(
+      stub("2026-12-06T20:30:00Z", "outside_window", {
+        latest_home: "0.70000000",
+        latest_away: "0.30000000",
+        latest_observed_at: "2026-12-06T08:57:32Z",
+        latest_kalshi_home_ask: "0.5000",
+        latest_kalshi_away_ask: "0.4000",
+        latest_kalshi_observed_at: "2026-12-06T08:57:40Z",
+        latest_kalshi_home_fee: "0.0175",
+        latest_kalshi_away_fee: "0.0168",
+      }),
+    );
+    expect(home.historicalEdge).toEqual({ gross: 20, fee: 1.75, net: 18.25 });
+    expect(home.edge).toBeNull();
+    expect(home.highlight).toBe(false);
+    expect(away.historicalEdge).toEqual({ gross: -10, fee: 1.68, net: -11.68 });
   });
 });

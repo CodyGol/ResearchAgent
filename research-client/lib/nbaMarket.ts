@@ -5,8 +5,9 @@
  * 2026-27 schedule agrees with this rule for all 1,296 games (a Pacific rule disagrees for 2 of them).
  *
  * Prices: probabilities and Kalshi asks arrive from the backend as decimal strings in [0, 1]. Nothing
- * here creates a price. The edge column is a display difference between two stored numbers and carries
- * no recommendation.
+ * here creates a price. The edge column is a display difference between stored numbers and carries no
+ * recommendation. The estimated Kalshi fee is computed by the backend and arrives beside each ask; the
+ * client only subtracts it.
  */
 
 import type { KalshiContract, NbaGameView } from "@/lib/nbaGame";
@@ -15,8 +16,11 @@ import type { SlateGame, SlateMarket } from "@/lib/nbaSlate";
 /** The slate the product opens on when it has games. */
 export const DEFAULT_SLATE_DATE = "2026-12-06";
 export const SLATE_TIME_ZONE = "America/New_York";
-/** A Kalshi ask that differs from the sportsbook consensus by at least this many points is highlighted. */
-export const EDGE_HIGHLIGHT_PP = 3;
+/**
+ * An in-window, valid, executable Kalshi ask is highlighted when the estimated net edge (consensus minus the ask and
+ * its estimated fee) is at least this many points, judged on the value as displayed (one decimal).
+ */
+export const NET_EDGE_HIGHLIGHT_PP = 1;
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -170,11 +174,11 @@ export function isExecutable(game: SlateGame): boolean {
 export const SAME_RUN_TOLERANCE_MS = 5 * 60 * 1000;
 
 export type PreWindowBasis =
-  /** Same run: an Edge Δ is a historical comparison of prices seen together. */
+  /** Same run: a net edge is a historical comparison of prices seen together. */
   | "comparable"
-  /** Different times: both ages are shown and no Edge Δ is computed. */
+  /** Different times: both ages are shown and no net edge is computed. */
   | "mismatched"
-  /** A time is missing or unreadable: the ask is historical and no Edge Δ is computed. */
+  /** A time is missing or unreadable: the ask is historical and no net edge is computed. */
   | "time_unknown"
   /** A Kalshi ask with no consensus to compare against. */
   | "no_consensus";
@@ -217,11 +221,85 @@ export function preWindowComparison(market: SlateMarket): PreWindowComparison | 
   return { basis, kalshiAt, consensusAt };
 }
 
+function round6(value: number): number {
+  return Math.round(value * 1e6) / 1e6;
+}
+
 /** Ask minus consensus in points for one outcome, or null when either number is missing or not a probability. */
 export function pairDelta(ask: string | null | undefined, consensus: string | null | undefined): number | null {
   const askValue = open01(ask);
   const fair = open01(consensus);
-  return askValue != null && fair != null ? (askValue - fair) * 100 : null;
+  return askValue != null && fair != null ? round6((askValue - fair) * 100) : null;
+}
+
+/** True when both timestamps are readable and no more than `SAME_RUN_TOLERANCE_MS` apart. */
+export function sameMoment(a: string | null | undefined, b: string | null | undefined): boolean {
+  const first = instant(a);
+  const second = instant(b);
+  return first != null && second != null && Math.abs(first - second) <= SAME_RUN_TOLERANCE_MS;
+}
+
+/**
+ * Consensus minus the executable ask, then minus the estimated fee, all in percentage points.
+ * `gross` is the buyer-side edge before costs. `fee` and `net` are null when the backend sent no usable fee.
+ */
+export interface EdgeParts {
+  gross: number;
+  fee: number | null;
+  net: number | null;
+}
+
+/**
+ * Null unless the ask and consensus are probabilities and the pair is `comparable` (same moment). A missing or
+ * unusable fee keeps the gross figure and leaves `fee` and `net` null; nothing is ever defaulted to 0.
+ */
+export function edgeParts(
+  ask: string | null | undefined,
+  consensus: string | null | undefined,
+  feeDollars: string | null | undefined,
+  comparable: boolean,
+): EdgeParts | null {
+  if (!comparable) return null;
+  const askValue = open01(ask);
+  const fair = open01(consensus);
+  if (askValue == null || fair == null) return null;
+  const gross = round6((fair - askValue) * 100);
+  const feeValue = toNumber(feeDollars);
+  const fee = feeValue != null && feeValue > 0 && feeValue < 1 ? round6(feeValue * 100) : null;
+  return { gross, fee, net: fee == null ? null : round6(gross - fee) };
+}
+
+function tenths(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/** Positive after rounding to one decimal and at least `NET_EDGE_HIGHLIGHT_PP`. */
+export function isNetHighlight(edge: EdgeParts | null): boolean {
+  return edge?.net != null && tenths(edge.net) >= NET_EDGE_HIGHLIGHT_PP;
+}
+
+/** The primary figure: `+0.8 pp`, or `—` when no net edge could be computed. */
+export function netText(edge: EdgeParts | null): string {
+  return edge?.net == null ? "—" : formatDelta(edge.net);
+}
+
+/** `+2.4 pp gross − 1.6 pp est. fee`; gross alone when the fee is unavailable; empty when nothing was computed. */
+export function breakdownText(edge: EdgeParts | null): string {
+  if (edge == null) return "";
+  const gross = `${formatDelta(edge.gross)} gross`;
+  return edge.fee == null ? `${gross} · est. fee unavailable` : `${gross} − ${tenths(edge.fee).toFixed(1)} pp est. fee`;
+}
+
+function twoDecimals(value: number): string {
+  return `${value > 0 ? "+" : ""}${value.toFixed(2)} pp`;
+}
+
+/** Tooltip with the unrounded figures and the assumption behind the fee. */
+export function edgeTitle(edge: EdgeParts | null, multiplier: string | null | undefined): string | undefined {
+  if (edge == null) return undefined;
+  if (edge.fee == null || edge.net == null) return "Consensus minus Kalshi ask. The estimated fee is unavailable, so no net edge is shown.";
+  const assumption = `1 contract, fee multiplier ${multiplier && toNumber(multiplier) != null ? multiplier : "1"}, estimated`;
+  return `Gross ${twoDecimals(edge.gross)} − est. fee ${edge.fee.toFixed(2)} pp = net ${twoDecimals(edge.net)} (${assumption})`;
 }
 
 /** Elapsed time as `just now`, `14m ago`, `3h 5m ago`, `2d ago`. Null when the timestamp cannot be read. */
@@ -242,7 +320,7 @@ export function preWindowLabel(pre: PreWindowComparison): string {
 }
 
 /**
- * The qualifying detail after the label: when the prices were observed and whether an Edge Δ could be computed.
+ * The qualifying detail after the label: when the prices were observed and whether a net edge could be computed.
  * It never calls the prices live or executable. `preWindowStrip` joins label and note into one line.
  */
 export function preWindowNote(pre: PreWindowComparison, now: number): string {
@@ -252,11 +330,11 @@ export function preWindowNote(pre: PreWindowComparison, now: number): string {
     case "comparable":
       return `observed ${kalshi}`;
     case "mismatched":
-      return `Kalshi ${kalshi} · consensus ${consensus} · no Edge Δ`;
+      return `Kalshi ${kalshi} · consensus ${consensus} · no net edge`;
     case "no_consensus":
       return `Kalshi ${kalshi} · no consensus to compare`;
     case "time_unknown":
-      return "observation time unknown · no Edge Δ";
+      return "observation time unknown · no net edge";
   }
 }
 
@@ -273,13 +351,16 @@ export interface SideQuote {
   consensus: string | null;
   /** Kalshi YES ask for this team. */
   ask: string | null;
-  /** Ask minus consensus in points; set only when both numbers are in window and the book is executable. */
+  /** Raw ask minus consensus in points; set only when both numbers are in window and the book is executable. */
   delta: number | null;
-  /**
-   * Ask minus consensus for a pre-window observation, set only when both were observed together (see
-   * `PreWindowComparison`). A historical comparison, never an executable edge.
-   */
+  /** Raw ask minus consensus for a comparable pre-window observation (see `PreWindowComparison`). */
   historicalDelta: number | null;
+  /** Estimated net edge for an executable in-window pair observed within the same-run tolerance. */
+  edge: EdgeParts | null;
+  /** The same figures for a comparable pre-window pair. A historical comparison, never highlighted. */
+  historicalEdge: EdgeParts | null;
+  /** The estimated Kalshi fee multiplier the backend assumed, for the tooltip. */
+  feeMultiplier: string | null;
   highlight: boolean;
   /** True when the numbers come from the latest outside-window snapshot rather than the pregame window. */
   snapshot: boolean;
@@ -304,9 +385,16 @@ export function sideQuotes(game: SlateGame): [SideQuote, SideQuote] {
       : outside
         ? (market[side === "home" ? "latest_kalshi_home_ask" : "latest_kalshi_away_ask"] ?? null)
         : null;
+    const fee = inWindow
+      ? market[side === "home" ? "kalshi_home_fee" : "kalshi_away_fee"]
+      : outside
+        ? market[side === "home" ? "latest_kalshi_home_fee" : "latest_kalshi_away_fee"]
+        : null;
     const askValue = toNumber(ask);
     const fair = toNumber(consensus);
-    const delta = state === "executable" && askValue != null && fair != null ? (askValue - fair) * 100 : null;
+    const delta = state === "executable" && askValue != null && fair != null ? round6((askValue - fair) * 100) : null;
+    const edge =
+      state === "executable" ? edgeParts(ask, consensus, fee, sameMoment(market.kalshi_observed_at, market.observed_at)) : null;
     return {
       side,
       tricode: team.tricode,
@@ -315,7 +403,10 @@ export function sideQuotes(game: SlateGame): [SideQuote, SideQuote] {
       ask,
       delta,
       historicalDelta: pre?.basis === "comparable" ? pairDelta(ask, consensus) : null,
-      highlight: delta != null && Math.abs(delta) >= EDGE_HIGHLIGHT_PP,
+      edge,
+      historicalEdge: pre?.basis === "comparable" ? edgeParts(ask, consensus, fee, true) : null,
+      feeMultiplier: market.kalshi_fee_multiplier ?? null,
+      highlight: isNetHighlight(edge),
       snapshot: outside,
     };
   };
@@ -351,8 +442,11 @@ export interface SummaryRow {
   consensus: string | null;
   /** Kalshi YES ask for this team. */
   ask: string | null;
-  /** Ask minus consensus in points; null whenever the two were not comparable. */
+  /** Raw ask minus consensus in points; null whenever the two were not comparable. */
   delta: number | null;
+  /** Estimated net edge; null when the pair was not comparable (a pre-window pair is historical, see `kind`). */
+  edge: EdgeParts | null;
+  feeMultiplier: string | null;
   highlight: boolean;
   /** The Elo model probability for this team, already formatted (`80.1%`). */
   elo: string | null;
@@ -370,9 +464,10 @@ export interface MarketSummary {
 }
 
 /**
- * The hero's at-a-glance numbers for one game. In window: consensus and executable Kalshi asks with an Edge Δ.
- * Outside window: the latest stored snapshot, with an Edge Δ only for a comparable pre-window pair. Every value is
- * read from the view; none is created here.
+ * The hero's at-a-glance numbers for one game. In window: consensus and executable Kalshi asks with an estimated net
+ * edge, only when Kalshi and consensus were observed within the same-run tolerance. Outside window: the latest stored
+ * snapshot, with a historical net edge only for a comparable pre-window pair. Every value is read from the view; none
+ * is created here.
  */
 export function marketSummary(view: NbaGameView): MarketSummary {
   const { away, home } = view.teams;
@@ -389,19 +484,31 @@ export function marketSummary(view: NbaGameView): MarketSummary {
     return open01(value) == null ? null : formatPercent(value);
   };
 
+  const same = (a: string | null | undefined, b: string | null | undefined): boolean => {
+    const first = open01(a);
+    return first != null && first === open01(b);
+  };
+
   const build = (side: "away" | "home"): SummaryRow => {
     const team = side === "home" ? home : away;
     let fair: string | null = null;
     let ask: string | null = null;
     let delta: number | null = null;
+    let edge: EdgeParts | null = null;
     if (inWindow) {
       fair = side === "home" ? consensus.home_probability : consensus.away_probability;
       ask = executable(team.team_id);
       delta = pairDelta(ask, fair);
+      // The fee belongs to the market block's ask, so it counts only when that ask is the one shown.
+      const blockAsk = market ? (side === "home" ? market.kalshi_home_ask : market.kalshi_away_ask) : null;
+      const fee = market && same(blockAsk, ask) ? (side === "home" ? market.kalshi_home_fee : market.kalshi_away_fee) : null;
+      edge = edgeParts(ask, fair, fee, market != null && sameMoment(market.kalshi_observed_at, market.observed_at));
     } else if (market) {
       fair = (side === "home" ? market.latest_home : market.latest_away) ?? null;
       ask = (side === "home" ? market.latest_kalshi_home_ask : market.latest_kalshi_away_ask) ?? null;
       delta = pre?.basis === "comparable" ? pairDelta(ask, fair) : null;
+      const fee = side === "home" ? market.latest_kalshi_home_fee : market.latest_kalshi_away_fee;
+      edge = pre?.basis === "comparable" ? edgeParts(ask, fair, fee, true) : null;
     }
     return {
       side,
@@ -409,7 +516,9 @@ export function marketSummary(view: NbaGameView): MarketSummary {
       consensus: open01(fair) == null ? null : fair,
       ask: open01(ask) == null ? null : ask,
       delta,
-      highlight: inWindow && delta != null && Math.abs(delta) >= EDGE_HIGHLIGHT_PP,
+      edge,
+      feeMultiplier: market?.kalshi_fee_multiplier ?? null,
+      highlight: inWindow && isNetHighlight(edge),
       elo: eloFor(side),
     };
   };
