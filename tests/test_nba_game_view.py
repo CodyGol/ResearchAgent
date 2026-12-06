@@ -11,12 +11,13 @@ from services.nba.prospective import ProspectiveObservation
 from services.nba.results import CompletedGame
 
 ROOT = Path(__file__).resolve().parents[1]
+SNAPSHOT = ROOT / "tests" / "fixtures" / "nba" / "observations_snapshot.jsonl"
 TIP = datetime(2026, 12, 4, 3, 0, tzinfo=timezone.utc)
 NOW = datetime(2026, 12, 4, 20, 0, tzinfo=timezone.utc)
 
 
 def test_portland_consensus_books_kalshi_and_missing_spread() -> None:
-    view = load_game_view("0022600340", now=NOW)
+    view = load_game_view("0022600340", observation_path=SNAPSHOT, now=NOW)
     included = [book for book in view.markets.moneylines if book.included_in_consensus]
     assert view.markets.consensus.available is True
     assert view.markets.consensus.home_probability == "0.77617368"
@@ -53,7 +54,7 @@ def test_portland_consensus_books_kalshi_and_missing_spread() -> None:
 
 
 def test_outside_window_quotes_do_not_enter_consensus() -> None:
-    view = load_game_view("0022600337", now=NOW)
+    view = load_game_view("0022600337", observation_path=SNAPSHOT, now=NOW)
     assert view.markets.consensus.available is False
     assert view.markets.consensus.book_count == 0
     assert view.markets.best_home is None
@@ -121,10 +122,8 @@ def test_unknown_game_is_not_invented() -> None:
         build_game_view("0022600000", [], [], now=NOW)
 
 
-def test_route_returns_the_stored_game() -> None:
-    journal = ROOT / "data" / "nba" / "prospective" / "observations.jsonl"
-    if not journal.is_file():
-        pytest.skip("local journal is not present")
+def test_route_returns_the_stored_game(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("services.nba.game_view.OBSERVATION_PATH", SNAPSHOT)
     from api import app
 
     response = TestClient(app).get("/nba/games/0022600340")

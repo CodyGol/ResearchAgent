@@ -109,10 +109,13 @@ def test_unknown_id_is_still_absent() -> None:
         build_game_view("0022600000", [], [])
 
 
-def test_stored_schedule_lists_a_game_with_no_market_rows() -> None:
+def test_stored_schedule_lists_a_game_with_no_market_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     snapshot = ROOT / "data" / "nba" / "nba_com_games_schedule.json"
     if not snapshot.is_file():
         pytest.skip("schedule snapshot is not present")
+    frozen = ROOT / "tests" / "fixtures" / "nba" / "observations_snapshot.jsonl"
+    monkeypatch.setattr("services.nba.slate.OBSERVATION_PATH", frozen)
+    monkeypatch.setattr("services.nba.game_view.OBSERVATION_PATH", frozen)
     from api import app
 
     client = TestClient(app)

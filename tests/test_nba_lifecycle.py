@@ -213,9 +213,7 @@ def test_portland_comparison_shape_and_the_stored_log() -> None:
     changed = _portland_rows()
     changed[0].home_probability = Decimal("0.50000000")
     assert first_comparison_problems(changed)
-    path = Path("data/nba/prospective/observations.jsonl")
-    if not path.exists():
-        return
+    path = Path(__file__).resolve().parent / "fixtures" / "nba" / "observations_snapshot.jsonl"
     assert first_comparison_problems(AppendLog(path).observations()) == []
 
 

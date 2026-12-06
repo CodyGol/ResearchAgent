@@ -16,8 +16,8 @@ from services.nba.prospective import CollectionRun, ProspectiveObservation
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "db" / "migrations" / "007_nba_collection_log.sql"
 NFL_QUOTES = ROOT / "db" / "migrations" / "002_sports_quotes.sql"
-OBSERVATION_LOG = ROOT / "data" / "nba" / "prospective" / "observations.jsonl"
-RUN_LOG = ROOT / "data" / "nba" / "prospective" / "runs.jsonl"
+OBSERVATION_LOG = ROOT / "tests" / "fixtures" / "nba" / "observations_snapshot.jsonl"
+RUN_LOG = ROOT / "tests" / "fixtures" / "nba" / "runs_snapshot.jsonl"
 CONTAINER = "nba-collection-schema-test"
 SAFE_SEARCH_PATH = "pg_catalog, public, pg_temp"
 
