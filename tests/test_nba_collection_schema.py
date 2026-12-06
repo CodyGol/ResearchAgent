@@ -19,6 +19,14 @@ NFL_QUOTES = ROOT / "db" / "migrations" / "002_sports_quotes.sql"
 OBSERVATION_LOG = ROOT / "tests" / "fixtures" / "nba" / "observations_snapshot.jsonl"
 RUN_LOG = ROOT / "tests" / "fixtures" / "nba" / "runs_snapshot.jsonl"
 CONTAINER = "nba-collection-schema-test"
+# The official postgres image first runs a temporary server that listens on its unix socket only, stops it, and then
+# starts the real server. A socket probe can pass against the temporary server, which is gone by the next command
+# ("connection to server on socket /run/postgresql/.s.PGSQL.5432 failed"). Only the real server listens on TCP, so
+# every client call inside the container connects to loopback on an explicit port. That is the same on macOS and
+# Linux hosts, because the commands run inside the container rather than on the host.
+PGHOST = "127.0.0.1"
+PGPORT = "5432"
+PSQL_CONNECTION = ["-h", PGHOST, "-p", PGPORT, "-U", "postgres"]
 SAFE_SEARCH_PATH = "pg_catalog, public, pg_temp"
 
 DECIMAL_FIELDS = (
@@ -293,14 +301,14 @@ def _literal(value: str) -> str:
 def _wait_until_ready() -> None:
     for _ in range(50):
         ready = subprocess.run(
-            ["docker", "exec", CONTAINER, "pg_isready", "-U", "postgres"],
+            ["docker", "exec", CONTAINER, "pg_isready", *PSQL_CONNECTION],
             check=False,
             capture_output=True,
             text=True,
         )
         if ready.returncode == 0:
             probe = subprocess.run(
-                ["docker", "exec", CONTAINER, "psql", "-U", "postgres", "-q", "-c", "SELECT 1"],
+                ["docker", "exec", CONTAINER, "psql", *PSQL_CONNECTION, "-q", "-c", "SELECT 1"],
                 check=False,
                 capture_output=True,
                 text=True,
@@ -625,7 +633,7 @@ def _status(result: subprocess.CompletedProcess[str]) -> str:
 
 def _psql(sql: str, *, check: bool = True) -> subprocess.CompletedProcess[str]:
     completed = subprocess.run(
-        ["docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-q"],
+        ["docker", "exec", "-i", CONTAINER, "psql", *PSQL_CONNECTION, "-v", "ON_ERROR_STOP=1", "-q"],
         input=sql,
         text=True,
         capture_output=True,
