@@ -2,8 +2,10 @@
 
 import json
 import logging
+import time
 from typing import Any
 
+from services.latency_profile import record_llm_if_active
 from utils.pii_redaction import redact_dict
 
 # Setup structured logging
@@ -33,6 +35,7 @@ class TraceSpan:
         self.input_data: dict[str, Any] | None = None
         self.output_data: dict[str, Any] | None = None
         self.error: str | None = None
+        self._started_at = time.perf_counter()
 
     def __enter__(self):
         """Context manager entry."""
@@ -60,9 +63,12 @@ class TraceSpan:
 
     def finish(self) -> None:
         """Finish span and log to structured logger."""
+        duration_ms = (time.perf_counter() - self._started_at) * 1000
+        record_llm_if_active(self.node, self.operation, duration_ms)
         log_data = {
             "operation": self.operation,
             "node": self.node,
+            "duration_ms": round(duration_ms, 2),
             "input": self.input_data,
             "output": self.output_data,
             "error": self.error,

@@ -10,9 +10,9 @@ on:
   workflow_dispatch:  # Manual trigger from GitHub UI
 
 jobs:
-  # Job 1: Logic Verification (Fast, Cached)
+  # Job 1: Full pytest suite (fast, cached). Includes sports market tests.
   test-logic:
-    name: Test Logic
+    name: Test Suite
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -46,13 +46,37 @@ jobs:
       - name: Install dev dependencies for testing
         run: uv pip install pytest pytest-asyncio
 
-      - name: Run logic tests
+      - name: Run tests
         env:
           # Dummy API keys for tests (not used, but required for config import)
           # Tests mock all API calls, so these are never actually used
           ANTHROPIC_API_KEY: sk-test-dummy-key-for-ci-no-charges
           TAVILY_API_KEY: tvly-test-dummy-key-for-ci-no-charges
-        run: uv run pytest tests/test_logic.py -v --tb=short
+        run: uv run pytest --tb=short
+
+  test-frontend:
+    name: Test Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: research-client
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: research-client/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: npm test
 
   # Job 2: Docker Build Verification (Only if tests pass)
   build-docker:

@@ -25,6 +25,7 @@ from nodes.knowledge_state import knowledge_state_node
 from nodes.option_evaluator import option_evaluator_node
 from nodes.decision_synthesizer import decision_synthesizer_node
 from nodes.writer import writer_node
+from services.latency_profile import wrap_node
 from services.pipeline_init import create_initial_state
 from state import AgentState
 
@@ -41,19 +42,19 @@ def create_graph() -> StateGraph:
     """
     graph = StateGraph(AgentState)
 
-    graph.add_node("router", router_node)
-    graph.add_node("fast_path", fast_path_node)
-    graph.add_node("decision_framer", decision_framer_node)
-    graph.add_node("planner", planner_node)
-    graph.add_node("researcher", researcher_node)
-    graph.add_node("evidence_extractor", evidence_extractor_node)
-    graph.add_node("claim_extractor", claim_extractor_node)
-    graph.add_node("claim_verifier", claim_verifier_node)
-    graph.add_node("critic", critic_node)
-    graph.add_node("knowledge_state", knowledge_state_node)
-    graph.add_node("option_evaluator", option_evaluator_node)
-    graph.add_node("decision_synthesizer", decision_synthesizer_node)
-    graph.add_node("writer", writer_node)
+    graph.add_node("router", wrap_node(router_node, "router"))
+    graph.add_node("fast_path", wrap_node(fast_path_node, "fast_path"))
+    graph.add_node("decision_framer", wrap_node(decision_framer_node, "decision_framer"))
+    graph.add_node("planner", wrap_node(planner_node, "planner"))
+    graph.add_node("researcher", wrap_node(researcher_node, "researcher"))
+    graph.add_node("evidence_extractor", wrap_node(evidence_extractor_node, "evidence_extractor"))
+    graph.add_node("claim_extractor", wrap_node(claim_extractor_node, "claim_extractor"))
+    graph.add_node("claim_verifier", wrap_node(claim_verifier_node, "claim_verifier"))
+    graph.add_node("critic", wrap_node(critic_node, "critic"))
+    graph.add_node("knowledge_state", wrap_node(knowledge_state_node, "knowledge_state"))
+    graph.add_node("option_evaluator", wrap_node(option_evaluator_node, "option_evaluator"))
+    graph.add_node("decision_synthesizer", wrap_node(decision_synthesizer_node, "decision_synthesizer"))
+    graph.add_node("writer", wrap_node(writer_node, "writer"))
 
     graph.add_edge(START, "router")
 

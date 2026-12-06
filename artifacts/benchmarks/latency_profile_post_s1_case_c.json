@@ -1,0 +1,548 @@
+{
+  "query": "Deep research: compare obscure open-source OLAP engines Firebolt alternatives for sub-second dashboarding on 10TB Parquet with strict cost caps \u2014 recommend only if evidence is sufficient.",
+  "total_runtime_ms": 714840.61,
+  "total_runtime_s": 714.84,
+  "stage_table": [
+    {
+      "stage": "claim_extractor",
+      "time_ms": 273860.17,
+      "time_s": 273.86,
+      "pct_of_total": 38.3,
+      "calls": 3
+    },
+    {
+      "stage": "critic",
+      "time_ms": 177091.97,
+      "time_s": 177.09,
+      "pct_of_total": 24.8,
+      "calls": 3
+    },
+    {
+      "stage": "evidence_extractor",
+      "time_ms": 146539.67,
+      "time_s": 146.54,
+      "pct_of_total": 20.5,
+      "calls": 3
+    },
+    {
+      "stage": "writer",
+      "time_ms": 73383.2,
+      "time_s": 73.38,
+      "pct_of_total": 10.3,
+      "calls": 1
+    },
+    {
+      "stage": "researcher",
+      "time_ms": 24393.75,
+      "time_s": 24.39,
+      "pct_of_total": 3.4,
+      "calls": 3
+    },
+    {
+      "stage": "planner",
+      "time_ms": 10003.65,
+      "time_s": 10.0,
+      "pct_of_total": 1.4,
+      "calls": 1
+    },
+    {
+      "stage": "decision_framer",
+      "time_ms": 9401.45,
+      "time_s": 9.4,
+      "pct_of_total": 1.3,
+      "calls": 1
+    },
+    {
+      "stage": "claim_verifier",
+      "time_ms": 0.74,
+      "time_s": 0.0,
+      "pct_of_total": 0.0,
+      "calls": 3
+    },
+    {
+      "stage": "router",
+      "time_ms": 0.04,
+      "time_s": 0.0,
+      "pct_of_total": 0.0,
+      "calls": 1
+    },
+    {
+      "stage": "knowledge_state",
+      "time_ms": 0.01,
+      "time_s": 0.0,
+      "pct_of_total": 0.0,
+      "calls": 1
+    }
+  ],
+  "researcher_breakdown_ms": {
+    "coverage_preparation_ms": 0.12,
+    "source_processing_ms": 655.06
+  },
+  "search_breakdown": [
+    {
+      "category": "planner_search",
+      "time_ms": 23693.56,
+      "calls": 15,
+      "results": 72
+    }
+  ],
+  "search_total_ms": 23693.56,
+  "llm_breakdown_by_node": [
+    {
+      "node": "claim_deduplicator",
+      "time_ms": 89.19,
+      "calls": 142
+    },
+    {
+      "node": "claim_extractor",
+      "time_ms": 433709.68,
+      "calls": 59
+    },
+    {
+      "node": "claim_repository",
+      "time_ms": 900.72,
+      "calls": 2
+    },
+    {
+      "node": "claim_validator",
+      "time_ms": 269220.46,
+      "calls": 75
+    },
+    {
+      "node": "critic",
+      "time_ms": 177086.97,
+      "calls": 3
+    },
+    {
+      "node": "decision_framer",
+      "time_ms": 9399.75,
+      "calls": 1
+    },
+    {
+      "node": "evidence_extractor",
+      "time_ms": 146063.0,
+      "calls": 15
+    },
+    {
+      "node": "planner",
+      "time_ms": 9849.34,
+      "calls": 1
+    },
+    {
+      "node": "writer",
+      "time_ms": 73380.85,
+      "calls": 1
+    }
+  ],
+  "llm_total_ms": 1119699.96,
+  "llm_breakdown_by_operation": [
+    {
+      "operation": "claim_extractor.extract_claims",
+      "time_ms": 433709.68,
+      "calls": 59
+    },
+    {
+      "operation": "claim_validator.validate_claims_batch",
+      "time_ms": 211678.59,
+      "calls": 51
+    },
+    {
+      "operation": "critic.evaluate_evidence_quality",
+      "time_ms": 177086.97,
+      "calls": 3
+    },
+    {
+      "operation": "evidence_extractor.extract_evidence",
+      "time_ms": 146063.0,
+      "calls": 15
+    },
+    {
+      "operation": "writer.synthesize_evidence_grounded_report",
+      "time_ms": 73380.85,
+      "calls": 1
+    },
+    {
+      "operation": "claim_validator.validate_claim_support",
+      "time_ms": 57541.87,
+      "calls": 24
+    },
+    {
+      "operation": "planner.generate_research_plan",
+      "time_ms": 9849.34,
+      "calls": 1
+    },
+    {
+      "operation": "decision_framer.detect_and_frame",
+      "time_ms": 9399.75,
+      "calls": 1
+    },
+    {
+      "operation": "claim_repository.persist_claim",
+      "time_ms": 804.73,
+      "calls": 1
+    },
+    {
+      "operation": "claim_repository.persist_claim_evidence",
+      "time_ms": 95.99,
+      "calls": 1
+    },
+    {
+      "operation": "claim_deduplicator.deduplicate_claim",
+      "time_ms": 89.19,
+      "calls": 142
+    }
+  ],
+  "critic_iterations": [
+    {
+      "iteration": 0,
+      "nodes": {
+        "router": 0.04,
+        "decision_framer": 9401.45,
+        "planner": 10003.65,
+        "researcher": 20935.05,
+        "evidence_extractor": 146538.82,
+        "claim_extractor": 273860.09,
+        "claim_verifier": 0.27,
+        "critic": 39140.93
+      }
+    },
+    {
+      "iteration": 1,
+      "nodes": {
+        "researcher": 1719.23,
+        "evidence_extractor": 0.43,
+        "claim_extractor": 0.04,
+        "claim_verifier": 0.25,
+        "critic": 39799.23
+      }
+    },
+    {
+      "iteration": 2,
+      "nodes": {
+        "researcher": 1739.47,
+        "evidence_extractor": 0.42,
+        "claim_extractor": 0.04,
+        "claim_verifier": 0.22,
+        "critic": 98151.81
+      }
+    },
+    {
+      "iteration": 3,
+      "nodes": {
+        "knowledge_state": 0.01,
+        "writer": 73383.2
+      }
+    }
+  ],
+  "flags": {
+    "decision_framing_reported_ms": 9401.04,
+    "claim_verification_reported_ms": 0.07,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 0,
+    "verification_task_count": 0,
+    "verification_failure_count": 0,
+    "verification_llm_batches": 0,
+    "decision_coverage_metrics": {
+      "decision_coverage_pairs": 0,
+      "authoritative_search_attempts": 0,
+      "authoritative_retries": 0,
+      "authoritative_results_found": 0,
+      "authoritative_evidence_accepted": 0,
+      "decision_coverage_pairs_without_evidence": 0,
+      "pair_details": []
+    },
+    "search_queries_executed": 15,
+    "iteration_count": 3,
+    "planner_cache_hit": false
+  },
+  "raw_profile": {
+    "total_ms": 0.01,
+    "node_ms": {
+      "router": 0.04,
+      "decision_framer": 9401.45,
+      "planner": 10003.65,
+      "researcher": 24393.75,
+      "evidence_extractor": 146539.67,
+      "claim_extractor": 273860.17,
+      "claim_verifier": 0.74,
+      "critic": 177091.97,
+      "knowledge_state": 0.01,
+      "writer": 73383.2
+    },
+    "node_calls": {
+      "router": 1,
+      "decision_framer": 1,
+      "planner": 1,
+      "researcher": 3,
+      "evidence_extractor": 3,
+      "claim_extractor": 3,
+      "claim_verifier": 3,
+      "critic": 3,
+      "knowledge_state": 1,
+      "writer": 1
+    },
+    "node_ms_by_iteration": {
+      "0": {
+        "router": 0.04,
+        "decision_framer": 9401.45,
+        "planner": 10003.65,
+        "researcher": 20935.05,
+        "evidence_extractor": 146538.82,
+        "claim_extractor": 273860.09,
+        "claim_verifier": 0.27,
+        "critic": 39140.93
+      },
+      "1": {
+        "researcher": 1719.23,
+        "evidence_extractor": 0.43,
+        "claim_extractor": 0.04,
+        "claim_verifier": 0.25,
+        "critic": 39799.23
+      },
+      "2": {
+        "researcher": 1739.47,
+        "evidence_extractor": 0.42,
+        "claim_extractor": 0.04,
+        "claim_verifier": 0.22,
+        "critic": 98151.81
+      },
+      "3": {
+        "knowledge_state": 0.01,
+        "writer": 73383.2
+      }
+    },
+    "researcher_ms": {
+      "coverage_preparation_ms": 0.12,
+      "source_processing_ms": 655.06
+    },
+    "search_ms": {
+      "planner_search": 23693.56
+    },
+    "search_calls": {
+      "planner_search": 15
+    },
+    "search_results": {
+      "planner_search": 72
+    },
+    "llm_ms": {
+      "decision_framer.detect_and_frame": 9399.75,
+      "planner.generate_research_plan": 9849.34,
+      "evidence_extractor.extract_evidence": 146063.0,
+      "claim_extractor.extract_claims": 433709.68,
+      "claim_validator.validate_claims_batch": 211678.59,
+      "claim_validator.validate_claim_support": 57541.87,
+      "claim_deduplicator.deduplicate_claim": 89.19,
+      "claim_repository.persist_claim_evidence": 95.99,
+      "claim_repository.persist_claim": 804.73,
+      "critic.evaluate_evidence_quality": 177086.97,
+      "writer.synthesize_evidence_grounded_report": 73380.85
+    },
+    "llm_calls": {
+      "decision_framer.detect_and_frame": 1,
+      "planner.generate_research_plan": 1,
+      "evidence_extractor.extract_evidence": 15,
+      "claim_extractor.extract_claims": 59,
+      "claim_validator.validate_claims_batch": 51,
+      "claim_validator.validate_claim_support": 24,
+      "claim_deduplicator.deduplicate_claim": 142,
+      "claim_repository.persist_claim_evidence": 1,
+      "claim_repository.persist_claim": 1,
+      "critic.evaluate_evidence_quality": 3,
+      "writer.synthesize_evidence_grounded_report": 1
+    },
+    "llm_ms_by_node": {
+      "decision_framer": 9399.75,
+      "planner": 9849.34,
+      "evidence_extractor": 146063.0,
+      "claim_extractor": 433709.68,
+      "claim_validator": 269220.46,
+      "claim_deduplicator": 89.19,
+      "claim_repository": 900.72,
+      "critic": 177086.97,
+      "writer": 73380.85
+    },
+    "llm_calls_by_node": {
+      "decision_framer": 1,
+      "planner": 1,
+      "evidence_extractor": 15,
+      "claim_extractor": 59,
+      "claim_validator": 75,
+      "claim_deduplicator": 142,
+      "claim_repository": 2,
+      "critic": 3,
+      "writer": 1
+    },
+    "flags": {
+      "decision_framing_reported_ms": 9401.04,
+      "claim_verification_reported_ms": 0.07,
+      "verification_max_concurrency": 3,
+      "verification_peak_concurrency": 0,
+      "verification_task_count": 0,
+      "verification_failure_count": 0,
+      "verification_llm_batches": 0,
+      "decision_coverage_metrics": {
+        "decision_coverage_pairs": 0,
+        "authoritative_search_attempts": 0,
+        "authoritative_retries": 0,
+        "authoritative_results_found": 0,
+        "authoritative_evidence_accepted": 0,
+        "decision_coverage_pairs_without_evidence": 0,
+        "pair_details": []
+      },
+      "search_queries_executed": 15,
+      "iteration_count": 3,
+      "planner_cache_hit": false
+    }
+  },
+  "wall_clock_ms": 714840.61,
+  "wall_clock_s": 714.84,
+  "case_id": "C",
+  "cost_metrics": {
+    "complexity_class": "deep",
+    "search_queries_executed": 15,
+    "raw_sources": 72,
+    "canonical_sources": 15,
+    "evidence_items": 59,
+    "candidate_claims": 260,
+    "material_claims": 131,
+    "deterministic_rejects": 4,
+    "relevance_rejects": 16,
+    "llm_validation_calls": 75,
+    "validation_batches": 51,
+    "total_model_calls": 0,
+    "model_calls_by_stage": {},
+    "stage_timings_ms": {},
+    "total_latency_ms": 0.0,
+    "short_circuited": false,
+    "short_circuit_reason": "",
+    "decision_detected": true,
+    "decision_type": "vendor_selection",
+    "framing_llm_calls": 1,
+    "framing_time_ms": 9401.041625067592,
+    "framing_failed": false,
+    "decision_coverage_metrics": {
+      "decision_coverage_pairs": 0,
+      "authoritative_search_attempts": 0,
+      "authoritative_retries": 0,
+      "authoritative_results_found": 0,
+      "authoritative_evidence_accepted": 0,
+      "decision_coverage_pairs_without_evidence": 0,
+      "pair_details": []
+    },
+    "extraction_llm_calls": 59,
+    "claim_processing_max_concurrency": 3,
+    "claim_processing_peak_concurrency": 3,
+    "claim_prevalidate_exact_dedup_hits": 10,
+    "claim_validation_calls_avoided": 10,
+    "claim_provenance_merges": 11,
+    "verification_batches": 0,
+    "cross_source_relations": 0,
+    "claims_supported": 0,
+    "claims_partially_supported": 0,
+    "claims_contradicted": 0,
+    "claims_uncertain": 0,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 0,
+    "verification_task_count": 0,
+    "verification_failure_count": 0,
+    "incremental_metrics": {
+      "incremental_processing_enabled": true,
+      "research_iteration": 2,
+      "sources_total": 15,
+      "sources_new": 0,
+      "sources_reprocess": 0,
+      "sources_skipped_existing": 15,
+      "evidence_total": 59,
+      "evidence_new": 0,
+      "evidence_reused": 59,
+      "claims_total": 0,
+      "claims_new": 0,
+      "claims_merged_existing": 0,
+      "claims_verified_new": 0,
+      "claims_reverified_affected": 0,
+      "claims_verification_skipped_unchanged": 0,
+      "verification_relations_new": 0
+    },
+    "incremental_processing_enabled": true,
+    "incremental_sources_skipped_existing": 60,
+    "incremental_evidence_reused": 118,
+    "incremental_claims_merged_existing": 0,
+    "incremental_claims_verification_skipped_unchanged": 0,
+    "incremental_claims_verified_new": 0,
+    "incremental_claims_reverified_affected": 0,
+    "incremental_verification_relations_new": 0,
+    "incremental_sources_new": 0,
+    "incremental_evidence_new": 0,
+    "incremental_claims_new": 0
+  },
+  "incremental_metrics": {
+    "incremental_processing_enabled": true,
+    "research_iteration": 2,
+    "sources_total": 15,
+    "sources_new": 0,
+    "sources_reprocess": 0,
+    "sources_skipped_existing": 15,
+    "evidence_total": 59,
+    "evidence_new": 0,
+    "evidence_reused": 59,
+    "claims_total": 131,
+    "claims_new": 0,
+    "claims_merged_existing": 0,
+    "claims_verified_new": 0,
+    "claims_reverified_affected": 0,
+    "claims_verification_skipped_unchanged": 0,
+    "verification_relations_new": 0
+  },
+  "evidence_metrics": {
+    "sources_processed": 0,
+    "validated_count": 59,
+    "incremental_skipped_all": true
+  },
+  "claim_metrics": {
+    "evidence_items_processed": 0,
+    "claims_accepted": 0,
+    "unique_claims_persisted": 131,
+    "material_claims_count": 131,
+    "incremental_skipped": true
+  },
+  "verification_metrics": {
+    "material_claims_processed": 0,
+    "cross_source_relations_added": 0,
+    "deterministic_supports": 0,
+    "deterministic_contradicts": 0,
+    "deterministic_qualifies": 0,
+    "llm_classifications": 0,
+    "llm_batches": 0,
+    "insufficient_evidence": 0,
+    "supported": 0,
+    "partially_supported": 0,
+    "contradicted": 0,
+    "uncertain": 0,
+    "unverifiable": 0,
+    "processing_time_ms": 0.07,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 0,
+    "verification_task_count": 0,
+    "failure_count": 0
+  },
+  "critique": {
+    "quality_score": 0.6,
+    "is_sufficient": false,
+    "coverage": "Unable to fully assess \u2014 structured critique failed",
+    "source_quality": "",
+    "source_diversity": "",
+    "temporal_alignment": "",
+    "potential_conflicts": [],
+    "unsupported_areas": [],
+    "issues": [
+      "Structured critique output failed; using conservative fallback"
+    ],
+    "recommendations": []
+  },
+  "decision_synthesis_status": null,
+  "iteration_count": 3,
+  "sources_count": 15,
+  "evidence_count": 59,
+  "claims_count": 131,
+  "material_claims_count": 131
+}

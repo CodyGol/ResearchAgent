@@ -165,22 +165,6 @@ class TestMultiEvidenceDedup:
             ),
         ]
 
-        call_count = 0
-
-        def make_llm(candidates):
-            mock = MagicMock()
-            structured = MagicMock()
-
-            async def ainvoke(messages):
-                return ClaimExtractionOutput(claims=candidates)
-
-            structured.ainvoke = ainvoke
-            mock.with_structured_output = MagicMock(return_value=structured)
-            return mock
-
-        llm_e1 = make_llm(e1_candidates)
-        llm_e2 = make_llm(e2_candidates)
-
         evidence_items = [
             _make_evidence(
                 "Max Verstappen won the 2023 Formula One World Championship.",
@@ -192,18 +176,22 @@ class TestMultiEvidenceDedup:
             ),
         ]
 
-        # Use a single mock that returns different outputs per call
-        outputs = [e1_candidates, e2_candidates]
+        # Route by evidence id so concurrent workers stay deterministic.
+        outputs_by_id = {
+            1: e1_candidates,
+            2: e2_candidates,
+        }
         mock = MagicMock()
         structured = MagicMock()
 
-        async def ainvoke_seq(messages):
-            nonlocal call_count
-            idx = min(call_count, len(outputs) - 1)
-            call_count += 1
-            return ClaimExtractionOutput(claims=outputs[idx])
+        async def ainvoke_by_evidence(messages):
+            content = messages[-1]["content"] if messages else ""
+            for eid, claims in outputs_by_id.items():
+                if f"Evidence ID: {eid}" in content:
+                    return ClaimExtractionOutput(claims=claims)
+            return ClaimExtractionOutput(claims=e1_candidates)
 
-        structured.ainvoke = ainvoke_seq
+        structured.ainvoke = ainvoke_by_evidence
         mock.with_structured_output = MagicMock(return_value=structured)
 
         with patch("db.evidence_repositories.is_persistence_enabled", return_value=False):

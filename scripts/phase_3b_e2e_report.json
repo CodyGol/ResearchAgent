@@ -1,0 +1,33 @@
+{
+  "query": "Should our company enter the Japanese EV charging market?",
+  "options": [
+    "Enter the Japanese EV charging market",
+    "Do not enter the Japanese EV charging market"
+  ],
+  "criteria": [
+    "Market size and growth potential",
+    "Competitive landscape",
+    "Regulatory environment",
+    "Strategic fit",
+    "Financial viability",
+    "Barriers to entry"
+  ],
+  "material_claims": 84,
+  "catalog_buckets": {
+    "known": 0,
+    "likely": 0,
+    "disputed": 0,
+    "unknown": 0,
+    "contradicted": 0,
+    "unverifiable": 0
+  },
+  "option_evaluation_present": false,
+  "metrics": {},
+  "validated_pairs": 0,
+  "expected_pairs": 12,
+  "sample_pairs": [],
+  "evaluation_failed": null,
+  "evaluation_skipped": null,
+  "invalid_refs": 0,
+  "rejected_rows": 0
+}

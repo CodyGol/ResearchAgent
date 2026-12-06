@@ -1,0 +1,2305 @@
+{
+  "query": "Should a US startup pick AWS, GCP, or Azure for a new containerized web app if cost predictability and managed Kubernetes support matter most?",
+  "total_runtime_ms": 198441.22,
+  "total_runtime_s": 198.44,
+  "stage_table": [
+    {
+      "stage": "claim_extractor",
+      "time_ms": 70209.87,
+      "time_s": 70.21,
+      "pct_of_total": 35.4,
+      "calls": 1
+    },
+    {
+      "stage": "decision_synthesizer",
+      "time_ms": 38023.06,
+      "time_s": 38.02,
+      "pct_of_total": 19.2,
+      "calls": 1
+    },
+    {
+      "stage": "critic",
+      "time_ms": 25620.03,
+      "time_s": 25.62,
+      "pct_of_total": 12.9,
+      "calls": 1
+    },
+    {
+      "stage": "writer",
+      "time_ms": 20951.76,
+      "time_s": 20.95,
+      "pct_of_total": 10.6,
+      "calls": 1
+    },
+    {
+      "stage": "option_evaluator",
+      "time_ms": 17736.16,
+      "time_s": 17.74,
+      "pct_of_total": 8.9,
+      "calls": 1
+    },
+    {
+      "stage": "evidence_extractor",
+      "time_ms": 15431.09,
+      "time_s": 15.43,
+      "pct_of_total": 7.8,
+      "calls": 1
+    },
+    {
+      "stage": "decision_framer",
+      "time_ms": 7539.41,
+      "time_s": 7.54,
+      "pct_of_total": 3.8,
+      "calls": 1
+    },
+    {
+      "stage": "researcher",
+      "time_ms": 2250.13,
+      "time_s": 2.25,
+      "pct_of_total": 1.1,
+      "calls": 1
+    },
+    {
+      "stage": "knowledge_state",
+      "time_ms": 323.32,
+      "time_s": 0.32,
+      "pct_of_total": 0.2,
+      "calls": 1
+    },
+    {
+      "stage": "planner",
+      "time_ms": 139.39,
+      "time_s": 0.14,
+      "pct_of_total": 0.1,
+      "calls": 1
+    },
+    {
+      "stage": "claim_verifier",
+      "time_ms": 85.82,
+      "time_s": 0.09,
+      "pct_of_total": 0.0,
+      "calls": 1
+    },
+    {
+      "stage": "router",
+      "time_ms": 0.15,
+      "time_s": 0.0,
+      "pct_of_total": 0.0,
+      "calls": 1
+    }
+  ],
+  "researcher_breakdown_ms": {
+    "coverage_preparation_ms": 0.24,
+    "source_processing_ms": 194.03
+  },
+  "search_breakdown": [
+    {
+      "category": "coverage_primary",
+      "time_ms": 2035.91,
+      "calls": 6,
+      "results": 45
+    }
+  ],
+  "search_total_ms": 2035.91,
+  "llm_breakdown_by_node": [
+    {
+      "node": "claim_deduplicator",
+      "time_ms": 6.65,
+      "calls": 28
+    },
+    {
+      "node": "claim_extractor",
+      "time_ms": 105135.37,
+      "calls": 15
+    },
+    {
+      "node": "claim_repository",
+      "time_ms": 892.06,
+      "calls": 2
+    },
+    {
+      "node": "claim_validator",
+      "time_ms": 71827.09,
+      "calls": 19
+    },
+    {
+      "node": "critic",
+      "time_ms": 25619.23,
+      "calls": 1
+    },
+    {
+      "node": "decision_framer",
+      "time_ms": 7538.66,
+      "calls": 1
+    },
+    {
+      "node": "decision_synthesizer",
+      "time_ms": 38021.03,
+      "calls": 1
+    },
+    {
+      "node": "evidence_extractor",
+      "time_ms": 42152.88,
+      "calls": 8
+    },
+    {
+      "node": "option_evaluator",
+      "time_ms": 17734.38,
+      "calls": 1
+    },
+    {
+      "node": "writer",
+      "time_ms": 20951.25,
+      "calls": 1
+    }
+  ],
+  "llm_total_ms": 329878.6,
+  "llm_breakdown_by_operation": [
+    {
+      "operation": "claim_extractor.extract_claims",
+      "time_ms": 105135.37,
+      "calls": 15
+    },
+    {
+      "operation": "claim_validator.validate_claims_batch",
+      "time_ms": 61992.48,
+      "calls": 15
+    },
+    {
+      "operation": "evidence_extractor.extract_evidence",
+      "time_ms": 42152.88,
+      "calls": 8
+    },
+    {
+      "operation": "decision_synthesizer.synthesize_decision",
+      "time_ms": 38021.03,
+      "calls": 1
+    },
+    {
+      "operation": "critic.evaluate_evidence_quality",
+      "time_ms": 25619.23,
+      "calls": 1
+    },
+    {
+      "operation": "writer.synthesize_evidence_grounded_report",
+      "time_ms": 20951.25,
+      "calls": 1
+    },
+    {
+      "operation": "option_evaluator.evaluate_options",
+      "time_ms": 17734.38,
+      "calls": 1
+    },
+    {
+      "operation": "claim_validator.validate_claim_support",
+      "time_ms": 9834.61,
+      "calls": 4
+    },
+    {
+      "operation": "decision_framer.detect_and_frame",
+      "time_ms": 7538.66,
+      "calls": 1
+    },
+    {
+      "operation": "claim_repository.persist_claim",
+      "time_ms": 527.39,
+      "calls": 1
+    },
+    {
+      "operation": "claim_repository.persist_claim_evidence",
+      "time_ms": 364.67,
+      "calls": 1
+    },
+    {
+      "operation": "claim_deduplicator.deduplicate_claim",
+      "time_ms": 6.65,
+      "calls": 28
+    }
+  ],
+  "critic_iterations": [
+    {
+      "iteration": 0,
+      "nodes": {
+        "router": 0.15,
+        "decision_framer": 7539.41,
+        "planner": 139.39,
+        "researcher": 2250.13,
+        "evidence_extractor": 15431.09,
+        "claim_extractor": 70209.87,
+        "claim_verifier": 85.82,
+        "critic": 25620.03
+      }
+    },
+    {
+      "iteration": 1,
+      "nodes": {
+        "knowledge_state": 323.32,
+        "option_evaluator": 17736.16,
+        "decision_synthesizer": 38023.06,
+        "writer": 20951.76
+      }
+    }
+  ],
+  "flags": {
+    "planner_cache_hit": true,
+    "decision_framing_reported_ms": 7539.01,
+    "option_evaluation_reported_ms": 17735.75,
+    "decision_synthesis_reported_ms": 38022.54,
+    "evidence_extraction_reported_ms": 15430.76,
+    "evidence_max_concurrency": 3,
+    "evidence_peak_concurrency": 3,
+    "evidence_source_task_count": 8,
+    "evidence_failure_count": 0,
+    "claim_extraction_reported_ms": 70209.28,
+    "claim_extract_wall_ms": 37036.73,
+    "claim_validation_wall_ms": 22797.72,
+    "claim_serial_accept_ms": 9845.72,
+    "claim_extract_peak_concurrency": 3,
+    "claim_validation_peak_concurrency": 3,
+    "claim_candidates_after_filter": 61,
+    "claim_exact_dedup_leaders": 57,
+    "claim_exact_dedup_followers": 4,
+    "claim_validation_rejected": 29,
+    "claim_prevalidate_exact_dedup_hits": 0,
+    "claim_validation_calls_avoided": 0,
+    "claim_extraction_llm_calls": 15,
+    "claim_llm_validation_calls": 19,
+    "claim_validation_batches": 15,
+    "claim_candidate_claims_generated": 64,
+    "claim_claims_accepted": 28,
+    "claim_claims_rejected": 36,
+    "claim_evidence_items_processed": 15,
+    "claim_material_claims_count": 28,
+    "claim_processing_max_concurrency": 3,
+    "claim_processing_peak_concurrency": 3,
+    "claim_task_profiles": [
+      {
+        "evidence_id": 1257,
+        "source_id": 510,
+        "extract_latency_ms": 6867.82,
+        "validation_latency_ms": 4293.9,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1258,
+        "source_id": 510,
+        "extract_latency_ms": 6804.19,
+        "validation_latency_ms": 3733.2,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 3,
+        "validation_accepted": 1,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 1
+      },
+      {
+        "evidence_id": 1259,
+        "source_id": 510,
+        "extract_latency_ms": 6606.47,
+        "validation_latency_ms": 3681.65,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1260,
+        "source_id": 513,
+        "extract_latency_ms": 6572.93,
+        "validation_latency_ms": 3677.87,
+        "raw_candidates": 4,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1261,
+        "source_id": 513,
+        "extract_latency_ms": 8514.87,
+        "validation_latency_ms": 4484.08,
+        "raw_candidates": 5,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1262,
+        "source_id": 514,
+        "extract_latency_ms": 7841.15,
+        "validation_latency_ms": 3727.79,
+        "raw_candidates": 5,
+        "post_filter_candidates": 5,
+        "leader_count": 5,
+        "validation_accepted": 4,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 4
+      },
+      {
+        "evidence_id": 1263,
+        "source_id": 514,
+        "extract_latency_ms": 5310.06,
+        "validation_latency_ms": 4126.89,
+        "raw_candidates": 3,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1264,
+        "source_id": 515,
+        "extract_latency_ms": 6775.69,
+        "validation_latency_ms": 3783.33,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      },
+      {
+        "evidence_id": 1265,
+        "source_id": 515,
+        "extract_latency_ms": 9215.22,
+        "validation_latency_ms": 5643.9,
+        "raw_candidates": 7,
+        "post_filter_candidates": 7,
+        "leader_count": 7,
+        "validation_accepted": 4,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 4
+      },
+      {
+        "evidence_id": 1266,
+        "source_id": 515,
+        "extract_latency_ms": 5219.33,
+        "validation_latency_ms": 3761.5,
+        "raw_candidates": 3,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1267,
+        "source_id": 515,
+        "extract_latency_ms": 6639.04,
+        "validation_latency_ms": 3496.9,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1268,
+        "source_id": 516,
+        "extract_latency_ms": 8603.59,
+        "validation_latency_ms": 5487.13,
+        "raw_candidates": 5,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1269,
+        "source_id": 516,
+        "extract_latency_ms": 4298.62,
+        "validation_latency_ms": 3069.5,
+        "raw_candidates": 2,
+        "post_filter_candidates": 2,
+        "leader_count": 2,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1270,
+        "source_id": 516,
+        "extract_latency_ms": 8912.57,
+        "validation_latency_ms": 4555.66,
+        "raw_candidates": 6,
+        "post_filter_candidates": 6,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      },
+      {
+        "evidence_id": 1271,
+        "source_id": 516,
+        "extract_latency_ms": 6964.39,
+        "validation_latency_ms": 4475.09,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      }
+    ],
+    "claim_verification_reported_ms": 2.07,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 1,
+    "verification_task_count": 28,
+    "verification_failure_count": 0,
+    "verification_llm_batches": 0,
+    "knowledge_state_reported_ms": 0.71,
+    "decision_coverage_metrics": {
+      "decision_coverage_pairs": 6,
+      "authoritative_search_attempts": 6,
+      "authoritative_retries": 0,
+      "authoritative_results_found": 5,
+      "authoritative_evidence_accepted": 93,
+      "decision_coverage_pairs_without_evidence": 1,
+      "pair_details": [
+        {
+          "option": "AWS",
+          "criterion": "Cost predictability",
+          "primary_query": "AWS Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "AWS",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "AWS Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "GCP",
+          "criterion": "Cost predictability",
+          "primary_query": "GCP Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "GCP",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "GCP Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "Azure",
+          "criterion": "Cost predictability",
+          "primary_query": "Azure Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "Azure",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "Azure Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": false,
+          "authoritative_hit_retry": false
+        }
+      ]
+    },
+    "search_queries_executed": 6,
+    "iteration_count": 1
+  },
+  "raw_profile": {
+    "total_ms": 0.01,
+    "node_ms": {
+      "router": 0.15,
+      "decision_framer": 7539.41,
+      "planner": 139.39,
+      "researcher": 2250.13,
+      "evidence_extractor": 15431.09,
+      "claim_extractor": 70209.87,
+      "claim_verifier": 85.82,
+      "critic": 25620.03,
+      "knowledge_state": 323.32,
+      "option_evaluator": 17736.16,
+      "decision_synthesizer": 38023.06,
+      "writer": 20951.76
+    },
+    "node_calls": {
+      "router": 1,
+      "decision_framer": 1,
+      "planner": 1,
+      "researcher": 1,
+      "evidence_extractor": 1,
+      "claim_extractor": 1,
+      "claim_verifier": 1,
+      "critic": 1,
+      "knowledge_state": 1,
+      "option_evaluator": 1,
+      "decision_synthesizer": 1,
+      "writer": 1
+    },
+    "node_ms_by_iteration": {
+      "0": {
+        "router": 0.15,
+        "decision_framer": 7539.41,
+        "planner": 139.39,
+        "researcher": 2250.13,
+        "evidence_extractor": 15431.09,
+        "claim_extractor": 70209.87,
+        "claim_verifier": 85.82,
+        "critic": 25620.03
+      },
+      "1": {
+        "knowledge_state": 323.32,
+        "option_evaluator": 17736.16,
+        "decision_synthesizer": 38023.06,
+        "writer": 20951.76
+      }
+    },
+    "researcher_ms": {
+      "coverage_preparation_ms": 0.24,
+      "source_processing_ms": 194.03
+    },
+    "search_ms": {
+      "coverage_primary": 2035.91
+    },
+    "search_calls": {
+      "coverage_primary": 6
+    },
+    "search_results": {
+      "coverage_primary": 45
+    },
+    "llm_ms": {
+      "decision_framer.detect_and_frame": 7538.66,
+      "evidence_extractor.extract_evidence": 42152.88,
+      "claim_extractor.extract_claims": 105135.37,
+      "claim_validator.validate_claims_batch": 61992.48,
+      "claim_validator.validate_claim_support": 9834.61,
+      "claim_deduplicator.deduplicate_claim": 6.65,
+      "claim_repository.persist_claim_evidence": 364.67,
+      "claim_repository.persist_claim": 527.39,
+      "critic.evaluate_evidence_quality": 25619.23,
+      "option_evaluator.evaluate_options": 17734.38,
+      "decision_synthesizer.synthesize_decision": 38021.03,
+      "writer.synthesize_evidence_grounded_report": 20951.25
+    },
+    "llm_calls": {
+      "decision_framer.detect_and_frame": 1,
+      "evidence_extractor.extract_evidence": 8,
+      "claim_extractor.extract_claims": 15,
+      "claim_validator.validate_claims_batch": 15,
+      "claim_validator.validate_claim_support": 4,
+      "claim_deduplicator.deduplicate_claim": 28,
+      "claim_repository.persist_claim_evidence": 1,
+      "claim_repository.persist_claim": 1,
+      "critic.evaluate_evidence_quality": 1,
+      "option_evaluator.evaluate_options": 1,
+      "decision_synthesizer.synthesize_decision": 1,
+      "writer.synthesize_evidence_grounded_report": 1
+    },
+    "llm_ms_by_node": {
+      "decision_framer": 7538.66,
+      "evidence_extractor": 42152.88,
+      "claim_extractor": 105135.37,
+      "claim_validator": 71827.09,
+      "claim_deduplicator": 6.65,
+      "claim_repository": 892.06,
+      "critic": 25619.23,
+      "option_evaluator": 17734.38,
+      "decision_synthesizer": 38021.03,
+      "writer": 20951.25
+    },
+    "llm_calls_by_node": {
+      "decision_framer": 1,
+      "evidence_extractor": 8,
+      "claim_extractor": 15,
+      "claim_validator": 19,
+      "claim_deduplicator": 28,
+      "claim_repository": 2,
+      "critic": 1,
+      "option_evaluator": 1,
+      "decision_synthesizer": 1,
+      "writer": 1
+    },
+    "flags": {
+      "planner_cache_hit": true,
+      "decision_framing_reported_ms": 7539.01,
+      "option_evaluation_reported_ms": 17735.75,
+      "decision_synthesis_reported_ms": 38022.54,
+      "evidence_extraction_reported_ms": 15430.76,
+      "evidence_max_concurrency": 3,
+      "evidence_peak_concurrency": 3,
+      "evidence_source_task_count": 8,
+      "evidence_failure_count": 0,
+      "claim_extraction_reported_ms": 70209.28,
+      "claim_extract_wall_ms": 37036.73,
+      "claim_validation_wall_ms": 22797.72,
+      "claim_serial_accept_ms": 9845.72,
+      "claim_extract_peak_concurrency": 3,
+      "claim_validation_peak_concurrency": 3,
+      "claim_candidates_after_filter": 61,
+      "claim_exact_dedup_leaders": 57,
+      "claim_exact_dedup_followers": 4,
+      "claim_validation_rejected": 29,
+      "claim_prevalidate_exact_dedup_hits": 0,
+      "claim_validation_calls_avoided": 0,
+      "claim_extraction_llm_calls": 15,
+      "claim_llm_validation_calls": 19,
+      "claim_validation_batches": 15,
+      "claim_candidate_claims_generated": 64,
+      "claim_claims_accepted": 28,
+      "claim_claims_rejected": 36,
+      "claim_evidence_items_processed": 15,
+      "claim_material_claims_count": 28,
+      "claim_processing_max_concurrency": 3,
+      "claim_processing_peak_concurrency": 3,
+      "claim_task_profiles": [
+        {
+          "evidence_id": 1257,
+          "source_id": 510,
+          "extract_latency_ms": 6867.82,
+          "validation_latency_ms": 4293.9,
+          "raw_candidates": 4,
+          "post_filter_candidates": 4,
+          "leader_count": 4,
+          "validation_accepted": 0,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 0
+        },
+        {
+          "evidence_id": 1258,
+          "source_id": 510,
+          "extract_latency_ms": 6804.19,
+          "validation_latency_ms": 3733.2,
+          "raw_candidates": 4,
+          "post_filter_candidates": 4,
+          "leader_count": 3,
+          "validation_accepted": 1,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 1
+        },
+        {
+          "evidence_id": 1259,
+          "source_id": 510,
+          "extract_latency_ms": 6606.47,
+          "validation_latency_ms": 3681.65,
+          "raw_candidates": 4,
+          "post_filter_candidates": 4,
+          "leader_count": 4,
+          "validation_accepted": 0,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 0
+        },
+        {
+          "evidence_id": 1260,
+          "source_id": 513,
+          "extract_latency_ms": 6572.93,
+          "validation_latency_ms": 3677.87,
+          "raw_candidates": 4,
+          "post_filter_candidates": 3,
+          "leader_count": 3,
+          "validation_accepted": 2,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 2
+        },
+        {
+          "evidence_id": 1261,
+          "source_id": 513,
+          "extract_latency_ms": 8514.87,
+          "validation_latency_ms": 4484.08,
+          "raw_candidates": 5,
+          "post_filter_candidates": 4,
+          "leader_count": 4,
+          "validation_accepted": 2,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 2
+        },
+        {
+          "evidence_id": 1262,
+          "source_id": 514,
+          "extract_latency_ms": 7841.15,
+          "validation_latency_ms": 3727.79,
+          "raw_candidates": 5,
+          "post_filter_candidates": 5,
+          "leader_count": 5,
+          "validation_accepted": 4,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 4
+        },
+        {
+          "evidence_id": 1263,
+          "source_id": 514,
+          "extract_latency_ms": 5310.06,
+          "validation_latency_ms": 4126.89,
+          "raw_candidates": 3,
+          "post_filter_candidates": 3,
+          "leader_count": 3,
+          "validation_accepted": 2,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 2
+        },
+        {
+          "evidence_id": 1264,
+          "source_id": 515,
+          "extract_latency_ms": 6775.69,
+          "validation_latency_ms": 3783.33,
+          "raw_candidates": 4,
+          "post_filter_candidates": 4,
+          "leader_count": 4,
+          "validation_accepted": 3,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 3
+        },
+        {
+          "evidence_id": 1265,
+          "source_id": 515,
+          "extract_latency_ms": 9215.22,
+          "validation_latency_ms": 5643.9,
+          "raw_candidates": 7,
+          "post_filter_candidates": 7,
+          "leader_count": 7,
+          "validation_accepted": 4,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 4
+        },
+        {
+          "evidence_id": 1266,
+          "source_id": 515,
+          "extract_latency_ms": 5219.33,
+          "validation_latency_ms": 3761.5,
+          "raw_candidates": 3,
+          "post_filter_candidates": 3,
+          "leader_count": 3,
+          "validation_accepted": 0,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 0
+        },
+        {
+          "evidence_id": 1267,
+          "source_id": 515,
+          "extract_latency_ms": 6639.04,
+          "validation_latency_ms": 3496.9,
+          "raw_candidates": 4,
+          "post_filter_candidates": 4,
+          "leader_count": 3,
+          "validation_accepted": 2,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 2
+        },
+        {
+          "evidence_id": 1268,
+          "source_id": 516,
+          "extract_latency_ms": 8603.59,
+          "validation_latency_ms": 5487.13,
+          "raw_candidates": 5,
+          "post_filter_candidates": 4,
+          "leader_count": 4,
+          "validation_accepted": 2,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 2
+        },
+        {
+          "evidence_id": 1269,
+          "source_id": 516,
+          "extract_latency_ms": 4298.62,
+          "validation_latency_ms": 3069.5,
+          "raw_candidates": 2,
+          "post_filter_candidates": 2,
+          "leader_count": 2,
+          "validation_accepted": 0,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 0
+        },
+        {
+          "evidence_id": 1270,
+          "source_id": 516,
+          "extract_latency_ms": 8912.57,
+          "validation_latency_ms": 4555.66,
+          "raw_candidates": 6,
+          "post_filter_candidates": 6,
+          "leader_count": 4,
+          "validation_accepted": 3,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 3
+        },
+        {
+          "evidence_id": 1271,
+          "source_id": 516,
+          "extract_latency_ms": 6964.39,
+          "validation_latency_ms": 4475.09,
+          "raw_candidates": 4,
+          "post_filter_candidates": 4,
+          "leader_count": 4,
+          "validation_accepted": 3,
+          "extraction_llm_calls": 1,
+          "llm_validation_calls": 1,
+          "accepted_from_evidence": 3
+        }
+      ],
+      "claim_verification_reported_ms": 2.07,
+      "verification_max_concurrency": 3,
+      "verification_peak_concurrency": 1,
+      "verification_task_count": 28,
+      "verification_failure_count": 0,
+      "verification_llm_batches": 0,
+      "knowledge_state_reported_ms": 0.71,
+      "decision_coverage_metrics": {
+        "decision_coverage_pairs": 6,
+        "authoritative_search_attempts": 6,
+        "authoritative_retries": 0,
+        "authoritative_results_found": 5,
+        "authoritative_evidence_accepted": 93,
+        "decision_coverage_pairs_without_evidence": 1,
+        "pair_details": [
+          {
+            "option": "AWS",
+            "criterion": "Cost predictability",
+            "primary_query": "AWS Cost predictability official documentation",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "AWS",
+            "criterion": "Managed Kubernetes support",
+            "primary_query": "AWS Managed Kubernetes support",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "GCP",
+            "criterion": "Cost predictability",
+            "primary_query": "GCP Cost predictability official documentation",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "GCP",
+            "criterion": "Managed Kubernetes support",
+            "primary_query": "GCP Managed Kubernetes support",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "Azure",
+            "criterion": "Cost predictability",
+            "primary_query": "Azure Cost predictability official documentation",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "Azure",
+            "criterion": "Managed Kubernetes support",
+            "primary_query": "Azure Managed Kubernetes support",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": false,
+            "authoritative_hit_retry": false
+          }
+        ]
+      },
+      "search_queries_executed": 6,
+      "iteration_count": 1
+    }
+  },
+  "wall_clock_ms": 198441.22,
+  "wall_clock_s": 198.44,
+  "case_id": "D",
+  "concurrency_override": null,
+  "cost_metrics": {
+    "complexity_class": "standard",
+    "search_queries_executed": 6,
+    "raw_sources": 45,
+    "canonical_sources": 8,
+    "evidence_items": 15,
+    "candidate_claims": 64,
+    "material_claims": 28,
+    "deterministic_rejects": 1,
+    "relevance_rejects": 2,
+    "llm_validation_calls": 19,
+    "validation_batches": 15,
+    "total_model_calls": 0,
+    "model_calls_by_stage": {},
+    "stage_timings_ms": {},
+    "total_latency_ms": 0.0,
+    "short_circuited": false,
+    "short_circuit_reason": "",
+    "decision_detected": true,
+    "decision_type": "vendor_selection",
+    "framing_llm_calls": 1,
+    "framing_time_ms": 7539.01395900175,
+    "framing_failed": false,
+    "decision_coverage_metrics": {
+      "decision_coverage_pairs": 6,
+      "authoritative_search_attempts": 6,
+      "authoritative_retries": 0,
+      "authoritative_results_found": 5,
+      "authoritative_evidence_accepted": 93,
+      "decision_coverage_pairs_without_evidence": 1,
+      "pair_details": [
+        {
+          "option": "AWS",
+          "criterion": "Cost predictability",
+          "primary_query": "AWS Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "AWS",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "AWS Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "GCP",
+          "criterion": "Cost predictability",
+          "primary_query": "GCP Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "GCP",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "GCP Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "Azure",
+          "criterion": "Cost predictability",
+          "primary_query": "Azure Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "Azure",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "Azure Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": false,
+          "authoritative_hit_retry": false
+        }
+      ]
+    },
+    "evidence_max_concurrency": 3,
+    "evidence_peak_concurrency": 3,
+    "evidence_source_task_count": 8,
+    "evidence_failure_count": 0,
+    "evidence_extraction_wall_ms": 15430.76,
+    "extraction_llm_calls": 15,
+    "claim_processing_max_concurrency": 3,
+    "claim_processing_peak_concurrency": 3,
+    "claim_extract_wall_ms": 37036.73,
+    "claim_validation_wall_ms": 22797.72,
+    "claim_serial_accept_ms": 9845.72,
+    "claim_extract_peak_concurrency": 3,
+    "claim_validation_peak_concurrency": 3,
+    "claim_candidates_after_filter": 61,
+    "claim_exact_dedup_leaders": 57,
+    "claim_exact_dedup_followers": 4,
+    "claim_validation_rejected": 29,
+    "claim_task_profiles": [
+      {
+        "evidence_id": 1257,
+        "source_id": 510,
+        "extract_latency_ms": 6867.82,
+        "validation_latency_ms": 4293.9,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1258,
+        "source_id": 510,
+        "extract_latency_ms": 6804.19,
+        "validation_latency_ms": 3733.2,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 3,
+        "validation_accepted": 1,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 1
+      },
+      {
+        "evidence_id": 1259,
+        "source_id": 510,
+        "extract_latency_ms": 6606.47,
+        "validation_latency_ms": 3681.65,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1260,
+        "source_id": 513,
+        "extract_latency_ms": 6572.93,
+        "validation_latency_ms": 3677.87,
+        "raw_candidates": 4,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1261,
+        "source_id": 513,
+        "extract_latency_ms": 8514.87,
+        "validation_latency_ms": 4484.08,
+        "raw_candidates": 5,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1262,
+        "source_id": 514,
+        "extract_latency_ms": 7841.15,
+        "validation_latency_ms": 3727.79,
+        "raw_candidates": 5,
+        "post_filter_candidates": 5,
+        "leader_count": 5,
+        "validation_accepted": 4,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 4
+      },
+      {
+        "evidence_id": 1263,
+        "source_id": 514,
+        "extract_latency_ms": 5310.06,
+        "validation_latency_ms": 4126.89,
+        "raw_candidates": 3,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1264,
+        "source_id": 515,
+        "extract_latency_ms": 6775.69,
+        "validation_latency_ms": 3783.33,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      },
+      {
+        "evidence_id": 1265,
+        "source_id": 515,
+        "extract_latency_ms": 9215.22,
+        "validation_latency_ms": 5643.9,
+        "raw_candidates": 7,
+        "post_filter_candidates": 7,
+        "leader_count": 7,
+        "validation_accepted": 4,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 4
+      },
+      {
+        "evidence_id": 1266,
+        "source_id": 515,
+        "extract_latency_ms": 5219.33,
+        "validation_latency_ms": 3761.5,
+        "raw_candidates": 3,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1267,
+        "source_id": 515,
+        "extract_latency_ms": 6639.04,
+        "validation_latency_ms": 3496.9,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1268,
+        "source_id": 516,
+        "extract_latency_ms": 8603.59,
+        "validation_latency_ms": 5487.13,
+        "raw_candidates": 5,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1269,
+        "source_id": 516,
+        "extract_latency_ms": 4298.62,
+        "validation_latency_ms": 3069.5,
+        "raw_candidates": 2,
+        "post_filter_candidates": 2,
+        "leader_count": 2,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1270,
+        "source_id": 516,
+        "extract_latency_ms": 8912.57,
+        "validation_latency_ms": 4555.66,
+        "raw_candidates": 6,
+        "post_filter_candidates": 6,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      },
+      {
+        "evidence_id": 1271,
+        "source_id": 516,
+        "extract_latency_ms": 6964.39,
+        "validation_latency_ms": 4475.09,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      }
+    ],
+    "claim_prevalidate_exact_dedup_hits": 0,
+    "claim_validation_calls_avoided": 0,
+    "claim_provenance_merges": 0,
+    "verification_batches": 0,
+    "cross_source_relations": 0,
+    "claims_supported": 0,
+    "claims_partially_supported": 28,
+    "claims_contradicted": 0,
+    "claims_uncertain": 0,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 1,
+    "verification_task_count": 28,
+    "verification_failure_count": 0,
+    "knowledge_known": 0,
+    "knowledge_likely": 28,
+    "knowledge_disputed": 0,
+    "knowledge_unknown": 0,
+    "knowledge_contradicted": 0,
+    "knowledge_unverifiable": 0,
+    "knowledge_gaps": 13,
+    "knowledge_orphan_claims": 0,
+    "option_eval_generated": 12,
+    "option_eval_grounded": 4,
+    "option_eval_skipped": false,
+    "option_eval_failed": false,
+    "evaluation_time_ms": 17735.74904119596,
+    "synthesis_recommendation_status": "insufficient_basis",
+    "synthesis_recommendation_present": false,
+    "synthesis_failed": false,
+    "synthesis_skipped": false,
+    "synthesis_time_ms": 38022.54033368081
+  },
+  "incremental_metrics": null,
+  "claim_metrics": {
+    "evidence_items_processed": 15,
+    "candidate_claims_generated": 64,
+    "claims_accepted": 28,
+    "claims_rejected": 36,
+    "claims_rejected_unsupported": 34,
+    "claims_rejected_non_direct": 0,
+    "claims_rejected_deterministic": 1,
+    "claims_rejected_relevance": 2,
+    "duplicate_claims_merged": 0,
+    "unique_claims_persisted": 28,
+    "material_claims_count": 28,
+    "importance_high": 15,
+    "importance_medium": 13,
+    "importance_low": 0,
+    "extraction_failures": 0,
+    "validation_failures": 0,
+    "extraction_llm_calls": 15,
+    "llm_validation_calls": 19,
+    "validation_batches": 15,
+    "evidence_with_zero_claims": 4,
+    "claim_processing_max_concurrency": 3,
+    "claim_processing_peak_concurrency": 3,
+    "claim_prevalidate_exact_dedup_enabled": true,
+    "claim_prevalidate_exact_dedup_hits": 0,
+    "claim_validation_calls_avoided": 0,
+    "claim_provenance_merges": 0,
+    "claims_new": 28,
+    "claims_merged_existing": 0,
+    "new_claim_ids": [
+      1092,
+      1093,
+      1094,
+      1095,
+      1096,
+      1097,
+      1098,
+      1099,
+      1100,
+      1101,
+      1102,
+      1103,
+      1104,
+      1105,
+      1106,
+      1107,
+      1108,
+      1109,
+      1110,
+      1111,
+      1112,
+      1113,
+      1114,
+      1115,
+      1116,
+      1117,
+      1118,
+      1119
+    ],
+    "provenance_touched_claim_ids": [],
+    "claim_candidates_after_filter": 61,
+    "claim_exact_dedup_leaders": 57,
+    "claim_exact_dedup_followers": 4,
+    "claim_extract_wall_ms": 37036.73,
+    "claim_validation_wall_ms": 22797.72,
+    "claim_serial_accept_ms": 9845.72,
+    "claim_extract_peak_concurrency": 3,
+    "claim_validation_peak_concurrency": 3,
+    "claim_validation_rejected": 29,
+    "claim_task_profiles": [
+      {
+        "evidence_id": 1257,
+        "source_id": 510,
+        "extract_latency_ms": 6867.82,
+        "validation_latency_ms": 4293.9,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1258,
+        "source_id": 510,
+        "extract_latency_ms": 6804.19,
+        "validation_latency_ms": 3733.2,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 3,
+        "validation_accepted": 1,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 1
+      },
+      {
+        "evidence_id": 1259,
+        "source_id": 510,
+        "extract_latency_ms": 6606.47,
+        "validation_latency_ms": 3681.65,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1260,
+        "source_id": 513,
+        "extract_latency_ms": 6572.93,
+        "validation_latency_ms": 3677.87,
+        "raw_candidates": 4,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1261,
+        "source_id": 513,
+        "extract_latency_ms": 8514.87,
+        "validation_latency_ms": 4484.08,
+        "raw_candidates": 5,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1262,
+        "source_id": 514,
+        "extract_latency_ms": 7841.15,
+        "validation_latency_ms": 3727.79,
+        "raw_candidates": 5,
+        "post_filter_candidates": 5,
+        "leader_count": 5,
+        "validation_accepted": 4,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 4
+      },
+      {
+        "evidence_id": 1263,
+        "source_id": 514,
+        "extract_latency_ms": 5310.06,
+        "validation_latency_ms": 4126.89,
+        "raw_candidates": 3,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1264,
+        "source_id": 515,
+        "extract_latency_ms": 6775.69,
+        "validation_latency_ms": 3783.33,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      },
+      {
+        "evidence_id": 1265,
+        "source_id": 515,
+        "extract_latency_ms": 9215.22,
+        "validation_latency_ms": 5643.9,
+        "raw_candidates": 7,
+        "post_filter_candidates": 7,
+        "leader_count": 7,
+        "validation_accepted": 4,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 4
+      },
+      {
+        "evidence_id": 1266,
+        "source_id": 515,
+        "extract_latency_ms": 5219.33,
+        "validation_latency_ms": 3761.5,
+        "raw_candidates": 3,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1267,
+        "source_id": 515,
+        "extract_latency_ms": 6639.04,
+        "validation_latency_ms": 3496.9,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1268,
+        "source_id": 516,
+        "extract_latency_ms": 8603.59,
+        "validation_latency_ms": 5487.13,
+        "raw_candidates": 5,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1269,
+        "source_id": 516,
+        "extract_latency_ms": 4298.62,
+        "validation_latency_ms": 3069.5,
+        "raw_candidates": 2,
+        "post_filter_candidates": 2,
+        "leader_count": 2,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1270,
+        "source_id": 516,
+        "extract_latency_ms": 8912.57,
+        "validation_latency_ms": 4555.66,
+        "raw_candidates": 6,
+        "post_filter_candidates": 6,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      },
+      {
+        "evidence_id": 1271,
+        "source_id": 516,
+        "extract_latency_ms": 6964.39,
+        "validation_latency_ms": 4475.09,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      }
+    ],
+    "claims_per_evidence_item": 1.87,
+    "processing_time_ms": 70209.28,
+    "model_name": "claude-sonnet-4-5-20250929",
+    "failure_count": 36,
+    "failures": [
+      {
+        "evidence_id": 1257,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer provides a forecast feature that predicts how much a user will use AWS services over a selected foreca",
+        "reason": "The evidence mentions 'a forecast' but does not specify that it is provided by AWS Cost Explorer"
+      },
+      {
+        "evidence_id": 1257,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts are based on past usage",
+        "reason": "The evidence states forecasts are based on past usage, but does not specify that these are AWS Cost Explorer forecasts"
+      },
+      {
+        "evidence_id": 1257,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts can be used to estimate AWS bills",
+        "reason": "The evidence does not mention estimating AWS bills or any use cases for the forecast"
+      },
+      {
+        "evidence_id": 1257,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts can be used to set alarms and budgets",
+        "reason": "The evidence does not mention setting alarms or budgets as uses for the forecast"
+      },
+      {
+        "evidence_id": 1258,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer provides forecasts based on past usage",
+        "reason": "Evidence mentions 'a forecast' but does not specify AWS Cost Explorer or mention that forecasts are based on past usage"
+      },
+      {
+        "evidence_id": 1258,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasted billing amounts are estimated",
+        "reason": "Evidence mentions 'estimate your AWS bill' but does not specify AWS Cost Explorer as the tool providing these estimates"
+      },
+      {
+        "evidence_id": 1258,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts can be used to estimate AWS bills",
+        "reason": "The evidence mentions \"a forecast\" generically to estimate AWS bills, but does not specifically mention \"AWS Cost Explorer forecasts.\" The claim adds a specific detail (Cost Explorer) that is not present in the evidence."
+      },
+      {
+        "evidence_id": 1259,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer can be used to estimate your AWS bill.",
+        "reason": "The evidence does not mention AWS Cost Explorer at all. It only discusses forecasts and billing amounts generically."
+      },
+      {
+        "evidence_id": 1259,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer allows users to set alarms and budgets based on predictions.",
+        "reason": "The evidence does not mention AWS Cost Explorer, alarms, or budgets. It only discusses forecasted billing amounts."
+      },
+      {
+        "evidence_id": 1259,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts are predictions.",
+        "reason": "The evidence states 'forecasts are predictions' but does not mention AWS Cost Explorer specifically."
+      },
+      {
+        "evidence_id": 1259,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Forecasted billing amounts in AWS Cost Explorer are estimated and might differ from actual charges for each statement pe",
+        "reason": "While the evidence states 'forecasted billing amounts are estimated and might differ from actual charges for each statement period,' it does not mention AWS Cost Explorer specifically."
+      },
+      {
+        "evidence_id": 1260,
+        "failure_type": "relevance_reject",
+        "claim_text": "AWS Pricing Calculator is an in-console feature",
+        "relevance": "irrelevant"
+      },
+      {
+        "evidence_id": 1260,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Pricing Calculator can be used to assess the cost impact of planned cloud usage",
+        "reason": "The evidence mentions estimating 'planned cloud costs' but does not specifically mention assessing 'cost impact' - this adds interpretation not present in the evidence"
+      },
+      {
+        "evidence_id": 1261,
+        "failure_type": "deterministic_reject",
+        "claim_text": "If an estimate fails to generate, this will not count as one of the estimates.",
+        "reason": "Modality strengthened beyond evidence (e.g. may \u2192 will)"
+      },
+      {
+        "evidence_id": 1261,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Pricing Calculator provides the first five estimates in a calendar month for free.",
+        "reason": "The evidence does not mention anything about the first five estimates being free or any pricing structure for the calculator itself."
+      },
+      {
+        "evidence_id": 1261,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Pricing Calculator charges $2 per estimate after the fifth estimate in a calendar month.",
+        "reason": "The evidence does not mention any charges for using the AWS Pricing Calculator or any $2 fee per estimate."
+      },
+      {
+        "evidence_id": 1262,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Cloud cost optimization can help with right-sizing services to scale.",
+        "reason": "Missing from batch validation response"
+      },
+      {
+        "evidence_id": 1263,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer provides forecasting to predict what costs and usage may look like in the future.",
+        "reason": "Missing from batch validation response"
+      },
+      {
+        "evidence_id": 1264,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS integrates with core AWS services such as CloudWatch and Auto Scaling.",
+        "reason": "The evidence does not mention integration with CloudWatch, Auto Scaling, or any other specific AWS services."
+      },
+      {
+        "evidence_id": 1265,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS reduces the complexity of building, securing, operating, and maintaining Kubernetes clusters on AWS.",
+        "reason": "The evidence does not mention reducing complexity, building, securing, operating, or maintaining Kubernetes clusters. This claim adds information not present in the evidence."
+      },
+      {
+        "evidence_id": 1265,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides a scalable control plane for Kubernetes.",
+        "reason": "The evidence does not mention a control plane or scalability of a control plane."
+      },
+      {
+        "evidence_id": 1265,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides a highly-available control plane for Kubernetes.",
+        "reason": "The evidence does not mention a control plane or high availability of a control plane."
+      },
+      {
+        "evidence_id": 1266,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides a scalable, highly-available control plane for Kubernetes workloads.",
+        "reason": "The evidence only mentions that EKS provides a scalable, highly-available control plane. It does not mention monitoring, scaling, or load balancing capabilities for containerized applications."
+      },
+      {
+        "evidence_id": 1266,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides monitoring, scaling, and load balancing capabilities for containerized applications.",
+        "reason": "The evidence makes no mention of deployment options, Amazon ECS, or any comparison between EKS and ECS deployment choices."
+      },
+      {
+        "evidence_id": 1266,
+        "failure_type": "unsupported_claim",
+        "claim_text": "When running applications on Amazon EKS, users can choose deployment options as with Amazon ECS.",
+        "reason": "Missing from batch validation response"
+      },
+      {
+        "evidence_id": 1267,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS Anywhere lets you create and operate Kubernetes clusters",
+        "reason": "The evidence makes no mention of Amazon EKS Anywhere or creating and operating Kubernetes clusters. This claim is not supported by the provided evidence."
+      },
+      {
+        "evidence_id": 1267,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides a scalable, highly-available control plane for Kubernetes workloads",
+        "reason": "The evidence only discusses compute options (EC2 vs Fargate) for running applications on Amazon EKS. It does not mention anything about EKS providing a scalable, highly-available control plane for Kubernetes workloads. The claim introduces information not present in the evidence."
+      },
+      {
+        "evidence_id": 1268,
+        "failure_type": "relevance_reject",
+        "claim_text": "Amazon EKS Anywhere is an on-premises provider option for deploying production Kubernetes workloads.",
+        "relevance": "irrelevant"
+      },
+      {
+        "evidence_id": 1268,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Deploying production Kubernetes workloads requires operational expertise and takes time and effort to maintain.",
+        "reason": "The evidence does not mention operational expertise, time, effort, or maintenance requirements. It only states what most people choose, not why or what is required."
+      },
+      {
+        "evidence_id": 1268,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Choosing a cloud provider with tested Kubernetes distribution allows you to offload much of the undifferentiated heavy l",
+        "reason": "The evidence does not mention offloading, undifferentiated heavy lifting, or maintenance benefits. It only states what people choose, not the benefits or outcomes of that choice."
+      },
+      {
+        "evidence_id": 1269,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS offers a managed Kubernetes service called Amazon EKS",
+        "reason": "The evidence does not mention anything about Amazon EKS automatically allocating resources needed to create the cluster. This claim adds information not present in the evidence."
+      },
+      {
+        "evidence_id": 1269,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS automatically allocates the resources needed to create the cluster",
+        "reason": "Missing from batch validation response"
+      },
+      {
+        "evidence_id": 1270,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS ensures that the control plane services have places to run",
+        "reason": "The evidence does not mention anything about control plane services or ensuring they have places to run. This claim adds information not present in the evidence."
+      },
+      {
+        "evidence_id": 1270,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS offers a managed Kubernetes service called Amazon EKS",
+        "reason": "The evidence describes a managed service that creates Kubernetes clusters but never identifies it as \"Amazon EKS\" or states that it is offered by AWS. The claim adds specific naming and attribution information not present in the evidence."
+      },
+      {
+        "evidence_id": 1270,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS automatically allocates the resources needed to create the cluster",
+        "reason": "The evidence refers to \"the managed service\" automatically allocating resources, but does not explicitly identify this service as \"Amazon EKS\". The claim adds a specific identification (Amazon EKS) that is not stated in the evidence text."
+      },
+      {
+        "evidence_id": 1271,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS can create nodes automatically instead of requiring manual addition.",
+        "reason": "The evidence does not mention anything about automatic node creation or manual node addition. This claim introduces information not present in the evidence."
+      }
+    ]
+  },
+  "evidence_metrics": {
+    "sources_processed": 8,
+    "sources_with_evidence": 6,
+    "candidate_count": 20,
+    "validated_count": 15,
+    "rejected_count": 0,
+    "duplicate_count": 0,
+    "extraction_failures": 0,
+    "validation_failures": 0,
+    "processing_time_ms": 15430.76,
+    "model_name": "claude-sonnet-4-5-20250929",
+    "evidence_max_concurrency": 3,
+    "evidence_peak_concurrency": 3,
+    "evidence_source_task_count": 8,
+    "failure_count": 0
+  },
+  "verification_metrics": {
+    "material_claims_processed": 28,
+    "cross_source_relations_added": 0,
+    "deterministic_supports": 0,
+    "deterministic_contradicts": 0,
+    "deterministic_qualifies": 0,
+    "llm_classifications": 0,
+    "llm_batches": 0,
+    "insufficient_evidence": 0,
+    "supported": 0,
+    "partially_supported": 28,
+    "contradicted": 0,
+    "uncertain": 0,
+    "unverifiable": 0,
+    "processing_time_ms": 2.07,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 1,
+    "verification_task_count": 28,
+    "failure_count": 0
+  },
+  "iteration_count": 1,
+  "sources_count": 8,
+  "evidence_count": 15,
+  "claims_count": 28,
+  "material_claims_count": 28,
+  "claim_decomposition": {
+    "evidence_inputs": 15,
+    "extract_llm_calls": 15,
+    "raw_candidates": 64,
+    "after_filter": 61,
+    "deterministic_filtered": 3,
+    "exact_leaders": 57,
+    "exact_followers": 4,
+    "prevalidate_hits": 0,
+    "validation_llm_calls": 19,
+    "validation_batches": 15,
+    "validation_rejected": 29,
+    "accepted": 28,
+    "rejected_total": 36,
+    "rejected_deterministic": 1,
+    "rejected_relevance": 2,
+    "rejected_unsupported": 34,
+    "stage_wall_ms": 70209.28,
+    "extract_wall_ms": 37036.73,
+    "validate_wall_ms": 22797.72,
+    "serial_accept_ms": 9845.72,
+    "extract_wall_share_pct": 52.8,
+    "validate_wall_share_pct": 32.5,
+    "serial_share_pct": 14.0,
+    "extract_cum_task_ms": 105145.94,
+    "validate_cum_task_ms": 61998.39,
+    "extract_peak_concurrency": 3,
+    "validate_peak_concurrency": 3,
+    "max_concurrency": 3,
+    "peak_concurrency": 3,
+    "extract_task_latency": {
+      "n": 15,
+      "p50_ms": 6804.19,
+      "p90_ms": 8788.98,
+      "max_ms": 9215.22,
+      "median_ms": 6804.19,
+      "sum_ms": 105145.94
+    },
+    "validation_task_latency": {
+      "n": 15,
+      "p50_ms": 3783.33,
+      "p90_ms": 5114.54,
+      "max_ms": 5643.9,
+      "median_ms": 3783.33,
+      "sum_ms": 61998.39
+    },
+    "approx_extract_waves": 5,
+    "failures": [
+      {
+        "evidence_id": 1257,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer provides a forecast feature that predicts how much a user will use AWS services over a selected foreca",
+        "reason": "The evidence mentions 'a forecast' but does not specify that it is provided by AWS Cost Explorer"
+      },
+      {
+        "evidence_id": 1257,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts are based on past usage",
+        "reason": "The evidence states forecasts are based on past usage, but does not specify that these are AWS Cost Explorer forecasts"
+      },
+      {
+        "evidence_id": 1257,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts can be used to estimate AWS bills",
+        "reason": "The evidence does not mention estimating AWS bills or any use cases for the forecast"
+      },
+      {
+        "evidence_id": 1257,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts can be used to set alarms and budgets",
+        "reason": "The evidence does not mention setting alarms or budgets as uses for the forecast"
+      },
+      {
+        "evidence_id": 1258,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer provides forecasts based on past usage",
+        "reason": "Evidence mentions 'a forecast' but does not specify AWS Cost Explorer or mention that forecasts are based on past usage"
+      },
+      {
+        "evidence_id": 1258,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasted billing amounts are estimated",
+        "reason": "Evidence mentions 'estimate your AWS bill' but does not specify AWS Cost Explorer as the tool providing these estimates"
+      },
+      {
+        "evidence_id": 1258,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts can be used to estimate AWS bills",
+        "reason": "The evidence mentions \"a forecast\" generically to estimate AWS bills, but does not specifically mention \"AWS Cost Explorer forecasts.\" The claim adds a specific detail (Cost Explorer) that is not present in the evidence."
+      },
+      {
+        "evidence_id": 1259,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer can be used to estimate your AWS bill.",
+        "reason": "The evidence does not mention AWS Cost Explorer at all. It only discusses forecasts and billing amounts generically."
+      },
+      {
+        "evidence_id": 1259,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer allows users to set alarms and budgets based on predictions.",
+        "reason": "The evidence does not mention AWS Cost Explorer, alarms, or budgets. It only discusses forecasted billing amounts."
+      },
+      {
+        "evidence_id": 1259,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer forecasts are predictions.",
+        "reason": "The evidence states 'forecasts are predictions' but does not mention AWS Cost Explorer specifically."
+      },
+      {
+        "evidence_id": 1259,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Forecasted billing amounts in AWS Cost Explorer are estimated and might differ from actual charges for each statement pe",
+        "reason": "While the evidence states 'forecasted billing amounts are estimated and might differ from actual charges for each statement period,' it does not mention AWS Cost Explorer specifically."
+      },
+      {
+        "evidence_id": 1260,
+        "failure_type": "relevance_reject",
+        "claim_text": "AWS Pricing Calculator is an in-console feature",
+        "relevance": "irrelevant"
+      },
+      {
+        "evidence_id": 1260,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Pricing Calculator can be used to assess the cost impact of planned cloud usage",
+        "reason": "The evidence mentions estimating 'planned cloud costs' but does not specifically mention assessing 'cost impact' - this adds interpretation not present in the evidence"
+      },
+      {
+        "evidence_id": 1261,
+        "failure_type": "deterministic_reject",
+        "claim_text": "If an estimate fails to generate, this will not count as one of the estimates.",
+        "reason": "Modality strengthened beyond evidence (e.g. may \u2192 will)"
+      },
+      {
+        "evidence_id": 1261,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Pricing Calculator provides the first five estimates in a calendar month for free.",
+        "reason": "The evidence does not mention anything about the first five estimates being free or any pricing structure for the calculator itself."
+      },
+      {
+        "evidence_id": 1261,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Pricing Calculator charges $2 per estimate after the fifth estimate in a calendar month.",
+        "reason": "The evidence does not mention any charges for using the AWS Pricing Calculator or any $2 fee per estimate."
+      },
+      {
+        "evidence_id": 1262,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Cloud cost optimization can help with right-sizing services to scale.",
+        "reason": "Missing from batch validation response"
+      },
+      {
+        "evidence_id": 1263,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS Cost Explorer provides forecasting to predict what costs and usage may look like in the future.",
+        "reason": "Missing from batch validation response"
+      },
+      {
+        "evidence_id": 1264,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS integrates with core AWS services such as CloudWatch and Auto Scaling.",
+        "reason": "The evidence does not mention integration with CloudWatch, Auto Scaling, or any other specific AWS services."
+      },
+      {
+        "evidence_id": 1265,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS reduces the complexity of building, securing, operating, and maintaining Kubernetes clusters on AWS.",
+        "reason": "The evidence does not mention reducing complexity, building, securing, operating, or maintaining Kubernetes clusters. This claim adds information not present in the evidence."
+      },
+      {
+        "evidence_id": 1265,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides a scalable control plane for Kubernetes.",
+        "reason": "The evidence does not mention a control plane or scalability of a control plane."
+      },
+      {
+        "evidence_id": 1265,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides a highly-available control plane for Kubernetes.",
+        "reason": "The evidence does not mention a control plane or high availability of a control plane."
+      },
+      {
+        "evidence_id": 1266,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides a scalable, highly-available control plane for Kubernetes workloads.",
+        "reason": "The evidence only mentions that EKS provides a scalable, highly-available control plane. It does not mention monitoring, scaling, or load balancing capabilities for containerized applications."
+      },
+      {
+        "evidence_id": 1266,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides monitoring, scaling, and load balancing capabilities for containerized applications.",
+        "reason": "The evidence makes no mention of deployment options, Amazon ECS, or any comparison between EKS and ECS deployment choices."
+      },
+      {
+        "evidence_id": 1266,
+        "failure_type": "unsupported_claim",
+        "claim_text": "When running applications on Amazon EKS, users can choose deployment options as with Amazon ECS.",
+        "reason": "Missing from batch validation response"
+      },
+      {
+        "evidence_id": 1267,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS Anywhere lets you create and operate Kubernetes clusters",
+        "reason": "The evidence makes no mention of Amazon EKS Anywhere or creating and operating Kubernetes clusters. This claim is not supported by the provided evidence."
+      },
+      {
+        "evidence_id": 1267,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS provides a scalable, highly-available control plane for Kubernetes workloads",
+        "reason": "The evidence only discusses compute options (EC2 vs Fargate) for running applications on Amazon EKS. It does not mention anything about EKS providing a scalable, highly-available control plane for Kubernetes workloads. The claim introduces information not present in the evidence."
+      },
+      {
+        "evidence_id": 1268,
+        "failure_type": "relevance_reject",
+        "claim_text": "Amazon EKS Anywhere is an on-premises provider option for deploying production Kubernetes workloads.",
+        "relevance": "irrelevant"
+      },
+      {
+        "evidence_id": 1268,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Deploying production Kubernetes workloads requires operational expertise and takes time and effort to maintain.",
+        "reason": "The evidence does not mention operational expertise, time, effort, or maintenance requirements. It only states what most people choose, not why or what is required."
+      },
+      {
+        "evidence_id": 1268,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Choosing a cloud provider with tested Kubernetes distribution allows you to offload much of the undifferentiated heavy l",
+        "reason": "The evidence does not mention offloading, undifferentiated heavy lifting, or maintenance benefits. It only states what people choose, not the benefits or outcomes of that choice."
+      },
+      {
+        "evidence_id": 1269,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS offers a managed Kubernetes service called Amazon EKS",
+        "reason": "The evidence does not mention anything about Amazon EKS automatically allocating resources needed to create the cluster. This claim adds information not present in the evidence."
+      },
+      {
+        "evidence_id": 1269,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS automatically allocates the resources needed to create the cluster",
+        "reason": "Missing from batch validation response"
+      },
+      {
+        "evidence_id": 1270,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS ensures that the control plane services have places to run",
+        "reason": "The evidence does not mention anything about control plane services or ensuring they have places to run. This claim adds information not present in the evidence."
+      },
+      {
+        "evidence_id": 1270,
+        "failure_type": "unsupported_claim",
+        "claim_text": "AWS offers a managed Kubernetes service called Amazon EKS",
+        "reason": "The evidence describes a managed service that creates Kubernetes clusters but never identifies it as \"Amazon EKS\" or states that it is offered by AWS. The claim adds specific naming and attribution information not present in the evidence."
+      },
+      {
+        "evidence_id": 1270,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS automatically allocates the resources needed to create the cluster",
+        "reason": "The evidence refers to \"the managed service\" automatically allocating resources, but does not explicitly identify this service as \"Amazon EKS\". The claim adds a specific identification (Amazon EKS) that is not stated in the evidence text."
+      },
+      {
+        "evidence_id": 1271,
+        "failure_type": "unsupported_claim",
+        "claim_text": "Amazon EKS can create nodes automatically instead of requiring manual addition.",
+        "reason": "The evidence does not mention anything about automatic node creation or manual node addition. This claim introduces information not present in the evidence."
+      }
+    ],
+    "task_profiles": [
+      {
+        "evidence_id": 1257,
+        "source_id": 510,
+        "extract_latency_ms": 6867.82,
+        "validation_latency_ms": 4293.9,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1258,
+        "source_id": 510,
+        "extract_latency_ms": 6804.19,
+        "validation_latency_ms": 3733.2,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 3,
+        "validation_accepted": 1,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 1
+      },
+      {
+        "evidence_id": 1259,
+        "source_id": 510,
+        "extract_latency_ms": 6606.47,
+        "validation_latency_ms": 3681.65,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1260,
+        "source_id": 513,
+        "extract_latency_ms": 6572.93,
+        "validation_latency_ms": 3677.87,
+        "raw_candidates": 4,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1261,
+        "source_id": 513,
+        "extract_latency_ms": 8514.87,
+        "validation_latency_ms": 4484.08,
+        "raw_candidates": 5,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1262,
+        "source_id": 514,
+        "extract_latency_ms": 7841.15,
+        "validation_latency_ms": 3727.79,
+        "raw_candidates": 5,
+        "post_filter_candidates": 5,
+        "leader_count": 5,
+        "validation_accepted": 4,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 4
+      },
+      {
+        "evidence_id": 1263,
+        "source_id": 514,
+        "extract_latency_ms": 5310.06,
+        "validation_latency_ms": 4126.89,
+        "raw_candidates": 3,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1264,
+        "source_id": 515,
+        "extract_latency_ms": 6775.69,
+        "validation_latency_ms": 3783.33,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      },
+      {
+        "evidence_id": 1265,
+        "source_id": 515,
+        "extract_latency_ms": 9215.22,
+        "validation_latency_ms": 5643.9,
+        "raw_candidates": 7,
+        "post_filter_candidates": 7,
+        "leader_count": 7,
+        "validation_accepted": 4,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 4
+      },
+      {
+        "evidence_id": 1266,
+        "source_id": 515,
+        "extract_latency_ms": 5219.33,
+        "validation_latency_ms": 3761.5,
+        "raw_candidates": 3,
+        "post_filter_candidates": 3,
+        "leader_count": 3,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1267,
+        "source_id": 515,
+        "extract_latency_ms": 6639.04,
+        "validation_latency_ms": 3496.9,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 3,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1268,
+        "source_id": 516,
+        "extract_latency_ms": 8603.59,
+        "validation_latency_ms": 5487.13,
+        "raw_candidates": 5,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 2,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 2
+      },
+      {
+        "evidence_id": 1269,
+        "source_id": 516,
+        "extract_latency_ms": 4298.62,
+        "validation_latency_ms": 3069.5,
+        "raw_candidates": 2,
+        "post_filter_candidates": 2,
+        "leader_count": 2,
+        "validation_accepted": 0,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 0
+      },
+      {
+        "evidence_id": 1270,
+        "source_id": 516,
+        "extract_latency_ms": 8912.57,
+        "validation_latency_ms": 4555.66,
+        "raw_candidates": 6,
+        "post_filter_candidates": 6,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      },
+      {
+        "evidence_id": 1271,
+        "source_id": 516,
+        "extract_latency_ms": 6964.39,
+        "validation_latency_ms": 4475.09,
+        "raw_candidates": 4,
+        "post_filter_candidates": 4,
+        "leader_count": 4,
+        "validation_accepted": 3,
+        "extraction_llm_calls": 1,
+        "llm_validation_calls": 1,
+        "accepted_from_evidence": 3
+      }
+    ]
+  },
+  "claim_relevance": {
+    "accepted_claims": 28,
+    "material_claims": 28,
+    "verified_claims": 28,
+    "knowledge_state_claims": 28,
+    "option_eval_or_synthesis_referenced": 28,
+    "writer_referenced_heuristic": 0,
+    "fraction_material": 1.0,
+    "fraction_decision_referenced": 1.0,
+    "fraction_ks": 1.0
+  }
+}

@@ -67,6 +67,11 @@ async def planner_node(state: AgentState) -> AgentState:
         plan_repo = _get_plan_repo()
         cached_plan = await plan_repo.get_cached_plan(query)
         if cached_plan:
+            from services.latency_profile import get_active_profile
+
+            profile = get_active_profile()
+            if profile is not None:
+                profile.set_flag("planner_cache_hit", True)
             state["research_plan"] = _apply_decision_coverage(
                 state,
                 cached_plan,

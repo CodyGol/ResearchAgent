@@ -210,6 +210,30 @@ class AgentState(TypedDict):
     cost_metrics: Annotated[
         dict | None, "Cost and latency observability metrics"
     ]
+    incremental_metrics: Annotated[
+        dict | None, "S1c incremental Critic-loop observability metrics"
+    ]
+    processed_source_keys: Annotated[
+        list[str] | None,
+        "Source identity keys already processed through evidence extraction",
+    ]
+    incremental_new_evidence_ids: Annotated[
+        list[int] | None, "Evidence IDs extracted in the current refine pass"
+    ]
+    incremental_new_claim_ids: Annotated[
+        list[int] | None, "Claim IDs newly accepted in the current refine pass"
+    ]
+    incremental_provenance_touched_claim_ids: Annotated[
+        list[int] | None,
+        "Existing claim IDs that gained provenance from new evidence",
+    ]
+    incremental_sources_to_process_keys: Annotated[
+        list[str] | None,
+        "Source identity keys requiring evidence extraction this refine pass",
+    ]
+    latency_profile: Annotated[
+        dict | None, "Wall-clock latency decomposition for profiling"
+    ]
     research_sufficient: Annotated[
         bool, "Whether authoritative evidence is sufficient to stop researching"
     ]

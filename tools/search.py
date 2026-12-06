@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 from enum import Enum
 from typing import Any
 from urllib.parse import urlparse
@@ -9,6 +10,7 @@ from urllib.parse import urlparse
 from tavily import TavilyClient
 
 from config import settings
+from services.latency_profile import record_search_if_active
 from state import SearchResult
 
 # Domain blacklist for SEO spam filtering (Sniper Protocol)
@@ -84,6 +86,7 @@ async def search_tavily(
 
     # Execute search (Tavily Python SDK is synchronous, so we run in executor)
     loop = asyncio.get_event_loop()
+    search_started = time.perf_counter()
     try:
         response = await loop.run_in_executor(
             None,
@@ -135,6 +138,10 @@ async def search_tavily(
         if filtered_count > 0:
             logger.info(f"🔍 Sniper Protocol: Filtered {filtered_count} blacklisted result(s)")
 
+        record_search_if_active(
+            (time.perf_counter() - search_started) * 1000,
+            results=len(results),
+        )
         return results
 
     except Exception as e:

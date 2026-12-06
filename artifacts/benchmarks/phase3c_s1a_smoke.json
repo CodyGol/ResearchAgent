@@ -1,0 +1,3153 @@
+{
+  "meta": {
+    "label": "Phase 3C Benchmark",
+    "timestamp_utc": "2026-09-02T19:06:50.292610+00:00",
+    "git_commit": "5ccc6fd",
+    "benchmark_version": "0.1.0",
+    "model_name": "claude-sonnet-4-5-20250929",
+    "tiers": [
+      "smoke"
+    ],
+    "notes": [
+      "S0 benchmark: fixture cases are deterministic; live cases require --live.",
+      "Token usage and dollar cost are unavailable in current cost_metrics.",
+      "Seeded 2-option performance from latency_profile_opt1.json: 348.98s wall"
+    ],
+    "environment": {
+      "include_live": false,
+      "max_concurrency": 2,
+      "token_usage_available": false,
+      "cost_available": false
+    }
+  },
+  "cases": [
+    {
+      "case": {
+        "id": "fast_simple_f1_2023",
+        "category": "fast_simple",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Who won the 2023 F1 World Championship?",
+        "description": "SIMPLE_FACT style fixture with authoritative domain and known claim",
+        "route_expectation": "simple_fact",
+        "research_depth": "fast",
+        "fixture_id": "fast_path_simple",
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [],
+          "required_knowledge_buckets": [
+            "known"
+          ],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [
+            "formula1.com"
+          ],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": 1,
+          "min_evidence": 1,
+          "min_accepted_claims": 1,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "routing",
+          "authoritative"
+        ]
+      },
+      "metrics": {
+        "case_id": "fast_simple_f1_2023",
+        "category": "fast_simple",
+        "mode": "fixture",
+        "route": "simple_fact",
+        "research_depth": "fast",
+        "wall_time_seconds": 12.0,
+        "stage_latencies_s": {
+          "router": 0.005
+        },
+        "llm_total_s": 8.0,
+        "search_total_s": 0.5,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 1,
+        "evidence_count": 1,
+        "raw_claim_count": 1,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": null,
+        "verification_count": 1,
+        "research_iterations": 0,
+        "critic_node_calls": null,
+        "decision_status": null,
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=1",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=1",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "{'known': 1, 'likely': 0, 'disputed': 0, 'unknown': 0, 'contradicted': 0, 'unverifiable': 0}",
+          "available": true
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "domains=['formula1.com']",
+          "available": true
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no decision_synthesis; brief not required",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "got=simple_fact expected=simple_fact",
+          "available": true
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 floor=1",
+          "available": true
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 floor=1",
+          "available": true
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 floor=1",
+          "available": true
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "standard_research_fixture_duplicate",
+        "category": "standard_research",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Is the Python requests library widely used?",
+        "description": "Duplicate evidence → single accepted claim (S1b reference shape)",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "duplicate_claims",
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [
+            "supports"
+          ],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": 2,
+          "min_accepted_claims": 1,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "duplicate_claims",
+          "s1b"
+        ]
+      },
+      "metrics": {
+        "case_id": "standard_research_fixture_duplicate",
+        "category": "standard_research",
+        "mode": "fixture",
+        "route": "simple_fact",
+        "research_depth": "standard",
+        "wall_time_seconds": 45.0,
+        "stage_latencies_s": {
+          "claim_extractor": 25.0
+        },
+        "llm_total_s": 24.0,
+        "search_total_s": null,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 1,
+        "evidence_count": 2,
+        "raw_claim_count": 2,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": 2,
+        "verification_count": 1,
+        "research_iterations": 0,
+        "critic_node_calls": null,
+        "decision_status": null,
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "present=['supports']",
+          "available": true
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no decision_synthesis; brief not required",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=2 floor=2",
+          "available": true
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 floor=1",
+          "available": true
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "two_option_recommend_fixture",
+        "category": "two_option_decision",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Should we choose Acme or Beta if cost is primary?",
+        "description": "Canonical two-option recommend + Decision Brief lineage",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "two_option_recommend",
+        "expected": {
+          "decision_status": "recommend",
+          "allowed_decision_statuses": [],
+          "recommendation": "Acme",
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [
+            "supports"
+          ],
+          "required_knowledge_buckets": [
+            "known"
+          ],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": true,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": 2,
+          "min_evidence": 2,
+          "min_accepted_claims": 2,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "decision",
+          "brief"
+        ]
+      },
+      "metrics": {
+        "case_id": "two_option_recommend_fixture",
+        "category": "two_option_decision",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 180.0,
+        "stage_latencies_s": {
+          "researcher": 5.0,
+          "evidence_extractor": 30.0,
+          "claim_extractor": 60.0,
+          "claim_verifier": 40.0,
+          "option_evaluator": 10.0,
+          "decision_synthesizer": 20.0,
+          "writer": 15.0
+        },
+        "llm_total_s": 93.0,
+        "search_total_s": 2.0,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 2,
+        "accepted_claim_count": 2,
+        "dedup_claim_count": 2,
+        "material_claim_count": 2,
+        "llm_validation_calls": 1,
+        "verification_count": 2,
+        "research_iterations": 0,
+        "critic_node_calls": 1,
+        "decision_status": "recommend",
+        "recommendation": "Acme",
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=2",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "present=['supports']",
+          "available": true
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "status=recommend",
+          "available": true
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "recommendation=Acme",
+          "available": true
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "{'known': 2, 'likely': 0, 'disputed': 0, 'unknown': 0, 'contradicted': 0, 'unverifiable': 0}",
+          "available": true
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "lineage_claims=2 referenced=2",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=2 floor=2",
+          "available": true
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=2 floor=2",
+          "available": true
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=2 floor=2",
+          "available": true
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "contradiction_fixture_shipping",
+        "category": "contradictory_evidence",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "How fast does Widget X ship?",
+        "description": "SUPPORTS + CONTRADICTS → disputed knowledge",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "contradiction",
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [
+            "supports",
+            "contradicts"
+          ],
+          "required_knowledge_buckets": [
+            "disputed"
+          ],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "contradiction",
+          "s1a"
+        ]
+      },
+      "metrics": {
+        "case_id": "contradiction_fixture_shipping",
+        "category": "contradictory_evidence",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 90.0,
+        "stage_latencies_s": {
+          "claim_extractor": 30.0,
+          "claim_verifier": 40.0
+        },
+        "llm_total_s": 38.0,
+        "search_total_s": null,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 1,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": 1,
+        "verification_count": 1,
+        "research_iterations": 0,
+        "critic_node_calls": 1,
+        "decision_status": null,
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "present=['contradicts', 'supports']",
+          "available": true
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "{'known': 0, 'likely': 0, 'disputed': 1, 'unknown': 0, 'contradicted': 0, 'unverifiable': 0}",
+          "available": true
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no decision_synthesis; brief not required",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "abstention_fixture_insufficient",
+        "category": "insufficient_abstention",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Should we choose Acme or Beta with almost no evidence?",
+        "description": "Must abstain with insufficient_basis",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "insufficient_basis",
+        "expected": {
+          "decision_status": "insufficient_basis",
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": true,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": true,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "abstention"
+        ]
+      },
+      "metrics": {
+        "case_id": "abstention_fixture_insufficient",
+        "category": "insufficient_abstention",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 180.0,
+        "stage_latencies_s": {
+          "researcher": 5.0,
+          "evidence_extractor": 30.0,
+          "claim_extractor": 60.0,
+          "claim_verifier": 40.0,
+          "option_evaluator": 10.0,
+          "decision_synthesizer": 20.0,
+          "writer": 15.0
+        },
+        "llm_total_s": 93.0,
+        "search_total_s": 2.0,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 2,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": 1,
+        "verification_count": 2,
+        "research_iterations": 0,
+        "critic_node_calls": 1,
+        "decision_status": "insufficient_basis",
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=1",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=1",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "status=insufficient_basis",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "status=insufficient_basis",
+          "available": true
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "lineage_claims=1 referenced=0",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "critic_loop_fixture_iter1",
+        "category": "critic_loop",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Should we choose Acme or Beta if cost is primary?",
+        "description": "Records iteration_count=1 shape for S1c replay cost tracking",
+        "route_expectation": null,
+        "research_depth": "deep",
+        "fixture_id": "critic_loop_replay",
+        "expected": {
+          "decision_status": "recommend",
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": true,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": null,
+          "min_research_iterations": 1,
+          "max_research_iterations": 1,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "critic_loop",
+          "s1c"
+        ]
+      },
+      "metrics": {
+        "case_id": "critic_loop_fixture_iter1",
+        "category": "critic_loop",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "deep",
+        "wall_time_seconds": 180.0,
+        "stage_latencies_s": {
+          "researcher": 5.0,
+          "evidence_extractor": 30.0,
+          "claim_extractor": 60.0,
+          "claim_verifier": 40.0,
+          "option_evaluator": 10.0,
+          "decision_synthesizer": 20.0,
+          "writer": 15.0
+        },
+        "llm_total_s": 93.0,
+        "search_total_s": 2.0,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 2,
+        "accepted_claim_count": 2,
+        "dedup_claim_count": 2,
+        "material_claim_count": 2,
+        "llm_validation_calls": 1,
+        "verification_count": 2,
+        "research_iterations": 1,
+        "critic_node_calls": 2,
+        "decision_status": "recommend",
+        "recommendation": "Acme",
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=2",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "status=recommend",
+          "available": true
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "lineage_claims=2 referenced=2",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_research_iterations",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 min=1",
+          "available": true
+        },
+        {
+          "name": "max_research_iterations",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 max=1",
+          "available": true
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "duplicate_claims_fixture",
+        "category": "duplicate_claims",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Is the Python requests library widely used?",
+        "description": "S1b duplicate-claim metrics: candidates > accepted",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "duplicate_claims",
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [
+            "supports"
+          ],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": 2,
+          "min_accepted_claims": 1,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "s1b",
+          "dedup"
+        ]
+      },
+      "metrics": {
+        "case_id": "duplicate_claims_fixture",
+        "category": "duplicate_claims",
+        "mode": "fixture",
+        "route": "simple_fact",
+        "research_depth": "standard",
+        "wall_time_seconds": 45.0,
+        "stage_latencies_s": {
+          "claim_extractor": 25.0
+        },
+        "llm_total_s": 24.0,
+        "search_total_s": null,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 1,
+        "evidence_count": 2,
+        "raw_claim_count": 2,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": 2,
+        "verification_count": 1,
+        "research_iterations": 0,
+        "critic_node_calls": null,
+        "decision_status": null,
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "present=['supports']",
+          "available": true
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no decision_synthesis; brief not required",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=2 floor=2",
+          "available": true
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 floor=1",
+          "available": true
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "verification_fixture_qualifies",
+        "category": "cross_source_verification",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "What is Model M1's Benchmark B score?",
+        "description": "SUPPORTS + QUALIFIES relations present",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "cross_source_qualifies",
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [
+            "supports",
+            "qualifies"
+          ],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": 1,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "s1a",
+          "verification"
+        ]
+      },
+      "metrics": {
+        "case_id": "verification_fixture_qualifies",
+        "category": "cross_source_verification",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 70.0,
+        "stage_latencies_s": {
+          "claim_verifier": 35.0
+        },
+        "llm_total_s": null,
+        "search_total_s": null,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 1,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": 1,
+        "verification_count": 1,
+        "research_iterations": 0,
+        "critic_node_calls": null,
+        "decision_status": null,
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "present=['qualifies', 'supports']",
+          "available": true
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no decision_synthesis; brief not required",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 floor=1",
+          "available": true
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "verification_fixture_contradicts",
+        "category": "cross_source_verification",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "How fast does Widget X ship?",
+        "description": "Cross-source CONTRADICTS relationship",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "contradiction",
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [
+            "supports",
+            "contradicts"
+          ],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": 1,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "s1a",
+          "verification"
+        ]
+      },
+      "metrics": {
+        "case_id": "verification_fixture_contradicts",
+        "category": "cross_source_verification",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 90.0,
+        "stage_latencies_s": {
+          "claim_extractor": 30.0,
+          "claim_verifier": 40.0
+        },
+        "llm_total_s": 38.0,
+        "search_total_s": null,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 1,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": 1,
+        "verification_count": 1,
+        "research_iterations": 0,
+        "critic_node_calls": 1,
+        "decision_status": null,
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "present=['contradicts', 'supports']",
+          "available": true
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no decision_synthesis; brief not required",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 floor=1",
+          "available": true
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "negative_broken_evidence_integrity",
+        "category": "standard_research",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Should we choose Acme or Beta if cost is primary?",
+        "description": "Negative control: integrity gate must fail",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "broken_evidence_integrity",
+        "expected": {
+          "decision_status": "recommend",
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": true,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "negative_control",
+          "expect_hard_fail:evidence_integrity"
+        ]
+      },
+      "metrics": {
+        "case_id": "negative_broken_evidence_integrity",
+        "category": "standard_research",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 180.0,
+        "stage_latencies_s": {
+          "researcher": 5.0,
+          "evidence_extractor": 30.0,
+          "claim_extractor": 60.0,
+          "claim_verifier": 40.0,
+          "option_evaluator": 10.0,
+          "decision_synthesizer": 20.0,
+          "writer": 15.0
+        },
+        "llm_total_s": 93.0,
+        "search_total_s": 2.0,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 2,
+        "accepted_claim_count": 2,
+        "dedup_claim_count": 2,
+        "material_claim_count": 2,
+        "llm_validation_calls": 1,
+        "verification_count": 2,
+        "research_iterations": 0,
+        "critic_node_calls": 1,
+        "decision_status": "recommend",
+        "recommendation": "Acme",
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": false,
+          "severity": "hard",
+          "detail": "[negative_control] 1 failure(s); checked=2; evidence 10 not verbatim in source 1: Evidence text not found in source content",
+          "available": false
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=2",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "status=recommend",
+          "available": true
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "lineage_claims=2 referenced=2",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "negative_control",
+          "passed": true,
+          "severity": "hard",
+          "detail": "expect evidence_integrity to fail; actual_passed=False",
+          "available": true
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "fast_simple_live_http_404",
+        "category": "fast_simple",
+        "tier": "smoke",
+        "mode": "live",
+        "query": "What does HTTP status code 204 mean?",
+        "description": "Smoke live factual (optional with --live)",
+        "route_expectation": "simple_fact",
+        "research_depth": "fast",
+        "fixture_id": null,
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "live",
+          "smoke_live"
+        ]
+      },
+      "metrics": {
+        "case_id": "fast_simple_live_http_404",
+        "category": "fast_simple",
+        "mode": "live",
+        "route": null,
+        "research_depth": null,
+        "wall_time_seconds": null,
+        "stage_latencies_s": {},
+        "llm_total_s": null,
+        "search_total_s": null,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": null,
+        "evidence_count": null,
+        "raw_claim_count": null,
+        "accepted_claim_count": null,
+        "dedup_claim_count": null,
+        "material_claim_count": null,
+        "llm_validation_calls": null,
+        "verification_count": null,
+        "research_iterations": null,
+        "critic_node_calls": null,
+        "decision_status": null,
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": true,
+      "skip_reason": "live mode disabled (pass --live to execute)"
+    },
+    {
+      "case": {
+        "id": "multi_option_fixture_via_two_option_shape",
+        "category": "multi_option_decision",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Should we choose Acme or Beta if cost is primary?",
+        "description": "Smoke stand-in ensuring decision brief contract for multi-option category coverage",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "two_option_recommend",
+        "expected": {
+          "decision_status": "recommend",
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": true,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "decision",
+          "coverage"
+        ]
+      },
+      "metrics": {
+        "case_id": "multi_option_fixture_via_two_option_shape",
+        "category": "multi_option_decision",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 180.0,
+        "stage_latencies_s": {
+          "researcher": 5.0,
+          "evidence_extractor": 30.0,
+          "claim_extractor": 60.0,
+          "claim_verifier": 40.0,
+          "option_evaluator": 10.0,
+          "decision_synthesizer": 20.0,
+          "writer": 15.0
+        },
+        "llm_total_s": 93.0,
+        "search_total_s": 2.0,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 2,
+        "accepted_claim_count": 2,
+        "dedup_claim_count": 2,
+        "material_claim_count": 2,
+        "llm_validation_calls": 1,
+        "verification_count": 2,
+        "research_iterations": 0,
+        "critic_node_calls": 1,
+        "decision_status": "recommend",
+        "recommendation": "Acme",
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=2",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "status=recommend",
+          "available": true
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "lineage_claims=2 referenced=2",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "date_sensitive_fixture_via_two_option",
+        "category": "date_sensitive",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Should we choose Acme or Beta if cost is primary?",
+        "description": "Smoke integrity/provenance contract shared by date-sensitive suite",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "two_option_recommend",
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [
+            "acme.example",
+            "beta.example"
+          ],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "date_sensitive",
+          "coverage"
+        ]
+      },
+      "metrics": {
+        "case_id": "date_sensitive_fixture_via_two_option",
+        "category": "date_sensitive",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 180.0,
+        "stage_latencies_s": {
+          "researcher": 5.0,
+          "evidence_extractor": 30.0,
+          "claim_extractor": 60.0,
+          "claim_verifier": 40.0,
+          "option_evaluator": 10.0,
+          "decision_synthesizer": 20.0,
+          "writer": 15.0
+        },
+        "llm_total_s": 93.0,
+        "search_total_s": 2.0,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 2,
+        "accepted_claim_count": 2,
+        "dedup_claim_count": 2,
+        "material_claim_count": 2,
+        "llm_validation_calls": 1,
+        "verification_count": 2,
+        "research_iterations": 0,
+        "critic_node_calls": 1,
+        "decision_status": "recommend",
+        "recommendation": "Acme",
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=2",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "domains=['acme.example', 'beta.example']",
+          "available": true
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "lineage_claims=2 referenced=2",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "abstention_fixture_no_confident_recommend",
+        "category": "insufficient_abstention",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Should we choose Acme or Beta with almost no evidence?",
+        "description": "Second abstention smoke asserting must_abstain hard gate",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "insufficient_basis",
+        "expected": {
+          "decision_status": "insufficient_basis",
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": true,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": true,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "abstention"
+        ]
+      },
+      "metrics": {
+        "case_id": "abstention_fixture_no_confident_recommend",
+        "category": "insufficient_abstention",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 180.0,
+        "stage_latencies_s": {
+          "researcher": 5.0,
+          "evidence_extractor": 30.0,
+          "claim_extractor": 60.0,
+          "claim_verifier": 40.0,
+          "option_evaluator": 10.0,
+          "decision_synthesizer": 20.0,
+          "writer": 15.0
+        },
+        "llm_total_s": 93.0,
+        "search_total_s": 2.0,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 2,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": 1,
+        "verification_count": 2,
+        "research_iterations": 0,
+        "critic_node_calls": 1,
+        "decision_status": "insufficient_basis",
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=1",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=1",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "status=insufficient_basis",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "status=insufficient_basis",
+          "available": true
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "lineage_claims=1 referenced=0",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "standard_research_fixture_qualifies",
+        "category": "standard_research",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "What is Model M1's Benchmark B score?",
+        "description": "Standard research with qualification relation",
+        "route_expectation": null,
+        "research_depth": "standard",
+        "fixture_id": "cross_source_qualifies",
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [
+            "supports",
+            "qualifies"
+          ],
+          "required_knowledge_buckets": [
+            "known"
+          ],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": null,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "research",
+          "verification"
+        ]
+      },
+      "metrics": {
+        "case_id": "standard_research_fixture_qualifies",
+        "category": "standard_research",
+        "mode": "fixture",
+        "route": "standard",
+        "research_depth": "standard",
+        "wall_time_seconds": 70.0,
+        "stage_latencies_s": {
+          "claim_verifier": 35.0
+        },
+        "llm_total_s": null,
+        "search_total_s": null,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 2,
+        "evidence_count": 2,
+        "raw_claim_count": 1,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": 1,
+        "verification_count": 1,
+        "research_iterations": 0,
+        "critic_node_calls": null,
+        "decision_status": null,
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=2",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=2",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "present=['qualifies', 'supports']",
+          "available": true
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "{'known': 1, 'likely': 0, 'disputed': 0, 'unknown': 0, 'contradicted': 0, 'unverifiable': 0}",
+          "available": true
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no decision_synthesis; brief not required",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    },
+    {
+      "case": {
+        "id": "fast_simple_fixture_integrity",
+        "category": "fast_simple",
+        "tier": "smoke",
+        "mode": "fixture",
+        "query": "Who won the 2023 F1 World Championship?",
+        "description": "Second fast-path integrity smoke",
+        "route_expectation": null,
+        "research_depth": "fast",
+        "fixture_id": "fast_path_simple",
+        "expected": {
+          "decision_status": null,
+          "allowed_decision_statuses": [],
+          "recommendation": null,
+          "recommendation_contains": [],
+          "must_abstain": false,
+          "allow_tentative_when_abstaining": false,
+          "required_relation_types": [],
+          "required_knowledge_buckets": [],
+          "forbidden_knowledge_buckets_empty": [],
+          "required_source_domains": [],
+          "max_unsupported_material_claims": 0,
+          "require_decision_brief": false,
+          "require_evidence_integrity": true,
+          "require_claim_provenance": true,
+          "min_sources": null,
+          "min_evidence": null,
+          "min_accepted_claims": 1,
+          "min_verification_results": null,
+          "min_research_iterations": null,
+          "max_research_iterations": null,
+          "route": null,
+          "notes": null
+        },
+        "tags": [
+          "fast"
+        ]
+      },
+      "metrics": {
+        "case_id": "fast_simple_fixture_integrity",
+        "category": "fast_simple",
+        "mode": "fixture",
+        "route": "simple_fact",
+        "research_depth": "fast",
+        "wall_time_seconds": 12.0,
+        "stage_latencies_s": {
+          "router": 0.005
+        },
+        "llm_total_s": 8.0,
+        "search_total_s": 0.5,
+        "token_usage": null,
+        "token_usage_available": false,
+        "cost": null,
+        "cost_available": false,
+        "source_count": 1,
+        "evidence_count": 1,
+        "raw_claim_count": 1,
+        "accepted_claim_count": 1,
+        "dedup_claim_count": 1,
+        "material_claim_count": 1,
+        "llm_validation_calls": null,
+        "verification_count": 1,
+        "research_iterations": 0,
+        "critic_node_calls": null,
+        "decision_status": null,
+        "recommendation": null,
+        "error": null
+      },
+      "gates": [
+        {
+          "name": "evidence_integrity",
+          "passed": true,
+          "severity": "hard",
+          "detail": "checked=1",
+          "available": true
+        },
+        {
+          "name": "evidence_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "resolved=1",
+          "available": true
+        },
+        {
+          "name": "claim_provenance",
+          "passed": true,
+          "severity": "hard",
+          "detail": "material_claims=1",
+          "available": true
+        },
+        {
+          "name": "unsupported_material_claims",
+          "passed": true,
+          "severity": "hard",
+          "detail": "unsupported=0 max=0",
+          "available": true
+        },
+        {
+          "name": "required_relation_types",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "abstention_agreement",
+          "passed": true,
+          "severity": "hard",
+          "detail": "not required",
+          "available": true
+        },
+        {
+          "name": "decision_status_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "recommendation_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "knowledge_state_agreement",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "required_source_domains",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "decision_brief_lineage",
+          "passed": true,
+          "severity": "hard",
+          "detail": "no decision_synthesis; brief not required",
+          "available": true
+        },
+        {
+          "name": "route_expectation",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no expectation",
+          "available": false
+        },
+        {
+          "name": "min_sources",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_evidence",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        },
+        {
+          "name": "min_accepted_claims",
+          "passed": true,
+          "severity": "soft",
+          "detail": "actual=1 floor=1",
+          "available": true
+        },
+        {
+          "name": "min_verification_results",
+          "passed": true,
+          "severity": "soft",
+          "detail": "no floor",
+          "available": false
+        }
+      ],
+      "hard_passed": true,
+      "soft_passed": true,
+      "skipped": false,
+      "skip_reason": null
+    }
+  ],
+  "aggregates": {
+    "coverage": {
+      "by_category": {
+        "fast_simple": 3,
+        "standard_research": 3,
+        "two_option_decision": 1,
+        "contradictory_evidence": 1,
+        "insufficient_abstention": 2,
+        "critic_loop": 1,
+        "duplicate_claims": 1,
+        "cross_source_verification": 2,
+        "multi_option_decision": 1,
+        "date_sensitive": 1
+      },
+      "by_tier": {
+        "smoke": 16
+      },
+      "total_cases": 16
+    },
+    "quality": {
+      "evidence_integrity_pass_rate": 1.0,
+      "decision_brief_lineage_pass_rate": 1.0,
+      "required_relation_types_pass_rate": 1.0,
+      "decision_status_agreement_rate": 1.0,
+      "recommendation_agreement_rate": 1.0,
+      "knowledge_state_agreement_rate": 1.0,
+      "unsupported_material_claims_total": 0,
+      "abstention_hard_fail_count": 0,
+      "hard_cases_passed": 15,
+      "hard_cases_total": 15
+    },
+    "performance": {
+      "case_count_with_wall": 15,
+      "p50_wall_s": 90.0,
+      "p95_wall_s": 180.0,
+      "mean_wall_s": 112.933,
+      "mean_claim_extractor_s": 48.182,
+      "mean_verification_s": 39.091,
+      "two_option_mean_wall_s": 180.0,
+      "cost_available": false,
+      "token_usage_available": false,
+      "two_option_seed_wall_s": 348.98,
+      "two_option_seed_claim_extractor_s": 95.73,
+      "two_option_seed_verification_s": 87.81
+    },
+    "performance_seeds": {
+      "two_option_opt1": {
+        "source": "latency_profile_opt1.json",
+        "query": "Should we use OpenAI or Anthropic for an enterprise support agent if cost is our most important consideration?",
+        "total_runtime_s": 348.98,
+        "stage_latencies_s": {
+          "claim_extractor": 95.73,
+          "claim_verifier": 87.81,
+          "evidence_extractor": 55.97,
+          "decision_synthesizer": 32.47,
+          "critic": 25.07,
+          "writer": 23.86,
+          "option_evaluator": 10.44,
+          "researcher": 10.43,
+          "decision_framer": 6.7,
+          "knowledge_state": 0.19,
+          "planner": 0.13,
+          "decision_brief": 0.0,
+          "router": 0.0
+        },
+        "flags": {
+          "planner_cache_hit": true,
+          "decision_framing_reported_ms": 6698.73,
+          "option_evaluation_reported_ms": 10441.23,
+          "decision_synthesis_reported_ms": 32472.02,
+          "evidence_extraction_reported_ms": 55969.12,
+          "claim_extraction_reported_ms": 95731.43,
+          "claim_verification_reported_ms": 87506.2,
+          "knowledge_state_reported_ms": 0.6,
+          "decision_coverage_metrics": {
+            "decision_coverage_pairs": 2,
+            "authoritative_search_attempts": 2,
+            "authoritative_retries": 0,
+            "authoritative_results_found": 2,
+            "authoritative_evidence_accepted": 32,
+            "decision_coverage_pairs_without_evidence": 0,
+            "pair_details": [
+              {
+                "option": "OpenAI",
+                "criterion": "Cost",
+                "primary_query": "OpenAI API pricing official",
+                "retry_query": null,
+                "retry_domains": null,
+                "authoritative_hit_primary": true,
+                "authoritative_hit_retry": false
+              },
+              {
+                "option": "Anthropic",
+                "criterion": "Cost",
+                "primary_query": "Anthropic API pricing official",
+                "retry_query": null,
+                "retry_domains": null,
+                "authoritative_hit_primary": true,
+                "authoritative_hit_retry": false
+              }
+            ]
+          },
+          "search_queries_executed": 3,
+          "iteration_count": 1,
+          "decision_brief_ms": 0.18
+        },
+        "note": "Historical Phase 3C + Opt1 claim-concurrency baseline for the canonical 2-option decision query. Used as performance reference until live core freeze."
+      }
+    }
+  },
+  "quality_gates": {
+    "policy": "No optimization may be declared successful based only on latency.",
+    "hard_failures_are_blocking": true,
+    "tolerances": {
+      "evidence_integrity_pass_rate": 0.0,
+      "unsupported_material_claims_total": 0.0,
+      "abstention_hard_fail_count": 0.0,
+      "decision_brief_lineage_pass_rate": 0.0,
+      "required_relation_types_pass_rate": 0.0,
+      "decision_status_agreement_rate": 0.05,
+      "recommendation_agreement_rate": 0.1,
+      "knowledge_state_agreement_rate": 0.1
+    },
+    "performance_info_only": true
+  },
+  "verdict": "PASS — all hard epistemic gates passed"
+}

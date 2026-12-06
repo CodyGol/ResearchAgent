@@ -1,0 +1,50 @@
+[
+  {
+    "concurrency": 1,
+    "wall_s": 67.478,
+    "evidence": 9,
+    "extract_wall_s": 38.286,
+    "validate_wall_s": 29.166,
+    "extract_peak": 1,
+    "validate_peak": 1,
+    "extract_calls": 9,
+    "validation_calls": 9,
+    "raw": 18,
+    "accepted": 11,
+    "unique": 11,
+    "failures": 7,
+    "prevalidate_hits": 0
+  },
+  {
+    "concurrency": 3,
+    "wall_s": 25.133,
+    "evidence": 9,
+    "extract_wall_s": 13.966,
+    "validate_wall_s": 11.164,
+    "extract_peak": 3,
+    "validate_peak": 3,
+    "extract_calls": 9,
+    "validation_calls": 9,
+    "raw": 18,
+    "accepted": 11,
+    "unique": 11,
+    "failures": 7,
+    "prevalidate_hits": 0
+  },
+  {
+    "concurrency": 5,
+    "wall_s": 16.859,
+    "evidence": 9,
+    "extract_wall_s": 10.332,
+    "validate_wall_s": 6.524,
+    "extract_peak": 5,
+    "validate_peak": 5,
+    "extract_calls": 9,
+    "validation_calls": 9,
+    "raw": 18,
+    "accepted": 11,
+    "unique": 11,
+    "failures": 7,
+    "prevalidate_hits": 0
+  }
+]

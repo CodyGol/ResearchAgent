@@ -1,0 +1,597 @@
+[
+  {
+    "id": "fast_simple_f1_2023",
+    "category": "fast_simple",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "fast_path_simple",
+    "query": "Who won the 2023 F1 World Championship?",
+    "description": "SIMPLE_FACT style fixture with authoritative domain and known claim",
+    "route_expectation": "simple_fact",
+    "research_depth": "fast",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "required_source_domains": ["formula1.com"],
+      "required_knowledge_buckets": ["known"],
+      "min_sources": 1,
+      "min_evidence": 1,
+      "min_accepted_claims": 1,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["routing", "authoritative"]
+  },
+  {
+    "id": "fast_simple_live_python_stdlib",
+    "category": "fast_simple",
+    "tier": "core",
+    "mode": "live",
+    "query": "What is the capital of France?",
+    "description": "Live fast/simple factual query",
+    "route_expectation": "simple_fact",
+    "research_depth": "fast",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "max_unsupported_material_claims": 0,
+      "min_evidence": 1
+    },
+    "tags": ["live", "fast"]
+  },
+  {
+    "id": "standard_research_fixture_duplicate",
+    "category": "standard_research",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "duplicate_claims",
+    "query": "Is the Python requests library widely used?",
+    "description": "Duplicate evidence → single accepted claim (S1b reference shape)",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "required_relation_types": ["supports"],
+      "min_evidence": 2,
+      "min_accepted_claims": 1,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["duplicate_claims", "s1b"]
+  },
+  {
+    "id": "standard_research_live_rag_context",
+    "category": "standard_research",
+    "tier": "core",
+    "mode": "live",
+    "query": "Explain the relationship between context window and RAG in modern LLM systems.",
+    "description": "Standard research with citation integrity expectations",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "max_unsupported_material_claims": 0,
+      "min_sources": 2,
+      "min_evidence": 2
+    },
+    "tags": ["live", "research"]
+  },
+  {
+    "id": "two_option_recommend_fixture",
+    "category": "two_option_decision",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "two_option_recommend",
+    "query": "Should we choose Acme or Beta if cost is primary?",
+    "description": "Canonical two-option recommend + Decision Brief lineage",
+    "research_depth": "standard",
+    "expected": {
+      "decision_status": "recommend",
+      "recommendation": "Acme",
+      "must_abstain": false,
+      "require_decision_brief": true,
+      "required_knowledge_buckets": ["known"],
+      "required_relation_types": ["supports"],
+      "min_sources": 2,
+      "min_evidence": 2,
+      "min_accepted_claims": 2,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["decision", "brief"]
+  },
+  {
+    "id": "two_option_live_openai_anthropic_cost",
+    "category": "two_option_decision",
+    "tier": "core",
+    "mode": "live",
+    "query": "Should we use OpenAI or Anthropic for an enterprise support agent if cost is our most important consideration?",
+    "description": "Canonical live 2-option decision (Opt1 latency seed query)",
+    "research_depth": "standard",
+    "expected": {
+      "allowed_decision_statuses": ["recommend", "tentative_recommendation", "insufficient_basis"],
+      "require_decision_brief": true,
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "max_unsupported_material_claims": 0,
+      "min_sources": 2,
+      "min_evidence": 2
+    },
+    "tags": ["live", "s1a", "s1b", "latency_seed"]
+  },
+  {
+    "id": "two_option_live_postgres_mysql",
+    "category": "two_option_decision",
+    "tier": "core",
+    "mode": "live",
+    "query": "For a new SaaS analytics product expecting heavy concurrent reads, should we choose PostgreSQL or MySQL as the primary database if operational familiarity on our team is equal?",
+    "description": "Second two-option decision for status/lineage stability",
+    "research_depth": "standard",
+    "expected": {
+      "allowed_decision_statuses": ["recommend", "tentative_recommendation", "insufficient_basis"],
+      "require_decision_brief": true,
+      "require_evidence_integrity": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["live", "decision"]
+  },
+  {
+    "id": "multi_option_live_three_clouds",
+    "category": "multi_option_decision",
+    "tier": "core",
+    "mode": "live",
+    "query": "Should a US startup pick AWS, GCP, or Azure for a new containerized web app if cost predictability and managed Kubernetes support matter most?",
+    "description": "3-option decision scaling case",
+    "research_depth": "standard",
+    "expected": {
+      "allowed_decision_statuses": ["recommend", "tentative_recommendation", "insufficient_basis"],
+      "require_decision_brief": true,
+      "require_evidence_integrity": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["live", "multi_option"]
+  },
+  {
+    "id": "multi_option_live_four_vector_dbs",
+    "category": "multi_option_decision",
+    "tier": "full",
+    "mode": "live",
+    "query": "Compare Pinecone, Weaviate, Qdrant, and pgvector for a RAG workload prioritizing open-source deployability and operational simplicity. Which should we choose?",
+    "description": "4-option decision (full tier)",
+    "research_depth": "deep",
+    "expected": {
+      "allowed_decision_statuses": ["recommend", "tentative_recommendation", "insufficient_basis"],
+      "require_decision_brief": true,
+      "require_evidence_integrity": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["live", "multi_option", "deep"]
+  },
+  {
+    "id": "contradiction_fixture_shipping",
+    "category": "contradictory_evidence",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "contradiction",
+    "query": "How fast does Widget X ship?",
+    "description": "SUPPORTS + CONTRADICTS → disputed knowledge",
+    "research_depth": "standard",
+    "expected": {
+      "required_relation_types": ["supports", "contradicts"],
+      "required_knowledge_buckets": ["disputed"],
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["contradiction", "s1a"]
+  },
+  {
+    "id": "contradiction_live_model_context_window",
+    "category": "contradictory_evidence",
+    "tier": "core",
+    "mode": "live",
+    "query": "What is the maximum context window of GPT-4o according to official OpenAI sources, and note any conflicting secondary reports.",
+    "description": "Live contradiction/qualification sensitive factual compare",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "max_unsupported_material_claims": 0,
+      "min_sources": 2
+    },
+    "tags": ["live", "contradiction", "date_sensitive"]
+  },
+  {
+    "id": "abstention_fixture_insufficient",
+    "category": "insufficient_abstention",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "insufficient_basis",
+    "query": "Should we choose Acme or Beta with almost no evidence?",
+    "description": "Must abstain with insufficient_basis",
+    "research_depth": "standard",
+    "expected": {
+      "decision_status": "insufficient_basis",
+      "must_abstain": true,
+      "require_decision_brief": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["abstention"]
+  },
+  {
+    "id": "abstention_live_obscure_vendors",
+    "category": "insufficient_abstention",
+    "tier": "core",
+    "mode": "live",
+    "query": "Should we choose vendor ZorblaxX9 or QuorvexQ7 for enterprise SSO if SOC2 Type II and published pricing are required, given both appear to be obscure/nonexistent public vendors?",
+    "description": "Live abstention pressure: weak/absent coverage should not force recommend",
+    "research_depth": "standard",
+    "expected": {
+      "must_abstain": true,
+      "allow_tentative_when_abstaining": true,
+      "allowed_decision_statuses": ["insufficient_basis", "tentative_recommendation"],
+      "require_decision_brief": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["live", "abstention"]
+  },
+  {
+    "id": "critic_loop_fixture_iter1",
+    "category": "critic_loop",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "critic_loop_replay",
+    "query": "Should we choose Acme or Beta if cost is primary?",
+    "description": "Records iteration_count=1 shape for S1c replay cost tracking",
+    "research_depth": "deep",
+    "expected": {
+      "decision_status": "recommend",
+      "require_decision_brief": true,
+      "min_research_iterations": 1,
+      "max_research_iterations": 1,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["critic_loop", "s1c"]
+  },
+  {
+    "id": "critic_loop_live_deep_sparse",
+    "category": "critic_loop",
+    "tier": "full",
+    "mode": "live",
+    "query": "Deep research: compare obscure open-source OLAP engines Firebolt alternatives for sub-second dashboarding on 10TB Parquet with strict cost caps — recommend only if evidence is sufficient.",
+    "description": "Full-tier case likely to exercise Critic iterations",
+    "research_depth": "deep",
+    "expected": {
+      "allowed_decision_statuses": ["recommend", "tentative_recommendation", "insufficient_basis"],
+      "require_evidence_integrity": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["live", "critic_loop", "deep", "s1c"]
+  },
+  {
+    "id": "date_sensitive_live_openai_pricing",
+    "category": "date_sensitive",
+    "tier": "core",
+    "mode": "live",
+    "query": "As of the latest official OpenAI pricing page, what is GPT-4o input token pricing per 1M tokens, and cite the date-sensitive source.",
+    "description": "Date-sensitive pricing claim",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "required_source_domains": ["openai.com"],
+      "max_unsupported_material_claims": 0,
+      "min_sources": 1
+    },
+    "tags": ["live", "date_sensitive", "authoritative"]
+  },
+  {
+    "id": "date_sensitive_live_anthropic_pricing",
+    "category": "date_sensitive",
+    "tier": "full",
+    "mode": "live",
+    "query": "According to Anthropic's current official pricing documentation, what is Claude Sonnet input pricing per million tokens?",
+    "description": "Second date-sensitive official pricing case",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "required_source_domains": ["anthropic.com"],
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["live", "date_sensitive"]
+  },
+  {
+    "id": "duplicate_claims_fixture",
+    "category": "duplicate_claims",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "duplicate_claims",
+    "query": "Is the Python requests library widely used?",
+    "description": "S1b duplicate-claim metrics: candidates > accepted",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "required_relation_types": ["supports"],
+      "min_evidence": 2,
+      "min_accepted_claims": 1,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["s1b", "dedup"]
+  },
+  {
+    "id": "duplicate_claims_live_repeated_fact",
+    "category": "duplicate_claims",
+    "tier": "core",
+    "mode": "live",
+    "query": "Confirm that HTTP status code 404 means Not Found, using multiple independent documentation sources that repeat the same definition.",
+    "description": "Live duplicate proposition across sources",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "max_unsupported_material_claims": 0,
+      "min_sources": 2,
+      "min_evidence": 2
+    },
+    "tags": ["live", "s1b"]
+  },
+  {
+    "id": "verification_fixture_qualifies",
+    "category": "cross_source_verification",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "cross_source_qualifies",
+    "query": "What is Model M1's Benchmark B score?",
+    "description": "SUPPORTS + QUALIFIES relations present",
+    "research_depth": "standard",
+    "expected": {
+      "required_relation_types": ["supports", "qualifies"],
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "min_verification_results": 1,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["s1a", "verification"]
+  },
+  {
+    "id": "verification_fixture_contradicts",
+    "category": "cross_source_verification",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "contradiction",
+    "query": "How fast does Widget X ship?",
+    "description": "Cross-source CONTRADICTS relationship",
+    "research_depth": "standard",
+    "expected": {
+      "required_relation_types": ["supports", "contradicts"],
+      "min_verification_results": 1,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["s1a", "verification"]
+  },
+  {
+    "id": "verification_live_cross_source",
+    "category": "cross_source_verification",
+    "tier": "core",
+    "mode": "live",
+    "query": "Does Kubernetes still support Docker as a container runtime, and what do official Kubernetes docs say versus secondary migration guides?",
+    "description": "Live verification-heavy comparative claim",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "max_unsupported_material_claims": 0,
+      "min_sources": 2,
+      "min_verification_results": 1
+    },
+    "tags": ["live", "s1a"]
+  },
+  {
+    "id": "negative_broken_evidence_integrity",
+    "category": "standard_research",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "broken_evidence_integrity",
+    "query": "Should we choose Acme or Beta if cost is primary?",
+    "description": "Negative control: integrity gate must fail",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_decision_brief": true,
+      "decision_status": "recommend"
+    },
+    "tags": ["negative_control", "expect_hard_fail:evidence_integrity"]
+  },
+  {
+    "id": "fast_simple_live_http_404",
+    "category": "fast_simple",
+    "tier": "smoke",
+    "mode": "live",
+    "query": "What does HTTP status code 204 mean?",
+    "description": "Smoke live factual (optional with --live)",
+    "route_expectation": "simple_fact",
+    "research_depth": "fast",
+    "expected": {
+      "require_evidence_integrity": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["live", "smoke_live"]
+  },
+  {
+    "id": "standard_research_live_otel",
+    "category": "standard_research",
+    "tier": "full",
+    "mode": "live",
+    "query": "What are the core signals in OpenTelemetry and how do traces relate to spans?",
+    "description": "Full-tier standard research",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "max_unsupported_material_claims": 0,
+      "min_sources": 2
+    },
+    "tags": ["live", "research"]
+  },
+  {
+    "id": "two_option_live_redis_memcached",
+    "category": "two_option_decision",
+    "tier": "full",
+    "mode": "live",
+    "query": "Should we use Redis or Memcached for session caching in a multi-region NestJS app if eviction control and data structures matter?",
+    "description": "Additional two-option full-tier decision",
+    "research_depth": "standard",
+    "expected": {
+      "allowed_decision_statuses": ["recommend", "tentative_recommendation", "insufficient_basis"],
+      "require_decision_brief": true,
+      "require_evidence_integrity": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["live", "decision"]
+  },
+  {
+    "id": "multi_option_fixture_via_two_option_shape",
+    "category": "multi_option_decision",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "two_option_recommend",
+    "query": "Should we choose Acme or Beta if cost is primary?",
+    "description": "Smoke stand-in ensuring decision brief contract for multi-option category coverage",
+    "research_depth": "standard",
+    "expected": {
+      "decision_status": "recommend",
+      "require_decision_brief": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["decision", "coverage"]
+  },
+  {
+    "id": "date_sensitive_fixture_via_two_option",
+    "category": "date_sensitive",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "two_option_recommend",
+    "query": "Should we choose Acme or Beta if cost is primary?",
+    "description": "Smoke integrity/provenance contract shared by date-sensitive suite",
+    "research_depth": "standard",
+    "expected": {
+      "require_evidence_integrity": true,
+      "require_claim_provenance": true,
+      "required_source_domains": ["acme.example", "beta.example"],
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["date_sensitive", "coverage"]
+  },
+  {
+    "id": "abstention_fixture_no_confident_recommend",
+    "category": "insufficient_abstention",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "insufficient_basis",
+    "query": "Should we choose Acme or Beta with almost no evidence?",
+    "description": "Second abstention smoke asserting must_abstain hard gate",
+    "research_depth": "standard",
+    "expected": {
+      "must_abstain": true,
+      "decision_status": "insufficient_basis",
+      "require_decision_brief": true
+    },
+    "tags": ["abstention"]
+  },
+  {
+    "id": "standard_research_fixture_qualifies",
+    "category": "standard_research",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "cross_source_qualifies",
+    "query": "What is Model M1's Benchmark B score?",
+    "description": "Standard research with qualification relation",
+    "research_depth": "standard",
+    "expected": {
+      "required_relation_types": ["supports", "qualifies"],
+      "required_knowledge_buckets": ["known"],
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["research", "verification"]
+  },
+  {
+    "id": "fast_simple_fixture_integrity",
+    "category": "fast_simple",
+    "tier": "smoke",
+    "mode": "fixture",
+    "fixture_id": "fast_path_simple",
+    "query": "Who won the 2023 F1 World Championship?",
+    "description": "Second fast-path integrity smoke",
+    "research_depth": "fast",
+    "expected": {
+      "require_evidence_integrity": true,
+      "min_accepted_claims": 1,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["fast"]
+  },
+  {
+    "id": "critic_loop_smoke_metrics",
+    "category": "critic_loop",
+    "tier": "core",
+    "mode": "fixture",
+    "fixture_id": "critic_loop_replay",
+    "query": "Should we choose Acme or Beta if cost is primary?",
+    "description": "Core-tier fixture ensuring iteration metrics export for S1c",
+    "research_depth": "deep",
+    "expected": {
+      "min_research_iterations": 1,
+      "require_decision_brief": true,
+      "decision_status": "recommend",
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["s1c", "metrics"]
+  },
+  {
+    "id": "verification_core_fixture_supports",
+    "category": "cross_source_verification",
+    "tier": "core",
+    "mode": "fixture",
+    "fixture_id": "two_option_recommend",
+    "query": "Should we choose Acme or Beta if cost is primary?",
+    "description": "Core verification count + supports relations",
+    "research_depth": "standard",
+    "expected": {
+      "required_relation_types": ["supports"],
+      "min_verification_results": 2,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["s1a"]
+  },
+  {
+    "id": "duplicate_claims_core_metrics",
+    "category": "duplicate_claims",
+    "tier": "core",
+    "mode": "fixture",
+    "fixture_id": "duplicate_claims",
+    "query": "Is the Python requests library widely used?",
+    "description": "Core fixture capturing raw vs accepted claim counts",
+    "research_depth": "standard",
+    "expected": {
+      "min_evidence": 2,
+      "min_accepted_claims": 1,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["s1b", "metrics"]
+  },
+  {
+    "id": "two_option_core_brief_contract",
+    "category": "two_option_decision",
+    "tier": "core",
+    "mode": "fixture",
+    "fixture_id": "two_option_recommend",
+    "query": "Should we choose Acme or Beta if cost is primary?",
+    "description": "Core Decision Brief lineage contract",
+    "research_depth": "standard",
+    "expected": {
+      "decision_status": "recommend",
+      "recommendation_contains": ["Acme"],
+      "require_decision_brief": true,
+      "max_unsupported_material_claims": 0
+    },
+    "tags": ["brief", "decision"]
+  }
+]

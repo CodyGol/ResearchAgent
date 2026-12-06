@@ -2,7 +2,7 @@
 
 A production-grade evidence-grounded research agent with a Next.js frontend. Routes questions by complexity, runs a trusted research pipeline (sources → evidence → claims → verification → knowledge state), and—for decision-oriented queries—structured option evaluation and decision synthesis before report generation.
 
-**Current implementation:** Phase 3C (Decision Synthesis). **244 tests passing.**
+**Current implementation:** Phase 3C (Decision Synthesis), plus a deterministic sports market layer (slice 0). The pre-sports baseline on 2026-10-20 was **354 tests passing**. See [docs/SPORTS_INTELLIGENCE.md](docs/SPORTS_INTELLIGENCE.md).
 
 ## Quick Start
 
@@ -13,6 +13,8 @@ cd research-client && npm install && npm run dev
 ```
 
 Set `NEXT_PUBLIC_BACKEND_URL` in `research-client/.env.local`, then open http://localhost:3000.
+
+NFL Week 7, 2026, is http://localhost:3000/sports. It reads stored snapshots from the backend (`API_URL`, `NEXT_PUBLIC_API_URL`, or `NEXT_PUBLIC_BACKEND_URL`). Load the checked-in schedule with `uv run python scripts/ingest_nfl_week7.py`. The durable demo is http://localhost:3000/sports?mode=fixture. That file has kickoffs and no prices. No odds-provider key is required for the page. A separate command, `uv run python scripts/ingest_nfl_week7_odds.py`, persists one validated odds snapshot after migrations 002 and 003 are applied. It does not run on its own. Frontend tests: `cd research-client && npm test`.
 
 ### Command Line
 
@@ -140,9 +142,13 @@ synth = result.get("decision_synthesis")     # None when option evaluation skipp
 ## Testing
 
 ```bash
-uv run pytest                    # 244 tests (no live LLM for core logic)
-uv run python run_eval.py        # golden dataset + LLM-as-Judge (requires API keys)
+uv run pytest                    # unit/integration (no live LLM for core logic)
+uv run pytest tests/test_benchmark_s0.py  # S0 benchmark harness (fixtures)
+uv run python scripts/run_benchmark.py freeze  # freeze Phase 3C baseline artifact
+uv run python run_eval.py        # legacy golden dataset + LLM-as-Judge (API keys)
 ```
+
+Benchmark docs: [`docs/BENCHMARK.md`](docs/BENCHMARK.md). Optimization PRs must compare against `artifacts/benchmarks/phase3c_baseline.json` — latency alone cannot pass.
 
 Phase validation scripts (isolated live LLM inspection):
 
@@ -164,9 +170,11 @@ uv run python scripts/validate_phase_3c_live.py
 │                            # knowledge_state, option_evaluator, decision_synthesizer, writer
 ├── services/                # query_router, evidence/claim/verification/knowledge_state,
 │                            # decision_framing, option_evaluation, decision_synthesis
+├── benchmarks/              # S0 Phase 3C behavioral + performance harness
+├── artifacts/benchmarks/    # Frozen baseline + run reports
 ├── domain/models.py         # Source, Evidence, Claim, VerificationResult, ...
 ├── db/                      # Supabase client, repositories, migrations
-├── tests/                   # 244 unit/integration tests
+├── tests/                   # unit/integration + S0 benchmark tests
 ├── scripts/validate_phase_*  # Phase E2E inspection scripts
 ├── docs/architecture.md
 └── docs/roadmap.md
@@ -177,6 +185,7 @@ uv run python scripts/validate_phase_3c_live.py
 | Doc | Purpose |
 |-----|---------|
 | [docs/architecture.md](docs/architecture.md) | Engineering architecture, data flow, state, persistence |
+| [docs/SPORTS_INTELLIGENCE.md](docs/SPORTS_INTELLIGENCE.md) | Sports market layer, MVP plan, and implementation log |
 | [docs/roadmap.md](docs/roadmap.md) | Implemented phases vs future productization |
 | [USAGE_GUIDE.md](USAGE_GUIDE.md) | Usage patterns, streaming, observability |
 | [SETUP.md](SETUP.md) | Environment and Supabase setup |

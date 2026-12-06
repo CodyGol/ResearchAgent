@@ -1,5 +1,7 @@
 """Researcher node: Executes searches and aggregates results."""
 
+import time
+
 from services.decision_framing_schemas import DecisionFrame
 from services.decision_research_coverage import (
     DecisionCoverageMetrics,
@@ -9,6 +11,7 @@ from services.decision_research_coverage import (
     pin_coverage_sources,
     result_has_authoritative_hit,
 )
+from services.latency_profile import get_active_profile, search_timing_context
 from services.research_run_service import persist_sources_for_run
 from services.research_sufficiency import prioritize_sources
 from services.source_normalizer import normalize_search_results_with_metrics
@@ -36,11 +39,12 @@ async def _execute_coverage_search(
         "authoritative_hit_retry": False,
     }
 
-    results = await search_tavily_with_retry(
-        spec.primary_query,
-        max_results=coverage_max,
-        domains=planner_domains,
-    )
+    with search_timing_context("coverage_primary"):
+        results = await search_tavily_with_retry(
+            spec.primary_query,
+            max_results=coverage_max,
+            domains=planner_domains,
+        )
     discovered_primary = discover_pricing_domains_from_results(results, spec.option_label)
     if discovered_primary:
         spec.official_domain_candidates = list(
@@ -66,11 +70,12 @@ async def _execute_coverage_search(
         if retry_domains and not discovered_primary:
             retry_domains = None
         pair_detail["retry_domains"] = retry_domains
-        retry_results = await search_tavily_with_retry(
-            spec.retry_query,
-            max_results=coverage_max,
-            domains=retry_domains,
-        )
+        with search_timing_context("authoritative_retry"):
+            retry_results = await search_tavily_with_retry(
+                spec.retry_query,
+                max_results=coverage_max,
+                domains=retry_domains,
+            )
         discovered_retry = discover_pricing_domains_from_results(
             retry_results, spec.option_label
         )
@@ -148,8 +153,21 @@ async def researcher_node(state: AgentState) -> AgentState:
     coverage_metrics = DecisionCoverageMetrics()
     prior_coverage_metrics = state.get("decision_coverage_metrics")
     coverage_specs = []
+    profile = get_active_profile()
     frame_data = state.get("decision_frame")
-    if frame_data:
+    if frame_data and profile is not None:
+        coverage_prep_start = time.perf_counter()
+        try:
+            frame = DecisionFrame(**frame_data)
+            coverage_specs = build_coverage_pair_specs(frame)
+            coverage_metrics.decision_coverage_pairs = len(coverage_specs)
+        except Exception:
+            coverage_specs = []
+        profile.record_researcher_stage(
+            "coverage_preparation_ms",
+            (time.perf_counter() - coverage_prep_start) * 1000,
+        )
+    elif frame_data:
         try:
             frame = DecisionFrame(**frame_data)
             coverage_specs = build_coverage_pair_specs(frame)
@@ -187,11 +205,12 @@ async def researcher_node(state: AgentState) -> AgentState:
 
     for sub_query in sub_queries:
         try:
-            results = await search_tavily_with_retry(
-                query=sub_query,
-                max_results=max_results,
-                domains=planner_domains,
-            )
+            with search_timing_context("planner_search"):
+                results = await search_tavily_with_retry(
+                    query=sub_query,
+                    max_results=max_results,
+                    domains=planner_domains,
+                )
             all_results.extend(results)
         except Exception as e:
             state["error"] = f"Search failed for '{sub_query}': {str(e)}"
@@ -205,6 +224,7 @@ async def researcher_node(state: AgentState) -> AgentState:
 
     run_id = state.get("research_run_id")
     if run_id is not None:
+        source_processing_start = time.perf_counter()
         sources, dedup_metrics = normalize_search_results_with_metrics(
             all_results, run_id
         )
@@ -233,7 +253,50 @@ async def researcher_node(state: AgentState) -> AgentState:
             sources,
             is_persisted=state.get("is_run_persisted", False),
         )
+
+        # S1c: preserve prior source IDs and compute delta when refining.
+        from services.incremental_refine import (
+            is_incremental_refine_enabled,
+            merge_sources_preserving_ids,
+            source_identity_key,
+            update_cost_with_incremental,
+            IncrementalMetrics,
+        )
+
+        prior_sources = state.get("normalized_sources") or []
+        iteration = state.get("iteration_count", 0)
+        incr_on = (
+            is_incremental_refine_enabled()
+            and iteration > 0
+            and bool(prior_sources)
+        )
+        if incr_on:
+            delta = merge_sources_preserving_ids(prior_sources, saved)
+            saved = delta.merged
+            incr = IncrementalMetrics(
+                incremental_processing_enabled=True,
+                research_iteration=iteration,
+                sources_total=delta.sources_total,
+                sources_new=delta.sources_new,
+                sources_reprocess=delta.sources_reprocess,
+                sources_skipped_existing=delta.sources_skipped_existing,
+            )
+            state["incremental_metrics"] = incr.to_dict()
+            # Keys of sources that still need extraction this pass
+            state["incremental_sources_to_process_keys"] = [
+                source_identity_key(s) for s in delta.to_process
+            ]
+            cost = state.get("cost_metrics") or {}
+            state["cost_metrics"] = update_cost_with_incremental(cost, incr)
+        else:
+            state["incremental_sources_to_process_keys"] = None
+
         state["normalized_sources"] = saved
+        if profile is not None:
+            profile.record_researcher_stage(
+                "source_processing_ms",
+                (time.perf_counter() - source_processing_start) * 1000,
+            )
 
         merged_coverage = _merge_coverage_metrics(prior_coverage_metrics, coverage_metrics)
         cost = state.get("cost_metrics") or {}

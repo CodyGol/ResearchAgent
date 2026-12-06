@@ -1,0 +1,822 @@
+{
+  "query": "Should a US startup pick AWS, GCP, or Azure for a new containerized web app if cost predictability and managed Kubernetes support matter most?",
+  "total_runtime_ms": 243592.51,
+  "total_runtime_s": 243.59,
+  "stage_table": [
+    {
+      "stage": "claim_extractor",
+      "time_ms": 59322.52,
+      "time_s": 59.32,
+      "pct_of_total": 24.4,
+      "calls": 1
+    },
+    {
+      "stage": "decision_synthesizer",
+      "time_ms": 35564.47,
+      "time_s": 35.56,
+      "pct_of_total": 14.6,
+      "calls": 1
+    },
+    {
+      "stage": "evidence_extractor",
+      "time_ms": 31711.98,
+      "time_s": 31.71,
+      "pct_of_total": 13.0,
+      "calls": 1
+    },
+    {
+      "stage": "writer",
+      "time_ms": 26630.28,
+      "time_s": 26.63,
+      "pct_of_total": 10.9,
+      "calls": 1
+    },
+    {
+      "stage": "critic",
+      "time_ms": 26260.99,
+      "time_s": 26.26,
+      "pct_of_total": 10.8,
+      "calls": 1
+    },
+    {
+      "stage": "researcher",
+      "time_ms": 26037.91,
+      "time_s": 26.04,
+      "pct_of_total": 10.7,
+      "calls": 1
+    },
+    {
+      "stage": "option_evaluator",
+      "time_ms": 14514.14,
+      "time_s": 14.51,
+      "pct_of_total": 6.0,
+      "calls": 1
+    },
+    {
+      "stage": "claim_verifier",
+      "time_ms": 9070.19,
+      "time_s": 9.07,
+      "pct_of_total": 3.7,
+      "calls": 1
+    },
+    {
+      "stage": "decision_framer",
+      "time_ms": 7732.32,
+      "time_s": 7.73,
+      "pct_of_total": 3.2,
+      "calls": 1
+    },
+    {
+      "stage": "planner",
+      "time_ms": 6361.68,
+      "time_s": 6.36,
+      "pct_of_total": 2.6,
+      "calls": 1
+    },
+    {
+      "stage": "knowledge_state",
+      "time_ms": 214.9,
+      "time_s": 0.21,
+      "pct_of_total": 0.1,
+      "calls": 1
+    },
+    {
+      "stage": "router",
+      "time_ms": 0.09,
+      "time_s": 0.0,
+      "pct_of_total": 0.0,
+      "calls": 1
+    }
+  ],
+  "researcher_breakdown_ms": {
+    "coverage_preparation_ms": 0.1,
+    "source_processing_ms": 315.59
+  },
+  "search_breakdown": [
+    {
+      "category": "coverage_primary",
+      "time_ms": 25703.51,
+      "calls": 6,
+      "results": 45
+    }
+  ],
+  "search_total_ms": 25703.51,
+  "llm_breakdown_by_node": [
+    {
+      "node": "claim_deduplicator",
+      "time_ms": 3.39,
+      "calls": 22
+    },
+    {
+      "node": "claim_extractor",
+      "time_ms": 95395.83,
+      "calls": 13
+    },
+    {
+      "node": "claim_repository",
+      "time_ms": 1087.79,
+      "calls": 2
+    },
+    {
+      "node": "claim_validator",
+      "time_ms": 57123.01,
+      "calls": 15
+    },
+    {
+      "node": "claim_verification",
+      "time_ms": 21846.94,
+      "calls": 7
+    },
+    {
+      "node": "critic",
+      "time_ms": 26259.75,
+      "calls": 1
+    },
+    {
+      "node": "decision_framer",
+      "time_ms": 7731.12,
+      "calls": 1
+    },
+    {
+      "node": "decision_synthesizer",
+      "time_ms": 35561.88,
+      "calls": 1
+    },
+    {
+      "node": "evidence_extractor",
+      "time_ms": 31449.12,
+      "calls": 8
+    },
+    {
+      "node": "option_evaluator",
+      "time_ms": 14510.7,
+      "calls": 1
+    },
+    {
+      "node": "planner",
+      "time_ms": 6200.83,
+      "calls": 1
+    },
+    {
+      "node": "writer",
+      "time_ms": 26629.01,
+      "calls": 1
+    }
+  ],
+  "llm_total_ms": 323799.37,
+  "llm_breakdown_by_operation": [
+    {
+      "operation": "claim_extractor.extract_claims",
+      "time_ms": 95395.83,
+      "calls": 13
+    },
+    {
+      "operation": "claim_validator.validate_claims_batch",
+      "time_ms": 44284.79,
+      "calls": 10
+    },
+    {
+      "operation": "decision_synthesizer.synthesize_decision",
+      "time_ms": 35561.88,
+      "calls": 1
+    },
+    {
+      "operation": "evidence_extractor.extract_evidence",
+      "time_ms": 31449.12,
+      "calls": 8
+    },
+    {
+      "operation": "writer.synthesize_evidence_grounded_report",
+      "time_ms": 26629.01,
+      "calls": 1
+    },
+    {
+      "operation": "critic.evaluate_evidence_quality",
+      "time_ms": 26259.75,
+      "calls": 1
+    },
+    {
+      "operation": "claim_verification.classify_relationships_batch",
+      "time_ms": 21846.94,
+      "calls": 7
+    },
+    {
+      "operation": "option_evaluator.evaluate_options",
+      "time_ms": 14510.7,
+      "calls": 1
+    },
+    {
+      "operation": "claim_validator.validate_claim_support",
+      "time_ms": 12838.22,
+      "calls": 5
+    },
+    {
+      "operation": "decision_framer.detect_and_frame",
+      "time_ms": 7731.12,
+      "calls": 1
+    },
+    {
+      "operation": "planner.generate_research_plan",
+      "time_ms": 6200.83,
+      "calls": 1
+    },
+    {
+      "operation": "claim_repository.persist_claim",
+      "time_ms": 819.15,
+      "calls": 1
+    },
+    {
+      "operation": "claim_repository.persist_claim_evidence",
+      "time_ms": 268.64,
+      "calls": 1
+    },
+    {
+      "operation": "claim_deduplicator.deduplicate_claim",
+      "time_ms": 3.39,
+      "calls": 22
+    }
+  ],
+  "critic_iterations": [
+    {
+      "iteration": 0,
+      "nodes": {
+        "router": 0.09,
+        "decision_framer": 7732.32,
+        "planner": 6361.68,
+        "researcher": 26037.91,
+        "evidence_extractor": 31711.98,
+        "claim_extractor": 59322.52,
+        "claim_verifier": 9070.19,
+        "critic": 26260.99
+      }
+    },
+    {
+      "iteration": 1,
+      "nodes": {
+        "knowledge_state": 214.9,
+        "option_evaluator": 14514.14,
+        "decision_synthesizer": 35564.47,
+        "writer": 26630.28
+      }
+    }
+  ],
+  "flags": {
+    "decision_framing_reported_ms": 7732.04,
+    "option_evaluation_reported_ms": 14513.7,
+    "decision_synthesis_reported_ms": 35563.97,
+    "evidence_extraction_reported_ms": 31711.69,
+    "claim_extraction_reported_ms": 59322.18,
+    "claim_verification_reported_ms": 8952.28,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 3,
+    "verification_task_count": 21,
+    "verification_failure_count": 0,
+    "verification_llm_batches": 7,
+    "knowledge_state_reported_ms": 0.43,
+    "decision_coverage_metrics": {
+      "decision_coverage_pairs": 6,
+      "authoritative_search_attempts": 6,
+      "authoritative_retries": 0,
+      "authoritative_results_found": 4,
+      "authoritative_evidence_accepted": 100,
+      "decision_coverage_pairs_without_evidence": 2,
+      "pair_details": [
+        {
+          "option": "AWS",
+          "criterion": "Cost predictability",
+          "primary_query": "AWS Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "AWS",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "AWS Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "GCP",
+          "criterion": "Cost predictability",
+          "primary_query": "GCP Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "GCP",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "GCP Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": false,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "Azure",
+          "criterion": "Cost predictability",
+          "primary_query": "Azure Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "Azure",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "Azure Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": false,
+          "authoritative_hit_retry": false
+        }
+      ]
+    },
+    "search_queries_executed": 6,
+    "iteration_count": 1,
+    "planner_cache_hit": false
+  },
+  "raw_profile": {
+    "total_ms": 0.01,
+    "node_ms": {
+      "router": 0.09,
+      "decision_framer": 7732.32,
+      "planner": 6361.68,
+      "researcher": 26037.91,
+      "evidence_extractor": 31711.98,
+      "claim_extractor": 59322.52,
+      "claim_verifier": 9070.19,
+      "critic": 26260.99,
+      "knowledge_state": 214.9,
+      "option_evaluator": 14514.14,
+      "decision_synthesizer": 35564.47,
+      "writer": 26630.28
+    },
+    "node_calls": {
+      "router": 1,
+      "decision_framer": 1,
+      "planner": 1,
+      "researcher": 1,
+      "evidence_extractor": 1,
+      "claim_extractor": 1,
+      "claim_verifier": 1,
+      "critic": 1,
+      "knowledge_state": 1,
+      "option_evaluator": 1,
+      "decision_synthesizer": 1,
+      "writer": 1
+    },
+    "node_ms_by_iteration": {
+      "0": {
+        "router": 0.09,
+        "decision_framer": 7732.32,
+        "planner": 6361.68,
+        "researcher": 26037.91,
+        "evidence_extractor": 31711.98,
+        "claim_extractor": 59322.52,
+        "claim_verifier": 9070.19,
+        "critic": 26260.99
+      },
+      "1": {
+        "knowledge_state": 214.9,
+        "option_evaluator": 14514.14,
+        "decision_synthesizer": 35564.47,
+        "writer": 26630.28
+      }
+    },
+    "researcher_ms": {
+      "coverage_preparation_ms": 0.1,
+      "source_processing_ms": 315.59
+    },
+    "search_ms": {
+      "coverage_primary": 25703.51
+    },
+    "search_calls": {
+      "coverage_primary": 6
+    },
+    "search_results": {
+      "coverage_primary": 45
+    },
+    "llm_ms": {
+      "decision_framer.detect_and_frame": 7731.12,
+      "planner.generate_research_plan": 6200.83,
+      "evidence_extractor.extract_evidence": 31449.12,
+      "claim_extractor.extract_claims": 95395.83,
+      "claim_validator.validate_claims_batch": 44284.79,
+      "claim_validator.validate_claim_support": 12838.22,
+      "claim_deduplicator.deduplicate_claim": 3.39,
+      "claim_repository.persist_claim_evidence": 268.64,
+      "claim_repository.persist_claim": 819.15,
+      "claim_verification.classify_relationships_batch": 21846.94,
+      "critic.evaluate_evidence_quality": 26259.75,
+      "option_evaluator.evaluate_options": 14510.7,
+      "decision_synthesizer.synthesize_decision": 35561.88,
+      "writer.synthesize_evidence_grounded_report": 26629.01
+    },
+    "llm_calls": {
+      "decision_framer.detect_and_frame": 1,
+      "planner.generate_research_plan": 1,
+      "evidence_extractor.extract_evidence": 8,
+      "claim_extractor.extract_claims": 13,
+      "claim_validator.validate_claims_batch": 10,
+      "claim_validator.validate_claim_support": 5,
+      "claim_deduplicator.deduplicate_claim": 22,
+      "claim_repository.persist_claim_evidence": 1,
+      "claim_repository.persist_claim": 1,
+      "claim_verification.classify_relationships_batch": 7,
+      "critic.evaluate_evidence_quality": 1,
+      "option_evaluator.evaluate_options": 1,
+      "decision_synthesizer.synthesize_decision": 1,
+      "writer.synthesize_evidence_grounded_report": 1
+    },
+    "llm_ms_by_node": {
+      "decision_framer": 7731.12,
+      "planner": 6200.83,
+      "evidence_extractor": 31449.12,
+      "claim_extractor": 95395.83,
+      "claim_validator": 57123.01,
+      "claim_deduplicator": 3.39,
+      "claim_repository": 1087.79,
+      "claim_verification": 21846.94,
+      "critic": 26259.75,
+      "option_evaluator": 14510.7,
+      "decision_synthesizer": 35561.88,
+      "writer": 26629.01
+    },
+    "llm_calls_by_node": {
+      "decision_framer": 1,
+      "planner": 1,
+      "evidence_extractor": 8,
+      "claim_extractor": 13,
+      "claim_validator": 15,
+      "claim_deduplicator": 22,
+      "claim_repository": 2,
+      "claim_verification": 7,
+      "critic": 1,
+      "option_evaluator": 1,
+      "decision_synthesizer": 1,
+      "writer": 1
+    },
+    "flags": {
+      "decision_framing_reported_ms": 7732.04,
+      "option_evaluation_reported_ms": 14513.7,
+      "decision_synthesis_reported_ms": 35563.97,
+      "evidence_extraction_reported_ms": 31711.69,
+      "claim_extraction_reported_ms": 59322.18,
+      "claim_verification_reported_ms": 8952.28,
+      "verification_max_concurrency": 3,
+      "verification_peak_concurrency": 3,
+      "verification_task_count": 21,
+      "verification_failure_count": 0,
+      "verification_llm_batches": 7,
+      "knowledge_state_reported_ms": 0.43,
+      "decision_coverage_metrics": {
+        "decision_coverage_pairs": 6,
+        "authoritative_search_attempts": 6,
+        "authoritative_retries": 0,
+        "authoritative_results_found": 4,
+        "authoritative_evidence_accepted": 100,
+        "decision_coverage_pairs_without_evidence": 2,
+        "pair_details": [
+          {
+            "option": "AWS",
+            "criterion": "Cost predictability",
+            "primary_query": "AWS Cost predictability official documentation",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "AWS",
+            "criterion": "Managed Kubernetes support",
+            "primary_query": "AWS Managed Kubernetes support",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "GCP",
+            "criterion": "Cost predictability",
+            "primary_query": "GCP Cost predictability official documentation",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "GCP",
+            "criterion": "Managed Kubernetes support",
+            "primary_query": "GCP Managed Kubernetes support",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": false,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "Azure",
+            "criterion": "Cost predictability",
+            "primary_query": "Azure Cost predictability official documentation",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "Azure",
+            "criterion": "Managed Kubernetes support",
+            "primary_query": "Azure Managed Kubernetes support",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": false,
+            "authoritative_hit_retry": false
+          }
+        ]
+      },
+      "search_queries_executed": 6,
+      "iteration_count": 1,
+      "planner_cache_hit": false
+    }
+  },
+  "wall_clock_ms": 243592.51,
+  "wall_clock_s": 243.59,
+  "case_id": "D",
+  "cost_metrics": {
+    "complexity_class": "standard",
+    "search_queries_executed": 6,
+    "raw_sources": 45,
+    "canonical_sources": 8,
+    "evidence_items": 13,
+    "candidate_claims": 56,
+    "material_claims": 21,
+    "deterministic_rejects": 5,
+    "relevance_rejects": 3,
+    "llm_validation_calls": 15,
+    "validation_batches": 10,
+    "total_model_calls": 0,
+    "model_calls_by_stage": {},
+    "stage_timings_ms": {},
+    "total_latency_ms": 0.0,
+    "short_circuited": false,
+    "short_circuit_reason": "",
+    "decision_detected": true,
+    "decision_type": "vendor_selection",
+    "framing_llm_calls": 1,
+    "framing_time_ms": 7732.035249937326,
+    "framing_failed": false,
+    "decision_coverage_metrics": {
+      "decision_coverage_pairs": 6,
+      "authoritative_search_attempts": 6,
+      "authoritative_retries": 0,
+      "authoritative_results_found": 4,
+      "authoritative_evidence_accepted": 100,
+      "decision_coverage_pairs_without_evidence": 2,
+      "pair_details": [
+        {
+          "option": "AWS",
+          "criterion": "Cost predictability",
+          "primary_query": "AWS Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "AWS",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "AWS Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "GCP",
+          "criterion": "Cost predictability",
+          "primary_query": "GCP Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "GCP",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "GCP Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": false,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "Azure",
+          "criterion": "Cost predictability",
+          "primary_query": "Azure Cost predictability official documentation",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "Azure",
+          "criterion": "Managed Kubernetes support",
+          "primary_query": "Azure Managed Kubernetes support",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": false,
+          "authoritative_hit_retry": false
+        }
+      ]
+    },
+    "extraction_llm_calls": 13,
+    "claim_processing_max_concurrency": 3,
+    "claim_processing_peak_concurrency": 3,
+    "claim_prevalidate_exact_dedup_hits": 1,
+    "claim_validation_calls_avoided": 1,
+    "claim_provenance_merges": 1,
+    "verification_batches": 7,
+    "cross_source_relations": 0,
+    "claims_supported": 0,
+    "claims_partially_supported": 21,
+    "claims_contradicted": 0,
+    "claims_uncertain": 0,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 3,
+    "verification_task_count": 21,
+    "verification_failure_count": 0,
+    "knowledge_known": 0,
+    "knowledge_likely": 21,
+    "knowledge_disputed": 0,
+    "knowledge_unknown": 0,
+    "knowledge_contradicted": 0,
+    "knowledge_unverifiable": 0,
+    "knowledge_gaps": 13,
+    "knowledge_orphan_claims": 0,
+    "option_eval_generated": 12,
+    "option_eval_grounded": 5,
+    "option_eval_skipped": false,
+    "option_eval_failed": false,
+    "evaluation_time_ms": 14513.697042129934,
+    "synthesis_recommendation_status": "insufficient_basis",
+    "synthesis_recommendation_present": false,
+    "synthesis_failed": false,
+    "synthesis_skipped": false,
+    "synthesis_time_ms": 35563.96729173139
+  },
+  "incremental_metrics": null,
+  "evidence_metrics": {
+    "sources_processed": 8,
+    "sources_with_evidence": 4,
+    "candidate_count": 13,
+    "validated_count": 13,
+    "rejected_count": 0,
+    "duplicate_count": 0,
+    "extraction_failures": 0,
+    "validation_failures": 0,
+    "processing_time_ms": 31711.69,
+    "model_name": "claude-sonnet-4-5-20250929",
+    "failure_count": 0
+  },
+  "claim_metrics": {
+    "evidence_items_processed": 13,
+    "candidate_claims_generated": 56,
+    "claims_accepted": 22,
+    "claims_rejected": 34,
+    "claims_rejected_unsupported": 31,
+    "claims_rejected_non_direct": 0,
+    "claims_rejected_deterministic": 5,
+    "claims_rejected_relevance": 3,
+    "duplicate_claims_merged": 1,
+    "unique_claims_persisted": 21,
+    "material_claims_count": 21,
+    "importance_high": 13,
+    "importance_medium": 9,
+    "importance_low": 0,
+    "extraction_failures": 0,
+    "validation_failures": 0,
+    "extraction_llm_calls": 13,
+    "llm_validation_calls": 15,
+    "validation_batches": 10,
+    "evidence_with_zero_claims": 3,
+    "claim_processing_max_concurrency": 3,
+    "claim_processing_peak_concurrency": 3,
+    "claim_prevalidate_exact_dedup_enabled": true,
+    "claim_prevalidate_exact_dedup_hits": 1,
+    "claim_validation_calls_avoided": 1,
+    "claim_provenance_merges": 1,
+    "claims_new": 21,
+    "claims_merged_existing": 0,
+    "new_claim_ids": [
+      996,
+      997,
+      998,
+      999,
+      1000,
+      1001,
+      1002,
+      1003,
+      1004,
+      1005,
+      1006,
+      1007,
+      1008,
+      1009,
+      1010,
+      1011,
+      1012,
+      1013,
+      1014,
+      1015,
+      1016
+    ],
+    "provenance_touched_claim_ids": [],
+    "claims_per_evidence_item": 1.69,
+    "processing_time_ms": 59322.18,
+    "model_name": "claude-sonnet-4-5-20250929",
+    "failure_count": 34
+  },
+  "verification_metrics": {
+    "material_claims_processed": 21,
+    "cross_source_relations_added": 0,
+    "deterministic_supports": 0,
+    "deterministic_contradicts": 0,
+    "deterministic_qualifies": 0,
+    "llm_classifications": 0,
+    "llm_batches": 7,
+    "insufficient_evidence": 0,
+    "supported": 0,
+    "partially_supported": 21,
+    "contradicted": 0,
+    "uncertain": 0,
+    "unverifiable": 0,
+    "processing_time_ms": 8952.28,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 3,
+    "verification_task_count": 21,
+    "failure_count": 0
+  },
+  "critique": {
+    "quality_score": 0.45,
+    "is_sufficient": false,
+    "coverage": "Evidence covers AWS cost management tools (E1-E3), AWS managed Kubernetes/EKS features (E4-E9), and GCP cost forecasting/reporting (E10-E13). However, coverage is incomplete: missing Azure entirely, missing GCP managed Kubernetes support, and lacking comparative analysis between providers.",
+    "source_quality": "All evidence comes from official documentation (AWS and GCP), which is highly credible. However, official docs tend to present features positively without discussing limitations or comparative weaknesses.",
+    "source_diversity": "Low diversity - only 2 cloud providers represented (AWS and GCP), with evidence concentrated in just 4 source URLs. Missing third-party comparative analyses, user experiences, or independent benchmarks. Azure completely absent.",
+    "temporal_alignment": "Evidence appears current but lacks explicit timestamps. Release notes (E10-E13) don't specify when features were released. No indication whether this represents 2026 state or older information.",
+    "potential_conflicts": [
+      "E3 states AWS Pricing Calculator estimates may not match actual fees, which somewhat contradicts the cost predictability value proposition implied by E1-E2",
+      "E9 mentions cost savings through Spot Instances, but Spot pricing is inherently unpredictable and may conflict with the 'cost predictability' criterion"
+    ],
+    "unsupported_areas": [
+      "Azure cost predictability features and tools",
+      "Azure managed Kubernetes (AKS) support and features",
+      "GCP managed Kubernetes (GKE) support, features, and automation capabilities",
+      "Comparative pricing models across AWS, GCP, and Azure",
+      "Actual cost predictability in practice (billing surprises, hidden costs, egress fees)",
+      "Startup-specific programs, credits, or pricing advantages",
+      "Managed Kubernetes feature comparison (control plane management, auto-scaling, monitoring, security)",
+      "Learning curve and operational complexity differences",
+      "Container registry integration and costs",
+      "Network egress costs which significantly impact predictability",
+      "Support tier requirements and costs for production Kubernetes",
+      "Third-party or independent comparative analyses",
+      "User experience data or case studies from startups"
+    ],
+    "issues": [
+      "Only 2 of 3 cloud providers covered (AWS and GCP present, Azure completely missing)",
+      "GCP managed Kubernetes (GKE) support not addressed despite being a key criterion",
+      "No comparative analysis between providers - evidence is siloed by vendor",
+      "Evidence is entirely from vendor documentation with inherent promotional bias",
+      "Cost predictability evidence focuses on forecasting/monitoring tools but doesn't address actual cost variability or billing surprises",
+      "No evidence on pricing models, commitment discounts, or egress costs that affect predictability",
+      "Missing real-world cost comparison data or benchmarks",
+      "No evidence on startup-specific considerations (credits, support programs, learning curves)",
+      "Temporal context unclear - release notes don't specify dates relative to 2026-09-02"
+    ],
+    "recommendations": [
+      "Conduct comprehensive search for Azure cost management and predictability documentation",
+      "Search for Azure Kubernetes Service (AKS) official documentation and features",
+      "Search for GCP Google Kubernetes Engine (GKE) official documentation and managed features",
+      "Seek third-party comparative analyses of AWS EKS vs GCP GKE vs Azure AKS",
+      "Find evidence on actual pricing models, commitment options, and discount structures for all three providers",
+      "Search for startup-specific cloud provider programs and credits",
+      "Look for independent cost comparison studies or benchmarks for containerized workloads",
+      "Find evidence on network egress costs and data transfer pricing across providers",
+      "Search for user experience reports, case studies, or reviews from startups using managed Kubernetes",
+      "Investigate hidden costs, billing surprises, or cost predictability challenges reported by users",
+      "Find comparative feature matrices for managed Kubernetes services",
+      "Search for recent (2025-2026) comparative analyses to ensure temporal relevance"
+    ]
+  },
+  "decision_synthesis_status": null,
+  "iteration_count": 1,
+  "sources_count": 8,
+  "evidence_count": 13,
+  "claims_count": 21,
+  "material_claims_count": 21
+}

@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+import unicodedata
 
 
 def normalize_claim_for_dedup(
@@ -10,14 +11,25 @@ def normalize_claim_for_dedup(
     geographic_scope: str | None = None,
 ) -> str:
     """
-    Normalize claim text for conservative duplicate detection.
+    Normalize claim text for conservative exact duplicate detection.
 
-    Preserves negation and does not strip numbers/units.
+    Safe transforms only:
+    - Unicode NFKC
+    - lowercase
+    - trim / collapse whitespace
+    - normalize quote variants
+    - strip trailing sentence punctuation (.!?)
+
+    Preserves negation, numbers, units, comparatives, and internal punctuation.
     """
-    normalized = text.lower().strip()
+    normalized = unicodedata.normalize("NFKC", text)
+    normalized = normalized.lower().strip()
     normalized = re.sub(r"\s+", " ", normalized)
-    # Normalize quotes/dashes but keep negation words
-    normalized = normalized.replace("'", "'")
+    # Normalize quote variants (non-semantic)
+    normalized = normalized.replace("'", "'").replace("'", "'")
+    normalized = normalized.replace(""", '"').replace(""", '"')
+    # Trailing sentence punctuation only — keeps "v1.0", "$10", "10%" intact
+    normalized = re.sub(r"[.!?]+$", "", normalized).strip()
     parts = [normalized]
     if temporal_scope:
         parts.append(f"t:{temporal_scope.lower().strip()}")

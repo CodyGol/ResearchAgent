@@ -78,6 +78,48 @@ class Settings(BaseSettings):
         validation_alias="CACHE_TTL_HOURS",
     )
 
+    # Execution: bounded verification concurrency (S1a). Set to 1 for serial rollback.
+    verification_max_concurrency: int = Field(
+        default=3,
+        description="Max concurrent material-claim verification tasks",
+        ge=1,
+        le=8,
+        validation_alias="VERIFICATION_MAX_CONCURRENCY",
+    )
+
+    # S1e: bounded source-level evidence extraction concurrency. Set to 1 for serial rollback.
+    evidence_max_concurrency: int = Field(
+        default=3,
+        description="Max concurrent source evidence-extraction tasks",
+        ge=1,
+        le=8,
+        validation_alias="EVIDENCE_MAX_CONCURRENCY",
+    )
+
+    # Opt1 / S1f profiling: bounded claim extract+validate concurrency. Default unchanged at 3.
+    claim_processing_max_concurrency: int = Field(
+        default=3,
+        description="Max concurrent claim extract/validate tasks per phase",
+        ge=1,
+        le=8,
+        validation_alias="CLAIM_PROCESSING_MAX_CONCURRENCY",
+    )
+
+    # S1b: skip LLM validation for exact-equivalent already-accepted claims.
+    claim_prevalidate_exact_dedup: bool = Field(
+        default=True,
+        description="Skip redundant LLM claim validation for exact-normalized duplicates",
+        validation_alias="CLAIM_PREVALIDATE_EXACT_DEDUP",
+    )
+
+    # S1c: process only new sources/evidence/affected claims on Critic refine loops.
+    # Set INCREMENTAL_REFINE=false for full-replay rollback / A/B.
+    incremental_refine: bool = Field(
+        default=True,
+        description="Incremental Critic-loop processing (delta sources/evidence/claims)",
+        validation_alias="INCREMENTAL_REFINE",
+    )
+
     # LangSmith Observability Configuration
     langchain_project: str = Field(
         default="the-oracle",

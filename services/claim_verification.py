@@ -1,5 +1,8 @@
 """Cross-source verification of material claims against validated evidence."""
 
+from __future__ import annotations
+
+import asyncio
 import logging
 import re
 import time
@@ -29,6 +32,9 @@ logger = logging.getLogger(__name__)
 _MAX_CANDIDATES = 5
 _UNVERIFIABLE_TYPES = frozenset({"opinion", "predictive", "analytical"})
 
+# Default when settings are unavailable (tests may pass max_concurrency explicitly).
+VERIFICATION_MAX_CONCURRENCY = 3
+
 
 @dataclass
 class ClaimVerificationMetrics:
@@ -48,6 +54,9 @@ class ClaimVerificationMetrics:
     uncertain: int = 0
     unverifiable: int = 0
     processing_time_ms: float = 0.0
+    verification_max_concurrency: int = VERIFICATION_MAX_CONCURRENCY
+    verification_peak_concurrency: int = 0
+    verification_task_count: int = 0
     failures: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -66,8 +75,27 @@ class ClaimVerificationMetrics:
             "uncertain": self.uncertain,
             "unverifiable": self.unverifiable,
             "processing_time_ms": self.processing_time_ms,
+            "verification_max_concurrency": self.verification_max_concurrency,
+            "verification_peak_concurrency": self.verification_peak_concurrency,
+            "verification_task_count": self.verification_task_count,
             "failure_count": len(self.failures),
         }
+
+
+@dataclass
+class _ClaimVerificationWorkResult:
+    """Immutable per-claim compute result (no shared-state mutation)."""
+
+    claim_index: int
+    claim_id: int
+    verification: VerificationResult | None = None
+    new_relations: list[ClaimEvidenceRelation] = field(default_factory=list)
+    deterministic_supports: int = 0
+    deterministic_contradicts: int = 0
+    deterministic_qualifies: int = 0
+    llm_classifications: int = 0
+    llm_batches: int = 0
+    error: str | None = None
 
 
 def source_publisher_domain(source: Source | None) -> str:
@@ -499,6 +527,164 @@ def aggregate_verification_status(
     )
 
 
+def _default_max_concurrency() -> int:
+    try:
+        from config import settings
+
+        return int(settings.verification_max_concurrency)
+    except Exception:
+        return VERIFICATION_MAX_CONCURRENCY
+
+
+async def _verify_one_claim(
+    claim_index: int,
+    claim: Claim,
+    *,
+    evidence_list: list[Evidence],
+    candidate_evidence: list[Evidence],
+    evidence_by_id: dict[int, Evidence],
+    sources_by_id: dict[int, Source],
+    origin_relations: list[ClaimEvidenceRelation],
+    origin_pair_keys: set[tuple[int, int, ClaimEvidenceRelationship]],
+    research_run_id: int,
+    llm: Any | None,
+    use_llm: bool,
+    semaphore: asyncio.Semaphore,
+    in_flight: dict[str, int],
+) -> _ClaimVerificationWorkResult:
+    """
+    Concurrent-safe unit: candidate select → classify → aggregate for one claim.
+
+    Does NOT mutate shared relation lists or persist.
+
+    candidate_evidence: pool used for cross-source candidate selection (may be a
+    delta subset). evidence_by_id must still cover all evidence referenced by
+    origin_relations for correct aggregation.
+    """
+    assert claim.id is not None
+    work = _ClaimVerificationWorkResult(claim_index=claim_index, claim_id=claim.id)
+
+    async with semaphore:
+        in_flight["current"] += 1
+        in_flight["peak"] = max(in_flight["peak"], in_flight["current"])
+        try:
+            try:
+                origin_ids = _origin_evidence_ids(claim.id, origin_relations)
+                origin_domains = _origin_domains(
+                    claim.id, origin_relations, evidence_by_id, sources_by_id
+                )
+                candidates = select_cross_source_candidates(
+                    claim,
+                    candidate_evidence,
+                    sources_by_id,
+                    origin_ids,
+                    origin_domains,
+                )
+
+                local_relations = list(origin_relations)
+                local_pairs = set(origin_pair_keys)
+                ambiguous: list[Evidence] = []
+
+                for ev in candidates:
+                    det = _classify_deterministic(claim, ev)
+                    if det:
+                        rel_enum = ClaimEvidenceRelationship(det.relationship)
+                        key = (claim.id, ev.id or 0, rel_enum)
+                        if key not in local_pairs:
+                            relation = ClaimEvidenceRelation(
+                                claim_id=claim.id,
+                                evidence_id=ev.id or 0,
+                                relationship=rel_enum,
+                                reasoning=det.reasoning,
+                            )
+                            work.new_relations.append(relation)
+                            local_relations.append(relation)
+                            local_pairs.add(key)
+                            if rel_enum == ClaimEvidenceRelationship.SUPPORTS:
+                                work.deterministic_supports += 1
+                            elif rel_enum == ClaimEvidenceRelationship.CONTRADICTS:
+                                work.deterministic_contradicts += 1
+                            else:
+                                work.deterministic_qualifies += 1
+                    else:
+                        ambiguous.append(ev)
+
+                if ambiguous and use_llm and llm is not None:
+                    work.llm_batches += 1
+                    llm_results = await _classify_batch_llm(claim, ambiguous, llm=llm)
+                    work.llm_classifications += len(llm_results)
+                    for assessment in llm_results:
+                        rel_enum = ClaimEvidenceRelationship(assessment.relationship)
+                        key = (claim.id, assessment.evidence_id, rel_enum)
+                        if key in local_pairs:
+                            continue
+                        relation = ClaimEvidenceRelation(
+                            claim_id=claim.id,
+                            evidence_id=assessment.evidence_id,
+                            relationship=rel_enum,
+                            reasoning=assessment.reasoning,
+                        )
+                        work.new_relations.append(relation)
+                        local_relations.append(relation)
+                        local_pairs.add(key)
+
+                status, confidence, reasoning = aggregate_verification_status(
+                    claim, local_relations, evidence_by_id, sources_by_id
+                )
+                work.verification = VerificationResult(
+                    claim_id=claim.id,
+                    research_run_id=research_run_id,
+                    status=status,
+                    confidence=confidence,
+                    reasoning=reasoning,
+                    knowledge_category=None,
+                )
+                return work
+            except Exception as e:
+                logger.warning(
+                    "Verification failed for claim %s: %s", claim.id, e
+                )
+                work.error = str(e)
+                return work
+        finally:
+            in_flight["current"] -= 1
+
+
+def _merge_work_into_metrics(
+    metrics: ClaimVerificationMetrics,
+    work: _ClaimVerificationWorkResult,
+) -> None:
+    metrics.material_claims_processed += 1
+    metrics.cross_source_relations_added += len(work.new_relations)
+    metrics.deterministic_supports += work.deterministic_supports
+    metrics.deterministic_contradicts += work.deterministic_contradicts
+    metrics.deterministic_qualifies += work.deterministic_qualifies
+    metrics.llm_classifications += work.llm_classifications
+    metrics.llm_batches += work.llm_batches
+    if work.error:
+        metrics.failures.append({
+            "claim_id": work.claim_id,
+            "failure_type": "verification_error",
+            "error": work.error,
+        })
+        return
+    if work.verification is None:
+        return
+    status = work.verification.status
+    if status == VerificationStatus.SUPPORTED:
+        metrics.supported += 1
+    elif status == VerificationStatus.PARTIALLY_SUPPORTED:
+        metrics.partially_supported += 1
+    elif status == VerificationStatus.CONTRADICTED:
+        metrics.contradicted += 1
+    elif status == VerificationStatus.UNCERTAIN:
+        metrics.uncertain += 1
+    elif status == VerificationStatus.UNVERIFIABLE:
+        metrics.unverifiable += 1
+    else:
+        metrics.insufficient_evidence += 1
+
+
 async def verify_material_claims(
     material_claims: list[Claim],
     evidence_list: list[Evidence],
@@ -508,6 +694,8 @@ async def verify_material_claims(
     *,
     llm: Any | None = None,
     use_llm: bool = True,
+    max_concurrency: int | None = None,
+    candidate_evidence: list[Evidence] | None = None,
 ) -> tuple[
     list[VerificationResult],
     list[ClaimEvidenceRelation],
@@ -516,113 +704,80 @@ async def verify_material_claims(
     """
     Cross-source verification for material claims.
 
+    Per-claim candidate classify/LLM runs under a bounded semaphore.
+    Relation merge and VerificationResult ordering remain serial by claim index.
+
     Preserves origin SUPPORTS relations; adds cross-source links only.
+
+    candidate_evidence: optional subset used for candidate selection (S1c delta).
+    Aggregation still uses full evidence_list via evidence_by_id.
     """
     start = time.monotonic()
-    metrics = ClaimVerificationMetrics()
+    concurrency = max(1, int(max_concurrency if max_concurrency is not None else _default_max_concurrency()))
+    metrics = ClaimVerificationMetrics(verification_max_concurrency=concurrency)
     evidence_by_id = {ev.id: ev for ev in evidence_list if ev.id is not None}
     sources_by_id = {s.id: s for s in sources if s.id is not None}
+    select_pool = candidate_evidence if candidate_evidence is not None else evidence_list
 
-    all_relations = list(origin_relations)
-    new_relations: list[ClaimEvidenceRelation] = []
-    verifications: list[VerificationResult] = []
-
-    existing_pairs = {
+    origin_pair_keys = {
         (rel.claim_id, rel.evidence_id, rel.relationship)
         for rel in origin_relations
     }
 
-    for claim in material_claims:
-        if claim.id is None:
-            continue
-        metrics.material_claims_processed += 1
+    work_items: list[tuple[int, Claim]] = [
+        (idx, claim)
+        for idx, claim in enumerate(material_claims)
+        if claim.id is not None
+    ]
+    metrics.verification_task_count = len(work_items)
 
-        origin_ids = _origin_evidence_ids(claim.id, all_relations)
-        origin_domains = _origin_domains(
-            claim.id, all_relations, evidence_by_id, sources_by_id
-        )
+    if not work_items:
+        metrics.processing_time_ms = round((time.monotonic() - start) * 1000, 2)
+        return [], [], metrics
 
-        candidates = select_cross_source_candidates(
+    semaphore = asyncio.Semaphore(concurrency)
+    in_flight = {"current": 0, "peak": 0}
+
+    async def _run(idx: int, claim: Claim) -> _ClaimVerificationWorkResult:
+        return await _verify_one_claim(
+            idx,
             claim,
-            evidence_list,
-            sources_by_id,
-            origin_ids,
-            origin_domains,
+            evidence_list=evidence_list,
+            candidate_evidence=select_pool,
+            evidence_by_id=evidence_by_id,
+            sources_by_id=sources_by_id,
+            origin_relations=origin_relations,
+            origin_pair_keys=origin_pair_keys,
+            research_run_id=research_run_id,
+            llm=llm,
+            use_llm=use_llm,
+            semaphore=semaphore,
+            in_flight=in_flight,
         )
 
-        ambiguous: list[Evidence] = []
-        for ev in candidates:
-            det = _classify_deterministic(claim, ev)
-            if det:
-                rel_enum = ClaimEvidenceRelationship(det.relationship)
-                key = (claim.id, ev.id, rel_enum)
-                if key not in existing_pairs:
-                    relation = ClaimEvidenceRelation(
-                        claim_id=claim.id,
-                        evidence_id=ev.id or 0,
-                        relationship=rel_enum,
-                        reasoning=det.reasoning,
-                    )
-                    new_relations.append(relation)
-                    all_relations.append(relation)
-                    existing_pairs.add(key)
-                    metrics.cross_source_relations_added += 1
-                    if rel_enum == ClaimEvidenceRelationship.SUPPORTS:
-                        metrics.deterministic_supports += 1
-                    elif rel_enum == ClaimEvidenceRelationship.CONTRADICTS:
-                        metrics.deterministic_contradicts += 1
-                    else:
-                        metrics.deterministic_qualifies += 1
-            else:
-                ambiguous.append(ev)
+    work_results = await asyncio.gather(
+        *[_run(idx, claim) for idx, claim in work_items]
+    )
+    metrics.verification_peak_concurrency = in_flight["peak"]
 
-        if ambiguous and use_llm and llm is not None:
-            metrics.llm_batches += 1
-            llm_results = await _classify_batch_llm(claim, ambiguous, llm=llm)
-            metrics.llm_classifications += len(llm_results)
-            for assessment in llm_results:
-                rel_enum = ClaimEvidenceRelationship(assessment.relationship)
-                key = (claim.id, assessment.evidence_id, rel_enum)
-                if key in existing_pairs:
-                    continue
-                relation = ClaimEvidenceRelation(
-                    claim_id=claim.id,
-                    evidence_id=assessment.evidence_id,
-                    relationship=rel_enum,
-                    reasoning=assessment.reasoning,
-                )
-                new_relations.append(relation)
-                all_relations.append(relation)
-                existing_pairs.add(key)
-                metrics.cross_source_relations_added += 1
+    # Deterministic merge: original material-claim order, not completion order.
+    ordered = sorted(work_results, key=lambda r: r.claim_index)
+    new_relations: list[ClaimEvidenceRelation] = []
+    verifications: list[VerificationResult] = []
+    merged_pairs = set(origin_pair_keys)
 
-        status, confidence, reasoning = aggregate_verification_status(
-            claim, all_relations, evidence_by_id, sources_by_id
-        )
-
-        if status == VerificationStatus.SUPPORTED:
-            metrics.supported += 1
-        elif status == VerificationStatus.PARTIALLY_SUPPORTED:
-            metrics.partially_supported += 1
-        elif status == VerificationStatus.CONTRADICTED:
-            metrics.contradicted += 1
-        elif status == VerificationStatus.UNCERTAIN:
-            metrics.uncertain += 1
-        elif status == VerificationStatus.UNVERIFIABLE:
-            metrics.unverifiable += 1
-        else:
-            metrics.insufficient_evidence += 1
-
-        verifications.append(
-            VerificationResult(
-                claim_id=claim.id,
-                research_run_id=research_run_id,
-                status=status,
-                confidence=confidence,
-                reasoning=reasoning,
-                knowledge_category=None,
-            )
-        )
+    for work in ordered:
+        _merge_work_into_metrics(metrics, work)
+        for relation in work.new_relations:
+            key = (relation.claim_id, relation.evidence_id, relation.relationship)
+            if key in merged_pairs:
+                continue
+            merged_pairs.add(key)
+            new_relations.append(relation)
+        if work.verification is not None:
+            verifications.append(work.verification)
 
     metrics.processing_time_ms = round((time.monotonic() - start) * 1000, 2)
+    # Keep cross_source_relations_added aligned with actually merged unique relations.
+    metrics.cross_source_relations_added = len(new_relations)
     return verifications, new_relations, metrics

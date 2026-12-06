@@ -1,0 +1,481 @@
+{
+  "query": "Should we use OpenAI or Anthropic for an enterprise support agent if cost is our most important consideration?",
+  "total_runtime_ms": 308523.8,
+  "total_runtime_s": 308.52,
+  "stage_table": [
+    {
+      "stage": "claim_extractor",
+      "time_ms": 96751.19,
+      "time_s": 96.75,
+      "pct_of_total": 31.4,
+      "calls": 1
+    },
+    {
+      "stage": "claim_verifier",
+      "time_ms": 53086.74,
+      "time_s": 53.09,
+      "pct_of_total": 17.2,
+      "calls": 1
+    },
+    {
+      "stage": "evidence_extractor",
+      "time_ms": 45198.43,
+      "time_s": 45.2,
+      "pct_of_total": 14.6,
+      "calls": 1
+    },
+    {
+      "stage": "decision_synthesizer",
+      "time_ms": 34281.62,
+      "time_s": 34.28,
+      "pct_of_total": 11.1,
+      "calls": 1
+    },
+    {
+      "stage": "critic",
+      "time_ms": 24206.93,
+      "time_s": 24.21,
+      "pct_of_total": 7.8,
+      "calls": 1
+    },
+    {
+      "stage": "writer",
+      "time_ms": 19929.53,
+      "time_s": 19.93,
+      "pct_of_total": 6.5,
+      "calls": 1
+    },
+    {
+      "stage": "option_evaluator",
+      "time_ms": 14765.43,
+      "time_s": 14.77,
+      "pct_of_total": 4.8,
+      "calls": 1
+    },
+    {
+      "stage": "researcher",
+      "time_ms": 11553.38,
+      "time_s": 11.55,
+      "pct_of_total": 3.7,
+      "calls": 1
+    },
+    {
+      "stage": "decision_framer",
+      "time_ms": 8328.49,
+      "time_s": 8.33,
+      "pct_of_total": 2.7,
+      "calls": 1
+    },
+    {
+      "stage": "knowledge_state",
+      "time_ms": 179.8,
+      "time_s": 0.18,
+      "pct_of_total": 0.1,
+      "calls": 1
+    },
+    {
+      "stage": "planner",
+      "time_ms": 114.48,
+      "time_s": 0.11,
+      "pct_of_total": 0.0,
+      "calls": 1
+    },
+    {
+      "stage": "decision_brief",
+      "time_ms": 0.24,
+      "time_s": 0.0,
+      "pct_of_total": 0.0,
+      "calls": 1
+    },
+    {
+      "stage": "router",
+      "time_ms": 0.21,
+      "time_s": 0.0,
+      "pct_of_total": 0.0,
+      "calls": 1
+    }
+  ],
+  "researcher_breakdown_ms": {
+    "coverage_preparation_ms": 0.07,
+    "source_processing_ms": 336.82
+  },
+  "search_breakdown": [
+    {
+      "category": "coverage_primary",
+      "time_ms": 6951.05,
+      "calls": 2,
+      "results": 20
+    },
+    {
+      "category": "planner_search",
+      "time_ms": 4257.24,
+      "calls": 1,
+      "results": 5
+    }
+  ],
+  "search_total_ms": 11208.29,
+  "llm_breakdown_by_node": [
+    {
+      "node": "claim_deduplicator",
+      "time_ms": 13.18,
+      "calls": 48
+    },
+    {
+      "node": "claim_extractor",
+      "time_ms": 209639.57,
+      "calls": 15
+    },
+    {
+      "node": "claim_repository",
+      "time_ms": 545.44,
+      "calls": 2
+    },
+    {
+      "node": "claim_validator",
+      "time_ms": 70429.85,
+      "calls": 14
+    },
+    {
+      "node": "claim_verification",
+      "time_ms": 152748.19,
+      "calls": 42
+    },
+    {
+      "node": "critic",
+      "time_ms": 24205.66,
+      "calls": 1
+    },
+    {
+      "node": "decision_framer",
+      "time_ms": 8327.3,
+      "calls": 1
+    },
+    {
+      "node": "decision_synthesizer",
+      "time_ms": 34276.97,
+      "calls": 1
+    },
+    {
+      "node": "evidence_extractor",
+      "time_ms": 44767.81,
+      "calls": 8
+    },
+    {
+      "node": "option_evaluator",
+      "time_ms": 14762.84,
+      "calls": 1
+    },
+    {
+      "node": "writer",
+      "time_ms": 19927.56,
+      "calls": 1
+    }
+  ],
+  "llm_total_ms": 579644.37,
+  "llm_breakdown_by_operation": [
+    {
+      "operation": "claim_extractor.extract_claims",
+      "time_ms": 209639.57,
+      "calls": 15
+    },
+    {
+      "operation": "claim_verification.classify_relationships_batch",
+      "time_ms": 152748.19,
+      "calls": 42
+    },
+    {
+      "operation": "claim_validator.validate_claims_batch",
+      "time_ms": 65274.19,
+      "calls": 12
+    },
+    {
+      "operation": "evidence_extractor.extract_evidence",
+      "time_ms": 44767.81,
+      "calls": 8
+    },
+    {
+      "operation": "decision_synthesizer.synthesize_decision",
+      "time_ms": 34276.97,
+      "calls": 1
+    },
+    {
+      "operation": "critic.evaluate_evidence_quality",
+      "time_ms": 24205.66,
+      "calls": 1
+    },
+    {
+      "operation": "writer.synthesize_evidence_grounded_report",
+      "time_ms": 19927.56,
+      "calls": 1
+    },
+    {
+      "operation": "option_evaluator.evaluate_options",
+      "time_ms": 14762.84,
+      "calls": 1
+    },
+    {
+      "operation": "decision_framer.detect_and_frame",
+      "time_ms": 8327.3,
+      "calls": 1
+    },
+    {
+      "operation": "claim_validator.validate_claim_support",
+      "time_ms": 5155.66,
+      "calls": 2
+    },
+    {
+      "operation": "claim_repository.persist_claim",
+      "time_ms": 365.14,
+      "calls": 1
+    },
+    {
+      "operation": "claim_repository.persist_claim_evidence",
+      "time_ms": 180.3,
+      "calls": 1
+    },
+    {
+      "operation": "claim_deduplicator.deduplicate_claim",
+      "time_ms": 13.18,
+      "calls": 48
+    }
+  ],
+  "critic_iterations": [
+    {
+      "iteration": 0,
+      "nodes": {
+        "router": 0.21,
+        "decision_framer": 8328.49,
+        "planner": 114.48,
+        "researcher": 11553.38,
+        "evidence_extractor": 45198.43,
+        "claim_extractor": 96751.19,
+        "claim_verifier": 53086.74,
+        "critic": 24206.93
+      }
+    },
+    {
+      "iteration": 1,
+      "nodes": {
+        "knowledge_state": 179.8,
+        "option_evaluator": 14765.43,
+        "decision_synthesizer": 34281.62,
+        "writer": 19929.53
+      }
+    }
+  ],
+  "flags": {
+    "planner_cache_hit": true,
+    "decision_framing_reported_ms": 8328.12,
+    "option_evaluation_reported_ms": 14764.75,
+    "decision_synthesis_reported_ms": 34281.04,
+    "evidence_extraction_reported_ms": 45198.06,
+    "claim_extraction_reported_ms": 96750.66,
+    "claim_verification_reported_ms": 52489.95,
+    "verification_max_concurrency": 3,
+    "verification_peak_concurrency": 3,
+    "verification_task_count": 48,
+    "verification_failure_count": 0,
+    "verification_llm_batches": 42,
+    "knowledge_state_reported_ms": 1.18,
+    "decision_coverage_metrics": {
+      "decision_coverage_pairs": 2,
+      "authoritative_search_attempts": 2,
+      "authoritative_retries": 0,
+      "authoritative_results_found": 2,
+      "authoritative_evidence_accepted": 25,
+      "decision_coverage_pairs_without_evidence": 0,
+      "pair_details": [
+        {
+          "option": "OpenAI",
+          "criterion": "Cost",
+          "primary_query": "OpenAI API pricing official",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        },
+        {
+          "option": "Anthropic",
+          "criterion": "Cost",
+          "primary_query": "Anthropic API pricing official",
+          "retry_query": null,
+          "retry_domains": null,
+          "authoritative_hit_primary": true,
+          "authoritative_hit_retry": false
+        }
+      ]
+    },
+    "search_queries_executed": 3,
+    "iteration_count": 1,
+    "decision_brief_ms": 0.24
+  },
+  "raw_profile": {
+    "total_ms": 0.01,
+    "node_ms": {
+      "router": 0.21,
+      "decision_framer": 8328.49,
+      "planner": 114.48,
+      "researcher": 11553.38,
+      "evidence_extractor": 45198.43,
+      "claim_extractor": 96751.19,
+      "claim_verifier": 53086.74,
+      "critic": 24206.93,
+      "knowledge_state": 179.8,
+      "option_evaluator": 14765.43,
+      "decision_synthesizer": 34281.62,
+      "writer": 19929.53
+    },
+    "node_calls": {
+      "router": 1,
+      "decision_framer": 1,
+      "planner": 1,
+      "researcher": 1,
+      "evidence_extractor": 1,
+      "claim_extractor": 1,
+      "claim_verifier": 1,
+      "critic": 1,
+      "knowledge_state": 1,
+      "option_evaluator": 1,
+      "decision_synthesizer": 1,
+      "writer": 1
+    },
+    "node_ms_by_iteration": {
+      "0": {
+        "router": 0.21,
+        "decision_framer": 8328.49,
+        "planner": 114.48,
+        "researcher": 11553.38,
+        "evidence_extractor": 45198.43,
+        "claim_extractor": 96751.19,
+        "claim_verifier": 53086.74,
+        "critic": 24206.93
+      },
+      "1": {
+        "knowledge_state": 179.8,
+        "option_evaluator": 14765.43,
+        "decision_synthesizer": 34281.62,
+        "writer": 19929.53
+      }
+    },
+    "researcher_ms": {
+      "coverage_preparation_ms": 0.07,
+      "source_processing_ms": 336.82
+    },
+    "search_ms": {
+      "coverage_primary": 6951.05,
+      "planner_search": 4257.24
+    },
+    "search_calls": {
+      "coverage_primary": 2,
+      "planner_search": 1
+    },
+    "search_results": {
+      "coverage_primary": 20,
+      "planner_search": 5
+    },
+    "llm_ms": {
+      "decision_framer.detect_and_frame": 8327.3,
+      "evidence_extractor.extract_evidence": 44767.81,
+      "claim_extractor.extract_claims": 209639.57,
+      "claim_validator.validate_claims_batch": 65274.19,
+      "claim_validator.validate_claim_support": 5155.66,
+      "claim_deduplicator.deduplicate_claim": 13.18,
+      "claim_repository.persist_claim_evidence": 180.3,
+      "claim_repository.persist_claim": 365.14,
+      "claim_verification.classify_relationships_batch": 152748.19,
+      "critic.evaluate_evidence_quality": 24205.66,
+      "option_evaluator.evaluate_options": 14762.84,
+      "decision_synthesizer.synthesize_decision": 34276.97,
+      "writer.synthesize_evidence_grounded_report": 19927.56
+    },
+    "llm_calls": {
+      "decision_framer.detect_and_frame": 1,
+      "evidence_extractor.extract_evidence": 8,
+      "claim_extractor.extract_claims": 15,
+      "claim_validator.validate_claims_batch": 12,
+      "claim_validator.validate_claim_support": 2,
+      "claim_deduplicator.deduplicate_claim": 48,
+      "claim_repository.persist_claim_evidence": 1,
+      "claim_repository.persist_claim": 1,
+      "claim_verification.classify_relationships_batch": 42,
+      "critic.evaluate_evidence_quality": 1,
+      "option_evaluator.evaluate_options": 1,
+      "decision_synthesizer.synthesize_decision": 1,
+      "writer.synthesize_evidence_grounded_report": 1
+    },
+    "llm_ms_by_node": {
+      "decision_framer": 8327.3,
+      "evidence_extractor": 44767.81,
+      "claim_extractor": 209639.57,
+      "claim_validator": 70429.85,
+      "claim_deduplicator": 13.18,
+      "claim_repository": 545.44,
+      "claim_verification": 152748.19,
+      "critic": 24205.66,
+      "option_evaluator": 14762.84,
+      "decision_synthesizer": 34276.97,
+      "writer": 19927.56
+    },
+    "llm_calls_by_node": {
+      "decision_framer": 1,
+      "evidence_extractor": 8,
+      "claim_extractor": 15,
+      "claim_validator": 14,
+      "claim_deduplicator": 48,
+      "claim_repository": 2,
+      "claim_verification": 42,
+      "critic": 1,
+      "option_evaluator": 1,
+      "decision_synthesizer": 1,
+      "writer": 1
+    },
+    "flags": {
+      "planner_cache_hit": true,
+      "decision_framing_reported_ms": 8328.12,
+      "option_evaluation_reported_ms": 14764.75,
+      "decision_synthesis_reported_ms": 34281.04,
+      "evidence_extraction_reported_ms": 45198.06,
+      "claim_extraction_reported_ms": 96750.66,
+      "claim_verification_reported_ms": 52489.95,
+      "verification_max_concurrency": 3,
+      "verification_peak_concurrency": 3,
+      "verification_task_count": 48,
+      "verification_failure_count": 0,
+      "verification_llm_batches": 42,
+      "knowledge_state_reported_ms": 1.18,
+      "decision_coverage_metrics": {
+        "decision_coverage_pairs": 2,
+        "authoritative_search_attempts": 2,
+        "authoritative_retries": 0,
+        "authoritative_results_found": 2,
+        "authoritative_evidence_accepted": 25,
+        "decision_coverage_pairs_without_evidence": 0,
+        "pair_details": [
+          {
+            "option": "OpenAI",
+            "criterion": "Cost",
+            "primary_query": "OpenAI API pricing official",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          },
+          {
+            "option": "Anthropic",
+            "criterion": "Cost",
+            "primary_query": "Anthropic API pricing official",
+            "retry_query": null,
+            "retry_domains": null,
+            "authoritative_hit_primary": true,
+            "authoritative_hit_retry": false
+          }
+        ]
+      },
+      "search_queries_executed": 3,
+      "iteration_count": 1,
+      "decision_brief_ms": 0.24
+    }
+  },
+  "wall_clock_ms": 308523.8,
+  "wall_clock_s": 308.52
+}

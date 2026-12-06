@@ -2,6 +2,7 @@
 
 from domain.models import ResearchRunStatus
 from services.cost_metrics import CostMetrics
+from services.latency_profile import LatencyProfile
 from services.query_router import classify_query
 from services.research_run_service import RunContext, finalize_research_run, start_research_run
 from state import AgentState
@@ -20,6 +21,7 @@ async def create_initial_state(query: str) -> tuple[AgentState, RunContext]:
     ctx = await start_research_run(query)
     classification = classify_query(query)
     cost = CostMetrics(complexity_class=classification.route.value)
+    latency = LatencyProfile()
     state: AgentState = {
         "user_query": query,
         "query_classification": classification.model_dump(mode="json"),
@@ -48,6 +50,13 @@ async def create_initial_state(query: str) -> tuple[AgentState, RunContext]:
         "source_dedup_metrics": None,
         "report_metrics": None,
         "cost_metrics": cost.to_dict(),
+        "incremental_metrics": None,
+        "processed_source_keys": None,
+        "incremental_new_evidence_ids": None,
+        "incremental_new_claim_ids": None,
+        "incremental_provenance_touched_claim_ids": None,
+        "incremental_sources_to_process_keys": None,
+        "latency_profile": latency.to_dict(),
         "research_sufficient": False,
         "research_plan": None,
         "research_results": None,
