@@ -41,8 +41,8 @@ function DatePill({
       onClick={() => onSelect(date)}
       className={`shrink-0 rounded-full border px-3 py-1 text-center text-sm tabular-nums transition ${
         active
-          ? "border-stone-900 bg-stone-900 text-white"
-          : "border-stone-200 bg-white text-stone-700 hover:border-stone-400"
+          ? "border-accent/60 bg-accent/15 text-ink"
+          : "border-line bg-surface text-ink-2 hover:border-ink-4 hover:text-ink"
       }`}
     >
       <span className="mr-1 text-xs opacity-70">{formatWeekday(date)}</span>
@@ -82,14 +82,14 @@ export function GameSlate({
 
   return (
     <MarketShell dateLabel={formatSlateDate(selected)}>
-      <div className="mx-auto max-w-5xl px-4 py-6" data-testid="game-slate">
-        <nav aria-label="Slate dates" className="mb-5 flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="mx-auto max-w-5xl px-4 py-8" data-testid="game-slate">
+        <nav aria-label="Slate dates" className="mb-8 flex items-center gap-2 overflow-x-auto pb-1">
           <button
             type="button"
             aria-label="Previous slate date"
             disabled={!previous}
             onClick={() => previous && choose(previous)}
-            className="shrink-0 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-sm disabled:opacity-40"
+            className="shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-sm text-ink-2 hover:border-ink-4 disabled:opacity-30 disabled:hover:border-line"
           >
             ‹
           </button>
@@ -101,36 +101,40 @@ export function GameSlate({
             aria-label="Next slate date"
             disabled={!next}
             onClick={() => next && choose(next)}
-            className="shrink-0 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-sm disabled:opacity-40"
+            className="shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-sm text-ink-2 hover:border-ink-4 disabled:opacity-30 disabled:hover:border-line"
           >
             ›
           </button>
         </nav>
 
-        <section className="mb-5 flex flex-wrap items-start justify-between gap-4" data-testid="slate-summary">
+        <section className="mb-6 flex flex-wrap items-end justify-between gap-4" data-testid="slate-summary">
           <div>
-            <h1 className="text-2xl font-semibold tabular-nums tracking-tight">{formatSlateDate(selected)}</h1>
-            <p className="mt-1 text-sm tabular-nums text-stone-600">
-              <span data-testid="game-count">{plural(summary.total, "game")}</span>
-              {" · "}
-              <span data-testid="executable-count">{summary.executable} with executable Kalshi books</span>
+            <h1 className="text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl">{formatSlateDate(selected)}</h1>
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm tabular-nums text-ink-2">
+              <span className="rounded-full bg-white/5 px-2.5 py-0.5" data-testid="game-count">{plural(summary.total, "game")}</span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 ${summary.executable > 0 ? "bg-emerald-400/10 text-emerald-300" : "bg-white/5"}`}
+                data-testid="executable-count"
+              >
+                {summary.executable} with executable Kalshi books
+              </span>
             </p>
           </div>
           {slate.refresh_enabled === true ? <RefreshPanel refresh={refresh} /> : null}
         </section>
 
         {games.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-sm" data-testid="slate-empty">
+          <div className="rounded-2xl border border-dashed border-line bg-surface/60 p-8 text-sm text-ink-2" data-testid="slate-empty">
             <p>
               No games loaded for {formatShortDate(selected)} yet — run{" "}
-              <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">refresh_nba_slate.py</code> to populate.
+              <code className="rounded bg-white/10 px-1 py-0.5 text-xs">refresh_nba_slate.py</code> to populate.
             </p>
             {latest && latest !== selected ? (
               <button
                 type="button"
                 data-testid="latest-slate"
                 onClick={() => choose(latest)}
-                className="mt-3 rounded-full border border-stone-300 bg-white px-3 py-1 text-sm tabular-nums hover:border-stone-500"
+                className="mt-3 rounded-full border border-line bg-surface px-3 py-1 text-sm tabular-nums text-ink-2 hover:border-ink-4 hover:text-ink"
               >
                 View latest slate · {formatShortDate(latest)}
               </button>
@@ -138,14 +142,14 @@ export function GameSlate({
           </div>
         ) : (
           <>
-            <ul className="space-y-3">
+            <ul className="space-y-4">
               {games.map((game) => (
                 <li key={game.official_game_id}>
                   <GameCard game={game} timeZone={timeZone} />
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-xs text-stone-500">
+            <p className="mt-6 max-w-3xl text-xs leading-relaxed text-ink-4">
               Consensus is the no-vig sportsbook probability. Kalshi ask is the YES price for that team. Edge Δ is ask minus
               consensus in points, highlighted at {EDGE_HIGHLIGHT_PP} pp or more, and only for executable in-window books. It
               is a comparison, not a recommendation.
@@ -153,7 +157,7 @@ export function GameSlate({
           </>
         )}
 
-        <footer className="mt-8 border-t border-stone-200 pt-3 text-xs text-stone-500">
+        <footer className="mt-10 border-t border-line/70 pt-4 text-xs leading-relaxed text-ink-4">
           <p>
             Schedule retrieved {slate.schedule.retrieved_at ?? "—"}. Coverage {slate.schedule.coverage_start ?? "—"} through{" "}
             {slate.schedule.coverage_end ?? "—"}. {slate.schedule.limitation}

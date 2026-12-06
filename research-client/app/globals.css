@@ -1,18 +1,60 @@
 @import "tailwindcss";
 
-:root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
+/*
+ * Design tokens. One dark palette; components use these names instead of raw colors.
+ *   canvas   page background        surface   cards            surface-2  inset areas, hover
+ *   line     hairline borders       ink       primary text     ink-2/3/4  secondary, muted, faint
+ *   accent   interactive chrome (date pills, buttons, focus)
+ * Status colors (emerald = executable, amber = notable gap, rose = risk) come from the Tailwind
+ * palette at low opacity so they read as tints on dark surfaces.
+ */
+@theme {
+  --color-canvas: #080b11;
+  --color-surface: #10141c;
+  --color-surface-2: #161b25;
+  --color-line: #252c39;
+  --color-ink: #eef1f6;
+  --color-ink-2: #b9c1ce;
+  --color-ink-3: #8c96a8;
+  --color-ink-4: #77818f;
+  --color-accent: #8fa0ff;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
 }
 
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background: var(--color-canvas);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  color: var(--color-ink);
+  font-family: var(--font-geist-sans), system-ui, Arial, Helvetica, sans-serif;
+  line-height: 1.5;
+  background:
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgb(143 160 255 / 0.12), transparent 70%),
+    var(--color-canvas);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgb(143 160 255 / 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

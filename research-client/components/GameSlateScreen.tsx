@@ -79,7 +79,7 @@ export function GameSlateScreen({
   if (!slate) {
     return (
       <MarketShell dateLabel={formatSlateDate(openDate)}>
-        <p className="mx-auto max-w-5xl px-4 py-8 text-sm text-stone-500" data-testid="slate-loading">
+        <p className="mx-auto max-w-5xl animate-pulse px-4 py-10 text-sm text-ink-3" data-testid="slate-loading">
           Loading schedule…
         </p>
       </MarketShell>

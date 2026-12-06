@@ -37,13 +37,13 @@ function rest(team: TeamSide): string {
 }
 
 function games(items: RecentGame[], empty: string) {
-  if (items.length === 0) return <p className="text-sm text-stone-500">{empty}</p>;
+  if (items.length === 0) return <p className="text-sm text-ink-3">{empty}</p>;
   return (
     <ul className="space-y-1 text-sm">
       {items.map((game) => (
         <li key={`${game.league_date}-${game.opponent_name}-${game.location}`}>
           {game.result} {game.points_scored}-{game.points_allowed} {game.location} vs {game.opponent_name}
-          <span className="text-stone-500"> · {game.league_date}</span>
+          <span className="text-ink-3"> · {game.league_date}</span>
         </li>
       ))}
     </ul>
@@ -52,32 +52,32 @@ function games(items: RecentGame[], empty: string) {
 
 function TeamCard({ team }: { team: TeamSide }) {
   return (
-    <section className="rounded-lg border border-stone-200 bg-white p-4" data-testid={`team-${team.team_id}`}>
+    <section className="rounded-xl border border-line bg-surface-2 p-4" data-testid={`team-${team.team_id}`}>
       <h3 className="text-lg font-semibold">{team.name}</h3>
-      <p className="mt-1 text-2xl tabular-nums">{record(team)}</p>
-      <p className="text-sm text-stone-600">
+      <p className="mt-1 text-3xl font-semibold tabular-nums">{record(team)}</p>
+      <p className="text-sm text-ink-2">
         {team.games_counted == null
           ? "Season form was not calculated"
           : `Season ${team.season_start_year} · ${team.games_counted} games before tipoff`}
       </p>
       {team.record == null ? (
-        <p className="mt-3 text-sm text-stone-500">Season form is unavailable.</p>
+        <p className="mt-3 text-sm text-ink-3">Season form is unavailable.</p>
       ) : (
       <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
         <div>
-          <dt className="text-stone-500">Last five</dt>
+          <dt className="text-xs uppercase tracking-wider text-ink-4">Last five</dt>
           <dd>{team.last_five.length ? team.last_five.join(" ") : "—"}</dd>
         </div>
         <div>
-          <dt className="text-stone-500">Last ten</dt>
+          <dt className="text-xs uppercase tracking-wider text-ink-4">Last ten</dt>
           <dd>{team.last_ten.length ? team.last_ten.map((game) => game.result).join(" ") : "—"}</dd>
         </div>
         <div>
-          <dt className="text-stone-500">Home</dt>
+          <dt className="text-xs uppercase tracking-wider text-ink-4">Home</dt>
           <dd>{team.record.home_wins}-{team.record.home_losses}</dd>
         </div>
         <div>
-          <dt className="text-stone-500">Away</dt>
+          <dt className="text-xs uppercase tracking-wider text-ink-4">Away</dt>
           <dd>{team.record.away_wins}-{team.record.away_losses}</dd>
         </div>
       </dl>
@@ -89,12 +89,12 @@ function TeamCard({ team }: { team: TeamSide }) {
 
 function quoteRow(book: Moneyline) {
   return (
-    <tr key={`${book.bookmaker}-${book.observed_at}`} data-included={book.included_in_consensus}>
-      <td className="py-1 pr-3">{book.bookmaker}</td>
-      <td className="py-1 pr-3 tabular-nums">{american(book.home_american)}</td>
-      <td className="py-1 pr-3 tabular-nums">{american(book.away_american)}</td>
-      <td className="py-1 pr-3">{book.window}</td>
-      <td className="py-1 text-stone-500">{book.bookmaker_updated_at ?? "—"}</td>
+    <tr key={`${book.bookmaker}-${book.observed_at}`} data-included={book.included_in_consensus} className="border-t border-line/60">
+      <td className="py-2 pr-3 font-medium">{book.bookmaker}</td>
+      <td className="py-2 pr-3 tabular-nums">{american(book.home_american)}</td>
+      <td className="py-2 pr-3 tabular-nums">{american(book.away_american)}</td>
+      <td className="py-2 pr-3">{book.window}</td>
+      <td className="py-2 text-ink-3">{book.bookmaker_updated_at ?? "—"}</td>
     </tr>
   );
 }
@@ -126,27 +126,29 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
   const kalshi = orderKalshi(view.kalshi);
   const consensus = view.markets.consensus;
   return (
-    <article className="mx-auto max-w-5xl space-y-8 px-4 py-8" data-testid="game-detail">
-      <header>
+    <article className="mx-auto max-w-5xl space-y-6 px-4 py-8" data-testid="game-detail">
+      <header className="rounded-2xl border border-line bg-surface p-5 sm:p-7">
         <Link
           href={`/?date=${slateDate(view.game)}`}
-          className="mb-3 inline-block text-sm text-stone-500 hover:text-stone-900"
+          className="mb-4 inline-block text-sm text-ink-3 hover:text-ink"
         >
           ← {formatShortDate(slateDate(view.game))} slate
         </Link>
-        <p className="text-sm uppercase tracking-wide text-stone-500">Official game {view.game.official_game_id}</p>
-        <h1 className="mt-1 text-3xl font-semibold">
+        <p className="text-xs uppercase tracking-wider text-ink-4">Official game {view.game.official_game_id}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
           {view.game.away_name} at {view.game.home_name}
         </h1>
-        <p className="mt-2 text-lg">
+        <p className="mt-3 text-lg font-medium capitalize tabular-nums text-ink-2">
           {view.game.status}
           {view.game.home_score != null && view.game.away_score != null
             ? ` · ${view.game.away_score}-${view.game.home_score}`
             : ""}
         </p>
-        <p className="mt-1 text-sm">League date {view.game.league_date}</p>
-        <p className="text-sm">Local tipoff {clock(view.game.tipoff, timeZone)}</p>
-        <p className="text-sm text-stone-600">UTC {view.game.tipoff}</p>
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-line/60 pt-4 text-sm tabular-nums text-ink-2">
+          <p>League date {view.game.league_date}</p>
+          <p>Local tipoff {clock(view.game.tipoff, timeZone)}</p>
+          <p className="text-ink-4">UTC {view.game.tipoff}</p>
+        </div>
       </header>
 
       <MatchupSnapshotSection
@@ -155,8 +157,8 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
         home={{ tricode: view.teams.home.tricode, name: view.game.home_name }}
       />
 
-      <section>
-        <h2 className="mb-3 text-xl font-semibold">Basketball matchup</h2>
+      <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <h2 className="mb-4 text-xl font-semibold">Basketball matchup</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <TeamCard team={view.teams.away} />
           <TeamCard team={view.teams.home} />
@@ -173,38 +175,38 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
         </div>
       </section>
 
-      <section data-testid="market-comparison">
+      <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6" data-testid="market-comparison">
         <h2 className="text-xl font-semibold">Market comparison</h2>
-        <p className="mt-1 text-sm text-stone-600">Moneyline observations included in the consensus.</p>
+        <p className="mt-1 text-sm text-ink-2">Moneyline observations included in the consensus.</p>
         {included.length === 0 ? (
-          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="markets-missing">
+          <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/10 text-amber-100 p-3 text-sm" data-testid="markets-missing">
             {consensus.reason ?? "No in-window moneyline is stored."}
           </p>
         ) : (
-          <table className="mt-3 w-full text-left text-sm">
-            <thead className="text-stone-500">
+          <table className="mt-4 w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-wider text-ink-4">
               <tr>
-                <th className="py-1 pr-3 font-medium">Book</th>
-                <th className="py-1 pr-3 font-medium">Home</th>
-                <th className="py-1 pr-3 font-medium">Away</th>
-                <th className="py-1 pr-3 font-medium">Window</th>
-                <th className="py-1 font-medium">Source time</th>
+                <th className="py-2 pr-3 font-medium">Book</th>
+                <th className="py-2 pr-3 font-medium">Home</th>
+                <th className="py-2 pr-3 font-medium">Away</th>
+                <th className="py-2 pr-3 font-medium">Window</th>
+                <th className="py-2 font-medium">Source time</th>
               </tr>
             </thead>
             <tbody>{included.map(quoteRow)}</tbody>
           </table>
         )}
-        <dl className="mt-4 grid gap-2 text-sm md:grid-cols-2">
+        <dl className="mt-5 grid gap-x-6 gap-y-4 text-sm md:grid-cols-2">
           <div>
-            <dt className="text-stone-500">Best home price</dt>
+            <dt className="text-xs uppercase tracking-wider text-ink-4">Best home price</dt>
             <dd>{view.markets.best_home ? `${american(view.markets.best_home.american)} · ${view.markets.best_home.bookmaker}` : "—"}</dd>
           </div>
           <div>
-            <dt className="text-stone-500">Best away price</dt>
+            <dt className="text-xs uppercase tracking-wider text-ink-4">Best away price</dt>
             <dd>{view.markets.best_away ? `${american(view.markets.best_away.american)} · ${view.markets.best_away.bookmaker}` : "—"}</dd>
           </div>
           <div>
-            <dt className="text-stone-500">Sportsbook consensus</dt>
+            <dt className="text-xs uppercase tracking-wider text-ink-4">Sportsbook consensus</dt>
             <dd data-testid="consensus" className="tabular-nums">
               {consensus.available
                 ? `Home ${consensus.home_probability} · Away ${consensus.away_probability}`
@@ -212,14 +214,14 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
             </dd>
           </div>
           <div>
-            <dt className="text-stone-500">Contributing books</dt>
+            <dt className="text-xs uppercase tracking-wider text-ink-4">Contributing books</dt>
             <dd>{consensus.book_count ? `${consensus.book_count}: ${consensus.bookmakers.join(", ")}` : "None"}</dd>
           </div>
         </dl>
-        <p className="mt-3 text-sm text-stone-600">{consensus.method}</p>
-        {consensus.observed_at ? <p className="text-sm text-stone-500">Consensus collected {consensus.observed_at}</p> : null}
+        <p className="mt-3 text-sm text-ink-2">{consensus.method}</p>
+        {consensus.observed_at ? <p className="text-sm text-ink-3">Consensus collected {consensus.observed_at}</p> : null}
         {latest.length > 0 ? (
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="latest-market">
+          <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/10 text-amber-100 p-3 text-sm" data-testid="latest-market">
             <p className="font-medium">Latest observed market</p>
             <p>outside window · manual snapshot · not an in-window comparison</p>
             <ul className="mt-2 space-y-1">
@@ -231,23 +233,23 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
             </ul>
           </div>
         ) : null}
-        <p className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm" data-testid="spreads">
+        <p className="mt-3 rounded-xl border border-line bg-surface-2 p-3 text-sm text-ink-2" data-testid="spreads">
           Spreads: {view.markets.spreads.available ? "stored" : view.markets.spreads.reason}
         </p>
       </section>
 
-      <section data-testid="kalshi">
+      <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6" data-testid="kalshi">
         <h2 className="text-xl font-semibold">Kalshi</h2>
         {view.kalshi.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-500">No Kalshi order book is stored for this game.</p>
+          <p className="mt-2 text-sm text-ink-3">No Kalshi order book is stored for this game.</p>
         ) : (
           <ul className="mt-3 space-y-3 tabular-nums">
             {kalshi.map((contract) => (
               <li
                 key={`${contract.ticker}-${contract.observed_at}`}
                 data-executable={contract.executable}
-                className={`rounded-lg border p-3 text-sm ${
-                  contract.executable ? "border-emerald-300 bg-emerald-50/40" : "border-stone-200 bg-white text-stone-700"
+                className={`rounded-xl border p-3 text-sm ${
+                  contract.executable ? "border-emerald-400/40 bg-emerald-400/5" : "border-line bg-surface-2 text-ink-2"
                 }`}
               >
                 <p className="font-medium">
@@ -256,7 +258,7 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
                   {contract.executable ? (
                     <span className="ml-2 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-medium text-white">Executable</span>
                   ) : (
-                    <span className="ml-2 rounded-full bg-stone-200 px-2 py-0.5 text-xs font-medium text-stone-600">
+                    <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-ink-2">
                       Not executable
                     </span>
                   )}
@@ -267,14 +269,14 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
                 <p>YES bid {contract.yes_bid ?? "—"} / ask {contract.yes_ask ?? "—"} · size {contract.yes_ask_size ?? "—"}</p>
                 <p>NO bid {contract.no_bid ?? "—"} / ask {contract.no_ask ?? "—"} · size {contract.no_ask_size ?? "—"}</p>
                 <p>Last trade {contract.last_trade_yes ?? "—"} at {contract.last_trade_at ?? "—"}</p>
-                <p className="text-stone-500">Collected {contract.observed_at}. The last trade is not an executable price.</p>
+                <p className="text-ink-3">Collected {contract.observed_at}. The last trade is not an executable price.</p>
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      <section className="rounded-lg border border-indigo-200 bg-indigo-50 p-4" data-testid="model-reference">
+      <section className="rounded-2xl border border-indigo-400/25 bg-indigo-400/10 p-5 sm:p-6" data-testid="model-reference">
         <h2 className="text-xl font-semibold">Model reference</h2>
         <p className="mt-1 text-sm">{view.model.label}</p>
         {view.model.available ? (
@@ -284,14 +286,14 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
         ) : (
           <p className="mt-2 text-sm">No model estimate is stored.</p>
         )}
-        <p className="text-sm text-stone-600">Generated {view.model.generated_at ?? "—"} · {view.model.window ?? "no window"}</p>
+        <p className="text-sm text-ink-2">Generated {view.model.generated_at ?? "—"} · {view.model.window ?? "no window"}</p>
       </section>
 
-      <section data-testid="movement">
+      <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6" data-testid="movement">
         <h2 className="text-xl font-semibold">Market movement</h2>
-        <p className="mt-1 text-sm text-stone-600">Stored observations in collection order. Each row is marked in window or outside window.</p>
+        <p className="mt-1 text-sm text-ink-2">Stored observations in collection order. Each row is marked in window or outside window.</p>
         {view.movement.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-500">No market observations are stored.</p>
+          <p className="mt-2 text-sm text-ink-3">No market observations are stored.</p>
         ) : (
           <ol className="mt-3 space-y-2 text-sm">
             {view.movement.map((point) => (

@@ -187,7 +187,7 @@ describe("NBA Market Edge slate", () => {
     expect(state).toHaveTextContent("not an in-window comparison");
     expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
     expect(screen.getByTestId("delta-home")).toHaveAttribute("data-highlight", "false");
-    expect(screen.getByTestId("ask-home").firstElementChild).toHaveClass("text-stone-400");
+    expect(screen.getByTestId("ask-home").firstElementChild).toHaveClass("text-ink-4");
     expect(screen.getByTestId("executable-count")).toHaveTextContent("0 with executable Kalshi books");
   });
 

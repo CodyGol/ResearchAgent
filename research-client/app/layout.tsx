@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 
@@ -10,6 +10,11 @@ const geistSans = Geist({
 export const metadata: Metadata = {
   title: "NBA Market Edge",
   description: "Pregame NBA slate: sportsbook consensus beside executable Kalshi prices.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#080b11",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({

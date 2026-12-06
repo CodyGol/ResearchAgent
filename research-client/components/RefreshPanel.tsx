@@ -29,7 +29,7 @@ export function RefreshPanel({ refresh }: { refresh?: () => Promise<RefreshSumma
     <div>
       <button
         type="button"
-        className="rounded-full bg-stone-900 px-3 py-1 text-sm text-white disabled:opacity-60"
+        className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink hover:border-ink-4 disabled:opacity-60"
         disabled={phase === "running"}
         onClick={() => {
           setFault(null);
@@ -39,12 +39,12 @@ export function RefreshPanel({ refresh }: { refresh?: () => Promise<RefreshSumma
         Refresh slate
       </button>
       {phase === "confirm" ? (
-        <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="refresh-confirm">
+        <div className="mt-2 rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-amber-100" data-testid="refresh-confirm">
           <p>Uses 1 Odds API credit</p>
           <div className="mt-2 flex gap-2">
             <button
               type="button"
-              className="rounded-full bg-stone-900 px-3 py-1 text-sm text-white"
+              className="rounded-full bg-accent px-3.5 py-1.5 text-sm font-medium text-canvas hover:brightness-110"
               onClick={() => {
                 const run = refresh ?? postRefresh;
                 setPhase("running");
@@ -61,7 +61,7 @@ export function RefreshPanel({ refresh }: { refresh?: () => Promise<RefreshSumma
             >
               Use 1 credit
             </button>
-            <button type="button" className="rounded-full bg-white px-3 py-1 text-sm" onClick={() => setPhase("idle")}>
+            <button type="button" className="rounded-full px-3 py-1 text-sm text-ink-2 hover:text-ink" onClick={() => setPhase("idle")}>
               Cancel
             </button>
           </div>

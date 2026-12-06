@@ -69,7 +69,7 @@ export function GameScreen({ gameId, timeZone, load }: GameScreenProps) {
   if (!view) {
     return (
       <MarketShell>
-        <p className="mx-auto max-w-5xl px-4 py-8 text-sm text-stone-500" data-testid="game-loading">
+        <p className="mx-auto max-w-5xl animate-pulse px-4 py-10 text-sm text-ink-3" data-testid="game-loading">
           Loading game…
         </p>
       </MarketShell>
