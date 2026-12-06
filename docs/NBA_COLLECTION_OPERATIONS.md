@@ -35,6 +35,10 @@ A manual refresh is separate from that tick. `scripts/refresh_nba_slate.py` and 
 
 A missing credential returns 503. A failed or incomplete read returns 502. Neither returns empty markets. With `NBA_READ_SOURCE=supabase`, `POST /nba/refresh` returns 403 unless `NBA_REFRESH_TOKEN` is set and sent as `x-nba-refresh-token`. `SPORTS_INGEST_TOKEN` and the local-host exception do not apply there. `GET /nba/games` returns `refresh_enabled`, and the Refresh button renders only when it is `true`. The image ships `data/nba/bref_completed_games.json` and `data/nba/nba_com_games_schedule.json`. It does not ship `data/nba/prospective/`. Refresh and finals stay on the Mac: `uv run python scripts/refresh_nba_slate.py` appends to the local journal and drains to Supabase, which the live URL then reads.
 
+Edge security on the public service. CORS allows only the origins in `ALLOWED_ORIGINS` (comma-separated). It defaults to `https://research-agent-swart.vercel.app` and `http://localhost:3000`, and a wildcard or a non-http(s) entry stops the service at startup. `POST /research` runs the paid LLM and search pipeline, so it returns 403 unless `RESEARCH_API_KEY` is set and the caller sends the same value in `X-Research-Key`. With the variable unset the endpoint is off. The Next route `/api/research` does not send a key and therefore receives that 403. The read-only `GET /health`, `GET /nba/games`, and `GET /nba/games/{id}` need no key.
+
+A manual refresh also stores the champion `nba-elo-v1` estimate for each priced game. It uses every stored final that began before the tip, the same input as the collector. A thin history stores an abstained prediction. An unexpected error in that step is not swallowed: it stops the refresh with a traceback, after the odds request has been recorded in `runs.jsonl`.
+
 The games page is one league date, not the full 2026–27 calendar. Each tick discovers the clusters on that page. When the league date rolls, the next page's clusters become visible. Matching and the 10-minute commence gap are unchanged.
 
 ## Matchup Snapshot (team stats and injuries)
@@ -44,7 +48,7 @@ The games page is one league date, not the full 2026–27 calendar. Each tick di
 Computed on read from data already stored, with no provider call:
 
 - **Rest and fatigue** come from the stored schedule using Eastern slate dates. `rest_days` is `0` for a back-to-back, `null` when the team has no earlier game. `is_3_in_4` is true when this is the third game in four calendar days. `rest_edge` is `home.rest_days - away.rest_days`. Canceled and postponed games are not counted.
-- **Line movement** runs from the first to the latest valid stored consensus row for the game: `open_home_prob`, `current_home_prob`, `home_prob_delta`, `observation_count`, `first_observed_at`, `last_observed_at`. "Open" is the first stored observation, not the market opening.
+- **Line movement** runs from the earliest to the latest stored consensus row for the game, including `outside_window` rows such as an overnight line (statuses `valid` and `outside_window`; a row needs a no-vig home probability). It reports `open_home_prob`, `current_home_prob`, `home_prob_delta`, `observation_count` (distinct consensus timestamps), `first_observed_at`, and `last_observed_at`. "Open" is the first stored observation, not the market opening.
 
 Fetched by `scripts/refresh_nba_slate.py` (and `POST /nba/refresh`) after pricing, then stored as snapshots:
 

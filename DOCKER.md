@@ -15,6 +15,11 @@ docker run -p 8000:8000 \
   oracle
 ```
 
+Optional security settings:
+
+- `ALLOWED_ORIGINS`: comma-separated CORS origins. Defaults to `https://research-agent-swart.vercel.app,http://localhost:3000`. Wildcards are rejected at startup.
+- `RESEARCH_API_KEY`: enables `POST /research`. When unset the endpoint returns 403. Callers send the value in the `X-Research-Key` header.
+
 ### Option 2: Using .env File
 
 If your `.env` file is properly formatted (simple `KEY=value` pairs, no spaces around `=`), you can use:

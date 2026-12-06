@@ -7,12 +7,13 @@ import os
 import traceback
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from graph import create_graph, create_run_config
+from services.api_security import allowed_origins, require_research_key
 from services.decision_brief import build_decision_brief_payload
 from services.pipeline_init import create_initial_state, finalize_from_state
 from services.nba.game_router import router as nba_game_router
@@ -32,10 +33,10 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# Enable CORS for frontend (e.g., Vercel deployment)
+# CORS: named origins only (ALLOWED_ORIGINS, comma-separated; defaults to the Vercel app and localhost).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -247,10 +248,12 @@ async def event_generator(query: str):
         await graph_task
 
 
-@app.post("/research")
+@app.post("/research", dependencies=[Depends(require_research_key)])
 async def research(request: ResearchRequest):
     """
     Execute a research query using the research agent with streaming response.
+
+    Disabled (403) unless RESEARCH_API_KEY is set; callers then send it as X-Research-Key.
     
     Args:
         request: Research request with query

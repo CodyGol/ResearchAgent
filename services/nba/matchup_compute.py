@@ -111,11 +111,24 @@ def rest_index_for(games: list[GameLike]) -> RestIndex:
     return index
 
 
+# A consensus row carries a usable no-vig probability when it is a valid in-window comparison or an
+# outside-window snapshot (for example an overnight line). Other statuses are not stored consensus lines.
+_MOVEMENT_STATUSES = frozenset({"valid", "outside_window"})
+
+
 def line_movement(rows: Iterable[ProspectiveObservation]) -> LineMovement:
-    """First to latest valid stored consensus for one game, in chronological order."""
+    """Earliest to latest stored consensus for one game, in chronological order.
+
+    Outside-window rows count, so an overnight open can be compared with a later in-window price.
+    ``observation_count`` is the number of distinct consensus timestamps.
+    """
 
     stored = sorted(
-        (row for row in rows if row.kind == "consensus" and row.status == "valid" and row.home_no_vig is not None),
+        (
+            row
+            for row in rows
+            if row.kind == "consensus" and row.status in _MOVEMENT_STATUSES and row.home_no_vig is not None
+        ),
         key=lambda row: (row.observed_at, row.observation_id),
     )
     if not stored:
@@ -134,7 +147,7 @@ def line_movement(rows: Iterable[ProspectiveObservation]) -> LineMovement:
         open_home_prob=format(opened, "f"),
         current_home_prob=format(current, "f"),
         home_prob_delta=format(current - opened, "f"),
-        observation_count=len(stored),
+        observation_count=len({row.observed_at for row in stored}),
         first_observed_at=_utc(first.observed_at),
         last_observed_at=_utc(last.observed_at),
     )

@@ -177,16 +177,62 @@ def _consensus(identity: str, minute: int, home: str | None, **fields: object) -
 def test_line_movement_runs_first_to_latest_in_chronological_order() -> None:
     rows = [  # deliberately not in time order
         _consensus("c3", 50, "0.65000000"),
-        _consensus("c1", 30, "0.61000000", window="before_window", status="outside_window"),
+        _consensus("c1", 30, "0.61000000", window="before_window", status="outside_window", comparable=False),
         _consensus("c2", 40, "0.63000000"),
     ]
     movement = line_movement(rows)
-    assert movement.observation_count == 2  # the outside_window row is not a valid observation
-    assert movement.open_home_prob == "0.63000000"
+    assert movement.observation_count == 3  # the outside_window row is a stored consensus observation
+    assert movement.open_home_prob == "0.61000000"
     assert movement.current_home_prob == "0.65000000"
-    assert movement.home_prob_delta == "0.02000000"
-    assert movement.first_observed_at == "2026-12-06T23:40:00Z"
+    assert movement.home_prob_delta == "0.04000000"
+    assert movement.first_observed_at == "2026-12-06T23:30:00Z"
     assert movement.last_observed_at == "2026-12-06T23:50:00Z"
+
+
+def test_line_movement_compares_an_overnight_outside_window_open_with_a_later_in_window_price() -> None:
+    overnight = datetime(2026, 12, 6, 8, 22, 18, tzinfo=timezone.utc)
+    rows = [
+        _consensus("night", 0, "0.58000000", status="outside_window", window="before_window", comparable=False, observed_at=overnight),
+        _consensus("tip", 40, "0.63000000"),  # in window, 23:40Z the same day
+    ]
+    movement = line_movement(rows)
+    assert movement.observation_count == 2
+    assert movement.open_home_prob == "0.58000000"
+    assert movement.current_home_prob == "0.63000000"
+    assert movement.home_prob_delta == "0.05000000"
+    assert movement.first_observed_at == "2026-12-06T08:22:18Z"
+    assert movement.last_observed_at == "2026-12-06T23:40:00Z"
+
+
+def test_line_movement_uses_outside_window_rows_when_no_row_is_in_window() -> None:
+    first = datetime(2026, 12, 6, 8, 22, tzinfo=timezone.utc)
+    second = datetime(2026, 12, 6, 15, 5, tzinfo=timezone.utc)
+    rows = [
+        _consensus("a", 0, "0.60000000", status="outside_window", window="before_window", observed_at=first),
+        _consensus("b", 0, "0.64000000", status="outside_window", window="before_window", observed_at=second),
+    ]
+    movement = line_movement(rows)
+    assert (movement.observation_count, movement.open_home_prob, movement.current_home_prob) == (2, "0.60000000", "0.64000000")
+
+
+def test_line_movement_counts_distinct_consensus_timestamps() -> None:
+    rows = [
+        _consensus("a", 30, "0.61000000"),
+        _consensus("b", 30, "0.61000000", status="outside_window"),  # same instant, second row
+        _consensus("c", 45, "0.62000000"),
+    ]
+    assert line_movement(rows).observation_count == 2
+
+
+def test_line_movement_ignores_consensus_rows_that_are_not_stored_lines() -> None:
+    rows = [
+        _consensus("bad", 30, "0.99000000", status="invalid_odds", comparable=False),
+        _consensus("inc", 35, "0.01000000", status="incomplete_market", comparable=False),
+        _consensus("ok", 40, "0.60000000"),
+    ]
+    movement = line_movement(rows)
+    assert movement.observation_count == 1
+    assert movement.open_home_prob == "0.60000000"
 
 
 def test_line_movement_delta_is_negative_when_home_drifts_down() -> None:

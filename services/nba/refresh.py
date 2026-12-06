@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from domain.sports import EventStatus, SportsEvent, ensure_utc
 from services.nba import matchup_store
+from services.nba.evaluate import ELO_VERSION, predict_upcoming
 from services.nba.journal_sync import SyncError, drain_journals, live_sender
 from services.nba.matchup_fetch import MatchupFetchResult, collect_matchup
 from services.nba.matchup_store import SnapshotError, SnapshotSender
@@ -315,6 +316,8 @@ def _refresh(
         _append_run(runs, moment, audit)
         _drain(summary, observation_path, run_path, cursor_path, sender)
         return summary
+    # The paid request is recorded before any step that can raise, so credit accounting survives a defect.
+    _append_run(runs, moment, audit)
     matched = _matched(events, payload or [], moment)
     if not matched:
         summary.warnings.append("no upcoming games matched the odds slate")
@@ -327,9 +330,8 @@ def _refresh(
         except Exception:
             summary.warnings.append("kalshi request failed")
             contracts, books, trades = {}, {}, {}
-    supplied, model_warning = _predictions(matched, moment, bref, predictions)
-    if model_warning:
-        summary.warnings.append(model_warning)
+    supplied, model_warnings = _predictions(matched, moment, bref, predictions)
+    summary.warnings.extend(model_warnings)
     rows = build_observations(matched, payload, supplied, contracts, books, trades, moment) if matched else []
     for row in rows:
         observations.append(row)
@@ -340,7 +342,6 @@ def _refresh(
             if row.kind == "sportsbook" and row.home_american is not None and row.away_american is not None
         }
     )
-    _append_run(runs, moment, audit)
     _drain(summary, observation_path, run_path, cursor_path, sender)
     summary.ok = not summary.errors
     return summary
@@ -463,21 +464,43 @@ def _predictions(
     moment: datetime,
     results: list[CompletedGame],
     supplied: dict[str, IndependentPrediction] | None,
-) -> tuple[dict[str, IndependentPrediction], str | None]:
-    if supplied is not None:
-        return supplied, None
-    try:
-        from services.nba.evaluate import predict_upcoming
+) -> tuple[dict[str, IndependentPrediction], list[str]]:
+    """The champion Elo prediction for each event, keyed by official game id.
 
-        found: dict[str, IndependentPrediction] = {}
-        for event in events:
-            prediction = predict_upcoming(event, results, moment)
-            game_id = str(event.provider_ids.get("nba") or "")
-            if prediction is not None and game_id:
-                found[game_id] = prediction
-        return found, None
-    except Exception:
-        return {}, "model estimate was not added"
+    History is every stored final that began before the event's tip, the same input the collector
+    uses. A thin history yields an abstained prediction, which is stored as such. A ``ValueError``
+    (invalid stored data for one game) skips that game and is named in the returned warnings. Any
+    other error is a defect and propagates.
+    """
+
+    if supplied is not None:
+        return supplied, []
+    found: dict[str, IndependentPrediction] = {}
+    warnings: list[str] = []
+    for event in events:
+        game_id = str(event.provider_ids.get("nba") or "")
+        if not game_id:
+            continue
+        history = [game for game in results if game.start_time < event.start_time]
+        try:
+            issued = predict_upcoming(
+                history,
+                canonical_game_id=event.canonical_key or f"nba:{game_id}",
+                home_id=event.home.id,
+                away_id=event.away.id,
+                league_date=event.game_date,
+                start_time=event.start_time,
+                predicted_at=moment,
+            )
+        except ValueError as exc:
+            warnings.append(f"model estimate skipped for game {game_id}: {type(exc).__name__}: {exc}")
+            continue
+        elo = next((item for item in issued if item.model_version == ELO_VERSION), None)
+        if elo is None:
+            warnings.append(f"model estimate skipped for game {game_id}: {ELO_VERSION} was not produced")
+            continue
+        found[game_id] = elo
+    return found, warnings
 
 
 def _matched(events: list[SportsEvent], payload: list[object], moment: datetime) -> list[SportsEvent]:
