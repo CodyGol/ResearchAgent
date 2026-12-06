@@ -34,6 +34,9 @@ COPY domain/ ./domain/
 COPY tools/ ./tools/
 COPY utils/ ./utils/
 COPY db/ ./db/
+# NBA read-only data. data/nba/prospective/ (journal, locks, logs) is never copied.
+COPY data/nba/bref_completed_games.json ./data/nba/bref_completed_games.json
+COPY data/nba/nba_com_games_schedule.json ./data/nba/nba_com_games_schedule.json
 
 # Create non-root user for security
 RUN useradd -m -u 1000 appuser && \

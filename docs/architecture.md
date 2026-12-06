@@ -404,6 +404,17 @@ Repositories: `db/evidence_repositories.py`, `db/repository.py`.
 
 See [README.md](../README.md) for deployment and entry points.
 
+## Sports market layer
+
+Pregame odds math lives beside the research graph and does not call it. Contracts, ingest, and the read path are specified in [SPORTS_INTELLIGENCE.md](SPORTS_INTELLIGENCE.md).
+
+- `POST /sports/slate/project` projects caller-supplied events and raw quotes.
+- `GET /sports/slate` projects stored NFL 2026 regular-season Week 7 snapshots. `?mode=fixture` projects the checked-in Week 7 file at its own clock. That file has no prices.
+- `POST /sports/ingest` runs the Week 7 fixture provider. Snapshots are append-only. `FixtureSportsProvider()` with no scope still reads the NBA fixture used by the original tests.
+- Fair probabilities come from proportional margin removal. An LLM does not produce them.
+- Readiness is `market_only` or `insufficient`. No model forecast is published.
+- The Next.js page `/sports` renders that read through `GET /api/sports/slate`. It does not calculate probabilities.
+
 ## Known Limitations (Current)
 
 - **Writer does not consume `DecisionSynthesis`** — user-facing report does not present structured recommendation
@@ -422,7 +433,7 @@ See [README.md](../README.md) for deployment and entry points.
 ## Testing
 
 ```bash
-uv run pytest   # 244 tests, no live LLM for core logic
+uv run pytest   # full suite, no live LLM for core logic
 ```
 
 Phase validation scripts (isolated live LLM — manual inspection):

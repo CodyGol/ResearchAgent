@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.researchagent.nba-collection</string>
+  <key>WorkingDirectory</key>
+  <string>/Users/codyg/Desktop/Senior System Engineer</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/codyg/.local/bin/uv</string>
+    <string>run</string>
+    <string>--directory</string>
+    <string>/Users/codyg/Desktop/Senior System Engineer</string>
+    <string>python</string>
+    <string>scripts/nba_collection_tick.py</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>/Users/codyg/Desktop/Senior System Engineer/data/nba/prospective/launchd.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/codyg/Desktop/Senior System Engineer/data/nba/prospective/launchd.log</string>
+</dict>
+</plist>

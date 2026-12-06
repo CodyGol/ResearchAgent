@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from graph import create_graph, create_run_config
 from services.decision_brief import build_decision_brief_payload
 from services.pipeline_init import create_initial_state, finalize_from_state
+from services.nba.game_router import router as nba_game_router
 from state import AgentState
 
 # Configure structured logging for Cloud Run
@@ -39,6 +40,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(nba_game_router)
 
 
 class ResearchRequest(BaseModel):

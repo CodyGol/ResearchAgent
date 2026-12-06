@@ -1,0 +1,213 @@
+{
+  "model_version": "nba-elo-v1",
+  "locked_test_recomputed": false,
+  "requests": [
+    {
+      "snapshot_request": "2025-11-17T23:55:00Z",
+      "http_status": 401,
+      "requests_used": "0",
+      "requests_remaining": "500",
+      "requests_last": "0",
+      "body_prefix": "{\"message\":\"Historical odds are only available on paid usage plans. See usage plans at https://the-odds-api.com\",\"error_code\":\"HISTORICAL_UNAVAILABLE_ON_FREE_USAGE_PLAN\",\"details_u"
+    }
+  ],
+  "comparable_games": 0,
+  "rejections": [
+    {
+      "official_game_id": "0022500242",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500266",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500050",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500276",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500283",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500061",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500069",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500072",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500312",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500323",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500327",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500330",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500348",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500397",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500407",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500448",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500503",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500587",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500591",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500015",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500662",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500700",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500738",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500741",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500763",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500778",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500784",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500857",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500891",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500922",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022500977",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022501044",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022501066",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022501076",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022501105",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022501147",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022501153",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022501162",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022501182",
+      "reason": "snapshot_not_retrieved"
+    },
+    {
+      "official_game_id": "0022501198",
+      "reason": "snapshot_not_retrieved"
+    }
+  ],
+  "rows": [],
+  "evaluation": {
+    "status": "not_measured",
+    "early": {
+      "games": 0,
+      "elo_brier": null,
+      "elo_log_loss": null,
+      "market_brier": null,
+      "market_log_loss": null,
+      "blend_brier": null,
+      "blend_log_loss": null,
+      "blend_weight": null,
+      "elo_minus_market_brier": null,
+      "brier_difference_low": null,
+      "brier_difference_high": null,
+      "elo_adds_information": false
+    },
+    "late": {
+      "games": 0,
+      "elo_brier": null,
+      "elo_log_loss": null,
+      "market_brier": null,
+      "market_log_loss": null,
+      "blend_brier": null,
+      "blend_log_loss": null,
+      "blend_weight": null,
+      "elo_minus_market_brier": null,
+      "brier_difference_low": null,
+      "brier_difference_high": null,
+      "elo_adds_information": false
+    },
+    "segments": [],
+    "findings": [
+      "Fewer than 8 comparable games. Incremental value is not measured."
+    ]
+  }
+}

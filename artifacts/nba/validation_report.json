@@ -1,0 +1,777 @@
+{
+  "identity": {
+    "historical_games": 1644,
+    "mapped": 1191,
+    "unmapped": 453,
+    "ambiguous": 0,
+    "rejected_official_rows": 6,
+    "official_rows_read": 1271,
+    "official_postponed_excluded": 0,
+    "field_agreement": 1191,
+    "mapped_nonfinal": 1191,
+    "utc_date_differs": 919,
+    "utc_join_would_differ": 919,
+    "unmapped_reasons": {
+      "team_date_not_listed": 40,
+      "outside_official_coverage": 413
+    },
+    "source": "https://data.nba.com/data/10s/v2015/json/mobile_teams/nba/2025/league/00_full_schedule.json",
+    "retrieved_at": "2026-12-03T19:13:27+00:00"
+  },
+  "mapped_by_season": {
+    "2025": 1191,
+    "2026": 0
+  },
+  "historical_by_season": {
+    "2025": 1322,
+    "2026": 322
+  },
+  "official_rejection_reasons": {
+    "unknown_team": 6
+  },
+  "validation": {
+    "train_games": 638,
+    "validation_games": 529,
+    "test_games": 322,
+    "validation_starts": "2026-02-09",
+    "test_starts": "2026-10-20",
+    "equal_strength_home_probability": 0.640065,
+    "season_starts": [
+      {
+        "season_start_year": 2025,
+        "teams": 0,
+        "rating_mean": 1500.0,
+        "rating_std": 0.0
+      },
+      {
+        "season_start_year": 2026,
+        "teams": 30,
+        "rating_mean": 1500.0,
+        "rating_std": 99.65240241662804
+      }
+    ],
+    "baseline": [
+      {
+        "period": "train",
+        "method": "elo",
+        "games": 638,
+        "brier": 0.23707719818181264,
+        "brier_low": 0.22396579999566557,
+        "brier_high": 0.2501885963679597,
+        "log_loss": 0.6672482909580735,
+        "mean_predicted": 0.6310780679153605,
+        "observed": 0.5376175548589341,
+        "observed_low": 0.49881909153099846,
+        "observed_high": 0.5759657151876685
+      },
+      {
+        "period": "validation",
+        "method": "elo",
+        "games": 529,
+        "brier": 0.19214579691840522,
+        "brier_low": 0.17772214953430734,
+        "brier_high": 0.2065694443025031,
+        "log_loss": 0.5679103925709234,
+        "mean_predicted": 0.6328813897731569,
+        "observed": 0.5652173913043478,
+        "observed_low": 0.5226524459954975,
+        "observed_high": 0.6068419478356146
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "games": 322,
+        "brier": 0.2317073357130587,
+        "brier_low": 0.20930268579311054,
+        "brier_high": 0.25411198563300685,
+        "log_loss": 0.6578409481560604,
+        "mean_predicted": 0.6190056136024845,
+        "observed": 0.515527950310559,
+        "observed_low": 0.4610803862456976,
+        "observed_high": 0.5696093722136273
+      }
+    ],
+    "buckets": [
+      {
+        "period": "validation",
+        "method": "elo",
+        "bucket": "0.1-0.2",
+        "games": 3,
+        "mean_predicted": 0.18046192666666663,
+        "observed": 0.0,
+        "calibration_error": 0.18046192666666663,
+        "observed_low": 0.0,
+        "observed_high": 0.5615060804490177,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "validation",
+        "method": "elo",
+        "bucket": "0.2-0.3",
+        "games": 19,
+        "mean_predicted": 0.25728497157894736,
+        "observed": 0.05263157894736842,
+        "calibration_error": 0.20465339263157895,
+        "observed_low": 0.009351752490529969,
+        "observed_high": 0.2463921533654521,
+        "mean_inside_interval": false
+      },
+      {
+        "period": "validation",
+        "method": "elo",
+        "bucket": "0.3-0.4",
+        "games": 33,
+        "mean_predicted": 0.35351949575757574,
+        "observed": 0.06060606060606061,
+        "calibration_error": 0.29291343515151513,
+        "observed_low": 0.016780530429070947,
+        "observed_high": 0.19606581717798194,
+        "mean_inside_interval": false
+      },
+      {
+        "period": "validation",
+        "method": "elo",
+        "bucket": "0.4-0.5",
+        "games": 59,
+        "mean_predicted": 0.4564905754237288,
+        "observed": 0.23728813559322035,
+        "calibration_error": 0.21920243983050844,
+        "observed_low": 0.1469448625694613,
+        "observed_high": 0.3597513386730279,
+        "mean_inside_interval": false
+      },
+      {
+        "period": "validation",
+        "method": "elo",
+        "bucket": "0.5-0.6",
+        "games": 98,
+        "mean_predicted": 0.5512965596938776,
+        "observed": 0.46938775510204084,
+        "calibration_error": 0.08190880459183675,
+        "observed_low": 0.37360789598305366,
+        "observed_high": 0.567477083043199,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "validation",
+        "method": "elo",
+        "bucket": "0.6-0.7",
+        "games": 104,
+        "mean_predicted": 0.6503584208653846,
+        "observed": 0.625,
+        "calibration_error": 0.025358420865384645,
+        "observed_low": 0.5290655982464637,
+        "observed_high": 0.7120287475347561,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "validation",
+        "method": "elo",
+        "bucket": "0.7-0.8",
+        "games": 120,
+        "mean_predicted": 0.7467381241666666,
+        "observed": 0.7416666666666667,
+        "calibration_error": 0.005071457499999932,
+        "observed_low": 0.6567130404034741,
+        "observed_high": 0.8116271619194934,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "validation",
+        "method": "elo",
+        "bucket": "0.8-0.9",
+        "games": 78,
+        "mean_predicted": 0.8423200026923078,
+        "observed": 0.8717948717948718,
+        "calibration_error": -0.029474869102564027,
+        "observed_low": 0.7798385083935379,
+        "observed_high": 0.9288475388000653,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "validation",
+        "method": "elo",
+        "bucket": "0.9-1.0",
+        "games": 15,
+        "mean_predicted": 0.9194329273333334,
+        "observed": 0.9333333333333333,
+        "calibration_error": -0.013900405999999976,
+        "observed_low": 0.7018292244757601,
+        "observed_high": 0.9881334113938051,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "bucket": "0.1-0.2",
+        "games": 2,
+        "mean_predicted": 0.17933671,
+        "observed": 0.0,
+        "calibration_error": 0.17933671,
+        "observed_low": 0.0,
+        "observed_high": 0.6576280471103807,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "bucket": "0.2-0.3",
+        "games": 20,
+        "mean_predicted": 0.258436648,
+        "observed": 0.35,
+        "calibration_error": -0.09156335199999999,
+        "observed_low": 0.18118954786794464,
+        "observed_high": 0.5671494897805354,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "bucket": "0.3-0.4",
+        "games": 39,
+        "mean_predicted": 0.3544609284615384,
+        "observed": 0.1794871794871795,
+        "calibration_error": 0.17497374897435894,
+        "observed_low": 0.08977151811469995,
+        "observed_high": 0.3266835162444276,
+        "mean_inside_interval": false
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "bucket": "0.4-0.5",
+        "games": 32,
+        "mean_predicted": 0.4522891028125,
+        "observed": 0.40625,
+        "calibration_error": 0.04603910281250001,
+        "observed_low": 0.255194024803138,
+        "observed_high": 0.5774027342701177,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "bucket": "0.5-0.6",
+        "games": 37,
+        "mean_predicted": 0.5525248927027027,
+        "observed": 0.43243243243243246,
+        "calibration_error": 0.12009246027027021,
+        "observed_low": 0.2867148684035131,
+        "observed_high": 0.5908609366579929,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "bucket": "0.6-0.7",
+        "games": 58,
+        "mean_predicted": 0.6491621148275862,
+        "observed": 0.5689655172413793,
+        "calibration_error": 0.0801965975862069,
+        "observed_low": 0.44117876705727427,
+        "observed_high": 0.6881839919916508,
+        "mean_inside_interval": true
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "bucket": "0.7-0.8",
+        "games": 69,
+        "mean_predicted": 0.7502304707246377,
+        "observed": 0.5942028985507246,
+        "calibration_error": 0.15602757217391305,
+        "observed_low": 0.47635673681697405,
+        "observed_high": 0.7021127092138654,
+        "mean_inside_interval": false
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "bucket": "0.8-0.9",
+        "games": 55,
+        "mean_predicted": 0.8454399658181818,
+        "observed": 0.7272727272727273,
+        "calibration_error": 0.11816723854545452,
+        "observed_low": 0.5976755051758511,
+        "observed_high": 0.8271939749198636,
+        "mean_inside_interval": false
+      },
+      {
+        "period": "test",
+        "method": "elo",
+        "bucket": "0.9-1.0",
+        "games": 10,
+        "mean_predicted": 0.913524941,
+        "observed": 0.9,
+        "calibration_error": 0.013524941000000013,
+        "observed_low": 0.5958436145024278,
+        "observed_high": 0.9821242504842788,
+        "mean_inside_interval": true
+      }
+    ],
+    "slices": [
+      {
+        "period": "validation",
+        "slice_name": "0.1-0.2",
+        "games": 3,
+        "brier": 0.03275743391159607,
+        "mean_predicted": 0.18046192666666663,
+        "observed": 0.0,
+        "observed_low": 0.0,
+        "observed_high": 0.5615060804490177
+      },
+      {
+        "period": "validation",
+        "slice_name": "0.2-0.3",
+        "games": 19,
+        "brier": 0.09065363100921667,
+        "mean_predicted": 0.25728497157894736,
+        "observed": 0.05263157894736842,
+        "observed_low": 0.009351752490529969,
+        "observed_high": 0.2463921533654521
+      },
+      {
+        "period": "validation",
+        "slice_name": "0.3-0.4",
+        "games": 33,
+        "brier": 0.14483751493289487,
+        "mean_predicted": 0.35351949575757574,
+        "observed": 0.06060606060606061,
+        "observed_low": 0.016780530429070947,
+        "observed_high": 0.19606581717798194
+      },
+      {
+        "period": "validation",
+        "slice_name": "0.4-0.5",
+        "games": 59,
+        "brier": 0.22525335447915992,
+        "mean_predicted": 0.4564905754237288,
+        "observed": 0.23728813559322035,
+        "observed_low": 0.1469448625694613,
+        "observed_high": 0.3597513386730279
+      },
+      {
+        "period": "validation",
+        "slice_name": "0.5-0.6",
+        "games": 98,
+        "brier": 0.25478807294569594,
+        "mean_predicted": 0.5512965596938776,
+        "observed": 0.46938775510204084,
+        "observed_low": 0.37360789598305366,
+        "observed_high": 0.567477083043199
+      },
+      {
+        "period": "validation",
+        "slice_name": "0.6-0.7",
+        "games": 104,
+        "brier": 0.23138616398943382,
+        "mean_predicted": 0.6503584208653846,
+        "observed": 0.625,
+        "observed_low": 0.5290655982464637,
+        "observed_high": 0.7120287475347561
+      },
+      {
+        "period": "validation",
+        "slice_name": "0.7-0.8",
+        "games": 120,
+        "brier": 0.190508738720955,
+        "mean_predicted": 0.7467381241666666,
+        "observed": 0.7416666666666667,
+        "observed_low": 0.6567130404034741,
+        "observed_high": 0.8116271619194934
+      },
+      {
+        "period": "validation",
+        "slice_name": "0.8-0.9",
+        "games": 78,
+        "brier": 0.11439796333716916,
+        "mean_predicted": 0.8423200026923078,
+        "observed": 0.8717948717948718,
+        "observed_low": 0.7798385083935379,
+        "observed_high": 0.9288475388000653
+      },
+      {
+        "period": "validation",
+        "slice_name": "0.9-1.0",
+        "games": 15,
+        "brier": 0.0624911587651582,
+        "mean_predicted": 0.9194329273333334,
+        "observed": 0.9333333333333333,
+        "observed_low": 0.7018292244757601,
+        "observed_high": 0.9881334113938051
+      },
+      {
+        "period": "validation",
+        "slice_name": "established_history",
+        "games": 529,
+        "brier": 0.19214579691840522,
+        "mean_predicted": 0.6328813897731569,
+        "observed": 0.5652173913043478,
+        "observed_low": 0.5226524459954975,
+        "observed_high": 0.6068419478356146
+      },
+      {
+        "period": "validation",
+        "slice_name": "home_favorite",
+        "games": 415,
+        "brier": 0.1969996370406518,
+        "mean_predicted": 0.7006394400963856,
+        "observed": 0.6795180722891566,
+        "observed_low": 0.6331488429031171,
+        "observed_high": 0.7225942351483468
+      },
+      {
+        "period": "validation",
+        "slice_name": "home_underdog",
+        "games": 114,
+        "brier": 0.17447611577163047,
+        "mean_predicted": 0.38621831184210526,
+        "observed": 0.14912280701754385,
+        "observed_low": 0.09523704718101651,
+        "observed_high": 0.22588554450137743
+      },
+      {
+        "period": "validation",
+        "slice_name": "later_season",
+        "games": 529,
+        "brier": 0.19214579691840522,
+        "mean_predicted": 0.6328813897731569,
+        "observed": 0.5652173913043478,
+        "observed_low": 0.5226524459954975,
+        "observed_high": 0.6068419478356146
+      },
+      {
+        "period": "test",
+        "slice_name": "0.1-0.2",
+        "games": 2,
+        "brier": 0.0324463003664405,
+        "mean_predicted": 0.17933671,
+        "observed": 0.0,
+        "observed_low": 0.0,
+        "observed_high": 0.6576280471103807
+      },
+      {
+        "period": "test",
+        "slice_name": "0.2-0.3",
+        "games": 20,
+        "brier": 0.24139752311886178,
+        "mean_predicted": 0.258436648,
+        "observed": 0.35,
+        "observed_low": 0.18118954786794464,
+        "observed_high": 0.5671494897805354
+      },
+      {
+        "period": "test",
+        "slice_name": "0.3-0.4",
+        "games": 39,
+        "brier": 0.1760761474995602,
+        "mean_predicted": 0.3544609284615384,
+        "observed": 0.1794871794871795,
+        "observed_low": 0.08977151811469995,
+        "observed_high": 0.3266835162444276
+      },
+      {
+        "period": "test",
+        "slice_name": "0.4-0.5",
+        "games": 32,
+        "brier": 0.2423641028884591,
+        "mean_predicted": 0.4522891028125,
+        "observed": 0.40625,
+        "observed_low": 0.255194024803138,
+        "observed_high": 0.5774027342701177
+      },
+      {
+        "period": "test",
+        "slice_name": "0.5-0.6",
+        "games": 37,
+        "brier": 0.25826083496769964,
+        "mean_predicted": 0.5525248927027027,
+        "observed": 0.43243243243243246,
+        "observed_low": 0.2867148684035131,
+        "observed_high": 0.5908609366579929
+      },
+      {
+        "period": "test",
+        "slice_name": "0.6-0.7",
+        "games": 58,
+        "brier": 0.25764777384741977,
+        "mean_predicted": 0.6491621148275862,
+        "observed": 0.5689655172413793,
+        "observed_low": 0.44117876705727427,
+        "observed_high": 0.6881839919916508
+      },
+      {
+        "period": "test",
+        "slice_name": "0.7-0.8",
+        "games": 69,
+        "brier": 0.26780129585614926,
+        "mean_predicted": 0.7502304707246377,
+        "observed": 0.5942028985507246,
+        "observed_low": 0.47635673681697405,
+        "observed_high": 0.7021127092138654
+      },
+      {
+        "period": "test",
+        "slice_name": "0.8-0.9",
+        "games": 55,
+        "brier": 0.2035270246587588,
+        "mean_predicted": 0.8454399658181818,
+        "observed": 0.7272727272727273,
+        "observed_low": 0.5976755051758511,
+        "observed_high": 0.8271939749198636
+      },
+      {
+        "period": "test",
+        "slice_name": "0.9-1.0",
+        "games": 10,
+        "brier": 0.09228004443199839,
+        "mean_predicted": 0.913524941,
+        "observed": 0.9,
+        "observed_low": 0.5958436145024278,
+        "observed_high": 0.9821242504842788
+      },
+      {
+        "period": "test",
+        "slice_name": "early_season",
+        "games": 292,
+        "brier": 0.22785687543955252,
+        "mean_predicted": 0.6210177523972603,
+        "observed": 0.5102739726027398,
+        "observed_low": 0.45317584491233737,
+        "observed_high": 0.5671052784996509
+      },
+      {
+        "period": "test",
+        "slice_name": "established_history",
+        "games": 322,
+        "brier": 0.2317073357130587,
+        "mean_predicted": 0.6190056136024845,
+        "observed": 0.515527950310559,
+        "observed_low": 0.4610803862456976,
+        "observed_high": 0.5696093722136273
+      },
+      {
+        "period": "test",
+        "slice_name": "home_favorite",
+        "games": 229,
+        "brier": 0.2405864541117085,
+        "mean_predicted": 0.7226863480349346,
+        "observed": 0.6069868995633187,
+        "observed_low": 0.5424606121202726,
+        "observed_high": 0.6679828825129888
+      },
+      {
+        "period": "test",
+        "slice_name": "home_underdog",
+        "games": 93,
+        "brier": 0.2098437000862759,
+        "mean_predicted": 0.3637057406451613,
+        "observed": 0.2903225806451613,
+        "observed_low": 0.20785269347957885,
+        "observed_high": 0.3894278140708954
+      },
+      {
+        "period": "test",
+        "slice_name": "later_season",
+        "games": 30,
+        "brier": 0.26918514904185215,
+        "mean_predicted": 0.599420796,
+        "observed": 0.5666666666666667,
+        "observed_low": 0.3919700954540873,
+        "observed_high": 0.7262276256938489
+      }
+    ],
+    "variants": [
+      {
+        "name": "k_10",
+        "games": 529,
+        "brier": 0.20446826450733052,
+        "log_loss": 0.5953609655719294,
+        "beats_baseline": false,
+        "sent_to_test": false
+      },
+      {
+        "name": "k_40",
+        "games": 529,
+        "brier": 0.18681639801226588,
+        "log_loss": 0.5561851874411751,
+        "beats_baseline": true,
+        "sent_to_test": false
+      },
+      {
+        "name": "home_50",
+        "games": 529,
+        "brier": 0.18773052006042756,
+        "log_loss": 0.5593438045326273,
+        "beats_baseline": true,
+        "sent_to_test": false
+      },
+      {
+        "name": "home_150",
+        "games": 529,
+        "brier": 0.20356197920612593,
+        "log_loss": 0.5925689881855849,
+        "beats_baseline": false,
+        "sent_to_test": false
+      },
+      {
+        "name": "regression_0.60",
+        "games": 529,
+        "brier": 0.19214579691840522,
+        "log_loss": 0.5679103925709234,
+        "beats_baseline": false,
+        "sent_to_test": false
+      },
+      {
+        "name": "regression_1.00",
+        "games": 529,
+        "brier": 0.19214579691840522,
+        "log_loss": 0.5679103925709234,
+        "beats_baseline": false,
+        "sent_to_test": false
+      },
+      {
+        "name": "min_games_5",
+        "games": 529,
+        "brier": 0.19214579691840522,
+        "log_loss": 0.5679103925709234,
+        "beats_baseline": false,
+        "sent_to_test": false
+      },
+      {
+        "name": "min_games_20",
+        "games": 529,
+        "brier": 0.19214579691840522,
+        "log_loss": 0.5679103925709234,
+        "beats_baseline": false,
+        "sent_to_test": false
+      }
+    ],
+    "calibration": [
+      {
+        "method": "shrink_0.25",
+        "attempted": true,
+        "reason": "Shrink one quarter of the way toward the training home-win rate.",
+        "validation": {
+          "period": "validation",
+          "method": "shrink_0.25",
+          "games": 529,
+          "brier": 0.19871301847191364,
+          "brier_low": 0.18717526927878314,
+          "brier_high": 0.21025076766504414,
+          "log_loss": 0.584547853081651,
+          "mean_predicted": 0.6090360423298677,
+          "observed": 0.5652173913043478,
+          "observed_low": 0.5226524459954975,
+          "observed_high": 0.6068419478356146
+        },
+        "beats_baseline": false,
+        "sent_to_test": false
+      },
+      {
+        "method": "shrink_0.50",
+        "attempted": true,
+        "reason": "Shrink halfway toward the training home-win rate.",
+        "validation": {
+          "period": "validation",
+          "method": "shrink_0.50",
+          "games": 529,
+          "brier": 0.2099636171120446,
+          "brier_low": 0.20137625325972405,
+          "brier_high": 0.21855098096436512,
+          "log_loss": 0.6104484397746663,
+          "mean_predicted": 0.5851906948865785,
+          "observed": 0.5652173913043478,
+          "observed_low": 0.5226524459954975,
+          "observed_high": 0.6068419478356146
+        },
+        "beats_baseline": false,
+        "sent_to_test": false
+      },
+      {
+        "method": "platt",
+        "attempted": true,
+        "reason": "Platt coefficients are fit on training predictions only.",
+        "validation": {
+          "period": "validation",
+          "method": "platt",
+          "games": 529,
+          "brier": 0.21479986048733443,
+          "brier_low": 0.20867500694758104,
+          "brier_high": 0.22092471402708783,
+          "log_loss": 0.6212962561184019,
+          "mean_predicted": 0.5500261653118174,
+          "observed": 0.5652173913043478,
+          "observed_low": 0.5226524459954975,
+          "observed_high": 0.6068419478356146
+        },
+        "beats_baseline": false,
+        "sent_to_test": false
+      },
+      {
+        "method": "isotonic",
+        "attempted": true,
+        "reason": "Isotonic regression requires at least 500 training predictions.",
+        "validation": {
+          "period": "validation",
+          "method": "isotonic",
+          "games": 529,
+          "brier": 0.18681531309009364,
+          "brier_low": 0.17285899157977955,
+          "brier_high": 0.20077163460040773,
+          "log_loss": 0.5566667395221295,
+          "mean_predicted": 0.5358480446269753,
+          "observed": 0.5652173913043478,
+          "observed_low": 0.5226524459954975,
+          "observed_high": 0.6068419478356146
+        },
+        "beats_baseline": true,
+        "sent_to_test": true
+      }
+    ],
+    "test_confirmation": {
+      "period": "test",
+      "method": "isotonic",
+      "games": 322,
+      "brier": 0.23155826280926906,
+      "brier_low": 0.20618759485260754,
+      "brier_high": 0.2569289307659306,
+      "log_loss": 0.7712700645377054,
+      "mean_predicted": 0.5202185385587945,
+      "observed": 0.515527950310559,
+      "observed_low": 0.4610803862456976,
+      "observed_high": 0.5696093722136273
+    },
+    "champion": {
+      "model_id": "nba-elo-v1",
+      "production_model": "nba-elo-v1",
+      "calibration_selected_on_validation": "isotonic",
+      "survived_untouched_test": false,
+      "reason": "The validation choice did not improve both scores on the untouched 2026-27 test. Raw Elo stays the champion."
+    },
+    "findings": [
+      "Elo settings other than nba-elo-v1 were scored on validation only and were not applied to the 2026-27 test.",
+      "Market prices are not inputs.",
+      "Validation Brier is 0.1921 on 529 games. The untouched 2026-27 test Brier is 0.2317 on 322 games.",
+      "On the test, mean home probability is 0.619 and the observed home-win rate is 0.516.",
+      "The test mean probability sits above the 95 percent interval for the observed home-win rate.",
+      "Test bucket 0.4-0.5 has 32 games, mean probability 0.452, observed rate 0.406, calibration error 0.046.",
+      "Rating spread at each season's first game: 2025 std 0.0, 2026 std 99.7. The 2025 season starts from 1500.",
+      "These validation-only settings beat raw Elo on both validation scores and were still not sent to the test: k_40, home_50.",
+      "Season regression and the minimum-history cuts do not change validation scores. Validation ends before the 2026-27 season, and every team in that window already has a long record."
+    ],
+    "market_inputs": []
+  },
+  "odds_inventory": {
+    "stored_nba_moneylines": 0,
+    "comparable_games": 0,
+    "provider_called": false,
+    "gaps": [
+      "No NBA historical moneyline is stored in this repository.",
+      "The Elo replay does not read sportsbook or Kalshi prices.",
+      "A fair comparison needs a devigged moneyline captured before tipoff for the same official game id.",
+      "The project notes describe The Odds API historical archive as starting 2026-05-13 on a business plan. That archive was not purchased and was not called.",
+      "Mapped games still have no stored pre-tip price, so the comparable set is empty."
+    ]
+  }
+}

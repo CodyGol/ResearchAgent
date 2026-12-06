@@ -1,0 +1,130 @@
+# NBA collection operations
+
+Champion remains `nba-elo-v1`. This document does not change probabilities. The historical odds endpoint is not called. No additional API plan is purchased.
+
+## Recommendation
+
+Recorded before any scheduler was installed.
+
+The existing Cloud Run service `research-agent-v2` is the public research agent. Its Secret Manager API is disabled, and a collection route on that service would be a new public endpoint. A separate Cloud Run job would also need a new image, a durable store, and a Cloud Scheduler job.
+
+GitHub Actions can run on a schedule, and the repository remote is `CodyGol/ResearchAgent`. A hosted runner has no durable disk. The season log is the append-only JSONL in this checkout. A scheduled workflow would lose observations unless it gained a new store or pushed commits. The collector is not on `origin/main`.
+
+The local checkout already has the collector, the quota ledger, the observation log, and the odds key in `.env`. A user launch agent runs that same command every five minutes. It adds no cloud service and no recurring fee. That is the scheduler.
+
+Cloud Scheduler and a GitHub Actions cron are not installed.
+
+## Scheduling architecture
+
+`scripts/nba_collection_tick.py` takes an exclusive file lock, drains the local journals, runs `scripts/collect_nba_prospective.py`, and drains again before it releases the lock. The collector reads the NBA.com games page for the selected league date and calls `decide_collection`. The local JSONL remains the first write. Supabase receives only lines that are already on disk, through `nba_collection_insert_observation` and `nba_collection_insert_run`. A second process that cannot take the lock appends `duplicate_invocation` and does not drain or call a provider. That append takes a separate journal lock only for the duration of the one-line write and fsync, so it does not wait for the collecting tick to finish. Outcome reconciliation takes the collector lock before it appends, then drains before it releases the lock. Drain the journals without collecting:
+
+```
+uv run python scripts/sync_nba_journal.py --dry-run
+uv run python scripts/sync_nba_journal.py
+```
+
+The dry run acquires the collector lock, counts complete lines after the cursor, and does not call Supabase. The apply command uses the same lock and the existing journal drain. Neither command calls the Odds API, Kalshi, or `collect_nba_prospective.py`. The cursor is `data/nba/prospective/supabase.cursor`. It stores a byte offset and a SHA-256 prefix for each journal and moves only after `persisted` or `duplicate`.
+
+An invocation collects only games inside the existing window: tip minus 20 minutes through tip minus 10 minutes. Those games share one current US moneyline request. Outside that window the process appends a skip row and does not call the Odds API.
+
+A manual refresh is separate from that tick. `scripts/refresh_nba_slate.py` and `POST /nba/refresh` take the same collector lock, append missing finals from NBA.com games pages through yesterday, then make at most one current US h2h request. There is no retry. A quote is `in_window` only when the real collection time is inside tip minus 20 minutes through tip minus 10 minutes. Every other manual quote stays `outside_window`. The button on `/games` posts through the Next route and shows a confirmation before that credit is spent. `NBA_REFRESH_TOKEN`, or `SPORTS_INGEST_TOKEN` when the refresh token is unset, must match `x-nba-refresh-token`. With neither token set, only a local caller is accepted.
+
+## Read-only live URL
+
+`NBA_READ_SOURCE` selects where `GET /nba/games` and `GET /nba/games/{id}` read observations. `journal` (default) reads `data/nba/prospective/observations.jsonl`. `supabase` reads `nba_collection_observations` through PostgREST with `httpx`, using `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_KEY` when that name is unset). Migration 007 grants `SELECT` on the table to `service_role` only. The `payload` column is the journal line, so both sources validate into the same observation model and pass through one canonical ordering (observation time, kind, bookmaker or ticker, id). The list read pages with `limit` and `offset` and checks the `Content-Range` total. The single-game read filters by `official_game_id` and adds the final outcome rows, because a game's pregame form uses finals from other games.
+
+A missing credential returns 503. A failed or incomplete read returns 502. Neither returns empty markets. With `NBA_READ_SOURCE=supabase`, `POST /nba/refresh` returns 403 unless `NBA_REFRESH_TOKEN` is set and sent as `x-nba-refresh-token`. `SPORTS_INGEST_TOKEN` and the local-host exception do not apply there. `GET /nba/games` returns `refresh_enabled`, and the Refresh button renders only when it is `true`. The image ships `data/nba/bref_completed_games.json` and `data/nba/nba_com_games_schedule.json`. It does not ship `data/nba/prospective/`. Refresh and finals stay on the Mac: `uv run python scripts/refresh_nba_slate.py` appends to the local journal and drains to Supabase, which the live URL then reads.
+
+The games page is one league date, not the full 2026–27 calendar. Each tick discovers the clusters on that page. When the league date rolls, the next page's clusters become visible. Matching and the 10-minute commence gap are unchanged.
+
+## Invocation frequency
+
+The launch agent interval is 300 seconds. A night with several tip times still costs one odds request per cluster, and only if the machine is awake during that cluster's 10-minute window.
+
+## Cost
+
+One current US h2h request is 1 credit. Kalshi and the games page are not Odds API credits. The launch agent itself has no charge. The last recorded balance is on the collection run row. The collector refuses a request when that balance is below 1. A season of clusters can use more credits than the free monthly allowance. This phase does not buy more.
+
+## Security model
+
+There is no collection HTTP endpoint. The odds key stays in `.env` and is passed as a request parameter inside the process. Logs print status codes and credit headers, not the key. The agent runs as the logged-in user. The plist contains no credentials. Overlapping ticks exit with `duplicate_invocation` and do not start a second provider call.
+
+## Retry behavior
+
+Inside one process, a transport error or a 5xx response may be retried twice. HTTP 401, 403, and 429 are fatal and are not retried. The launch agent does not restart the process on failure. The next interval is a new decision, and the quota, fatal, and retry-limit checks still apply. Retries cannot exceed two extra odds requests for that process.
+
+## Failure handling
+
+| Condition | Recorded reason | Odds API |
+| --- | --- | --- |
+| Games page unavailable or empty | `schedule_unavailable` | not called |
+| Before the window | `before_window` | not called |
+| No future games on the page | `no_eligible_games` | not called |
+| Window already closed | `window_passed` | not called |
+| Balance below 1 credit | `quota` | not called |
+| 401, 403, or 429 | `provider_rejected` on the next decision | not called again |
+| 5xx or transport, after two retries | `retry_limit` | stopped |
+| HTTP 200 that is not an event list | `partial_response` | that response only |
+| Kalshi request failed | `kalshi_request_failed` on the observation | unchanged |
+| No Elo prediction supplied | `model_missing` | unchanged |
+| Second overlapping process | `duplicate_invocation` | not called |
+
+## Availability
+
+A local scheduler cannot guarantee collection while the Mac is unavailable. `StartInterval` does not replay fires that occur during sleep. The next tick after wake makes one fresh decision. If the window has closed, the Odds API is not called and the game is recorded as `missed_window` with reason `machine_unavailable`. A failed request during the window is `provider_failure`.
+
+Sleep settings were read on 2026-12-04 and were not changed. Idle sleep is 1 minute on battery and on AC power. The collector does not run `pmset`.
+
+When a tick is already running and a tip is inside the next 30 minutes through its window close, that process starts `caffeinate -i` until the window closes and posts one local notification. The assertion does not wake a sleeping Mac and does not change system sleep settings. The measured gaps and the per-game lifecycle are in `docs/NBA_GAME_LIFECYCLE.md`.
+
+One in-window cluster has been collected. Automatic collection is not reliable across tip clusters until more windows are observed.
+
+Official finals are appended with:
+
+```
+uv run python scripts/reconcile_nba_outcomes.py
+```
+
+Coverage is regenerated with:
+
+```
+uv run python scripts/report_nba_lifecycle.py
+```
+
+## Manual recovery
+
+A missed window is not backfilled. The historical endpoint stays closed. To collect a cluster that is open now:
+
+```
+uv run python scripts/nba_collection_tick.py
+```
+
+Then regenerate the quality report:
+
+```
+uv run python scripts/report_nba_data_quality.py
+```
+
+## Monitoring
+
+Skip reasons and credit headers are appended to `data/nba/prospective/runs.jsonl`. Observations stay in `data/nba/prospective/observations.jsonl`. The launch agent writes `data/nba/prospective/launchd.log`. Alerts for a missed window, a failed odds request, an unmatched game, a Kalshi failure, and a missing final are listed by the quality report.
+
+## Deployment and rollback
+
+The agent label is `com.researchagent.nba-collection`. The plist in the repo is `ops/com.researchagent.nba-collection.plist`. Loading it is a local user agent, not a Cloud Run deploy.
+
+Rollback:
+
+```
+launchctl bootout gui/$UID/com.researchagent.nba-collection
+```
+
+That stops future ticks. It does not delete observations.
+
+## Verification
+
+Checked on 2026-12-03 after the recommendation above was written.
+
+A manual tick printed `odds_requests 0`, `skip before_window`, next tip `2026-12-04T00:30:00+00:00`, window opens `2026-12-04T00:10:00+00:00`. A second process started while the lock was held printed `duplicate_invocation` and `odds_requests 0`.
+
+The user agent `gui/501/com.researchagent.nba-collection` was then loaded and kickstarted. Its log shows the same before-window skip and zero odds requests. `launchctl print` reported `runs = 1` and `last exit code = 0`. The agent is loaded and will fire every 300 seconds. It is not a Cloud Run deployment, and no in-window collection has run yet. The first eligible cluster opens at 2026-12-04T00:10:00Z.

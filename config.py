@@ -91,6 +91,42 @@ class Settings(BaseSettings):
         validation_alias="ENVIRONMENT",
     )
 
+    # Sports ingest. Unset token leaves POST /sports/ingest open for local use.
+    # Set SPORTS_INGEST_TOKEN before exposing that route.
+    # THE_ODDS_API_KEY is optional and is read only by the dry-run adapter.
+    sports_ingest_token: str | None = Field(
+        default=None,
+        description="Shared secret for POST /sports/ingest. Unset allows local calls.",
+        validation_alias="SPORTS_INGEST_TOKEN",
+    )
+    sports_quote_max_age_seconds: int = Field(
+        default=1800,
+        description="Age after which a stored quote is not current",
+        ge=60,
+        le=86_400,
+        validation_alias="SPORTS_QUOTE_MAX_AGE_SECONDS",
+    )
+    the_odds_api_key: str | None = Field(
+        default=None,
+        description="Optional key for one dry-run against the-odds-api.com. Never logged.",
+        validation_alias="THE_ODDS_API_KEY",
+    )
+    nba_schedule_url: str = Field(
+        default="https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json",
+        description="League schedule document. The synthetic NBA fixture is not a source.",
+        validation_alias="NBA_SCHEDULE_URL",
+    )
+    kalshi_api_base: str = Field(
+        default="https://external-api.kalshi.com/trade-api/v2",
+        description="Official Kalshi trade API origin.",
+        validation_alias="KALSHI_API_BASE",
+    )
+    kalshi_nba_series: str = Field(
+        default="KXNBAGAME",
+        description="Kalshi series whose contracts are NBA game winners.",
+        validation_alias="KALSHI_NBA_SERIES",
+    )
+
 
 # Global settings instance
 try:

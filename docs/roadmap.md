@@ -31,6 +31,10 @@ The core Decision Intelligence architecture through Phase 3 is **frozen**. See [
 
 ---
 
+## In progress: Sports market intelligence
+
+Slice 0 is implemented and documented in [SPORTS_INTELLIGENCE.md](SPORTS_INTELLIGENCE.md): normalized events and quotes, odds parsing, proportional margin removal, slate projection, and proper scoring rules. Live odds ingest, the slate UI, research briefs, and forecast grading are not implemented yet.
+
 ## Future / Productization (Not Implemented)
 
 These are potential directions, not committed phases:

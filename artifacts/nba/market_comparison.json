@@ -1,0 +1,159 @@
+{
+  "champion": "nba-elo-v1",
+  "locked_test_recomputed": false,
+  "home_court": {
+    "baseline_version": "nba-elo-v1",
+    "locked_test_used": false,
+    "promoted_version": null,
+    "equal_strength_home_probability": 0.640065,
+    "validation_games": 529,
+    "train_mean_predicted": 0.6310780679153605,
+    "train_observed": 0.5376175548589341,
+    "settings": [
+      {
+        "version": "nba-elo-home0-experiment",
+        "home_points": "0",
+        "games": 529,
+        "brier": 0.1919003521813025,
+        "log_loss": 0.5680880405412753,
+        "mean_predicted": 0.5071966457466919,
+        "observed": 0.5652173913043478,
+        "beats_baseline_on_validation": false,
+        "promoted": false
+      },
+      {
+        "version": "nba-elo-home50-experiment",
+        "home_points": "50",
+        "games": 529,
+        "brier": 0.18773052006042756,
+        "log_loss": 0.5593438045326273,
+        "mean_predicted": 0.5714536588657845,
+        "observed": 0.5652173913043478,
+        "beats_baseline_on_validation": true,
+        "promoted": false
+      },
+      {
+        "version": "nba-elo-home75-experiment",
+        "home_points": "75",
+        "games": 529,
+        "brier": 0.18894123021647732,
+        "log_loss": 0.5615234720496085,
+        "mean_predicted": 0.6026797403969754,
+        "observed": 0.5652173913043478,
+        "beats_baseline_on_validation": true,
+        "promoted": false
+      },
+      {
+        "version": "nba-elo-v1",
+        "home_points": "100",
+        "games": 529,
+        "brier": 0.19214579691840522,
+        "log_loss": 0.5679103925709234,
+        "mean_predicted": 0.6328813897731569,
+        "observed": 0.5652173913043478,
+        "beats_baseline_on_validation": false,
+        "promoted": false
+      },
+      {
+        "version": "nba-elo-home150-experiment",
+        "home_points": "150",
+        "games": 529,
+        "brier": 0.20356197920612593,
+        "log_loss": 0.5925689881855849,
+        "mean_predicted": 0.6892291817013232,
+        "observed": 0.5652173913043478,
+        "beats_baseline_on_validation": false,
+        "promoted": false
+      }
+    ],
+    "rating_bands": [
+      {
+        "band": "below -150",
+        "games": 65,
+        "mean_rating_diff": -229.12071492,
+        "mean_predicted": 0.32653167476923073,
+        "observed": 0.06153846153846154
+      },
+      {
+        "band": "-150 to -50",
+        "games": 121,
+        "mean_rating_diff": -93.88161901322313,
+        "mean_predicted": 0.5087708705785124,
+        "observed": 0.371900826446281
+      },
+      {
+        "band": "-50 to 50",
+        "games": 138,
+        "mean_rating_diff": 1.7335458724637685,
+        "mean_predicted": 0.6414453086956521,
+        "observed": 0.6159420289855072
+      },
+      {
+        "band": "50 to 150",
+        "games": 122,
+        "mean_rating_diff": 95.97720631639343,
+        "mean_predicted": 0.7543421142622951,
+        "observed": 0.7540983606557377
+      },
+      {
+        "band": "above 150",
+        "games": 83,
+        "mean_rating_diff": 223.6283916120482,
+        "mean_predicted": 0.8609545837349397,
+        "observed": 0.8795180722891566
+      }
+    ],
+    "team_pattern": {
+      "minimum_games": 8,
+      "teams": 30,
+      "overpredicted": 22,
+      "underpredicted": 8
+    },
+    "findings": [
+      "On validation, nba-elo-v1 mean home probability is 0.633 and the observed home-win rate is 0.565.",
+      "The locked 2026-27 test was not scored and no home-court setting was promoted.",
+      "Equal ratings convert to 0.640 because the home term is 100 points on a 400-point scale.",
+      "These validation-only settings beat nba-elo-v1 on both scores and stay unpromoted because the only later window is the locked test: nba-elo-home50-experiment, nba-elo-home75-experiment.",
+      "22 of 30 teams with at least 8 validation home games were overpredicted.",
+      "Games with a rating difference between -50 and 50: mean probability 0.641, observed 0.616, 138 games.",
+      "The validation probability gap is 0.068. It is not treated as a constant to subtract from future predictions."
+    ]
+  },
+  "odds_gap": {
+    "provider_called": false,
+    "stored_nba_moneylines": 0,
+    "mapped_games": 1191,
+    "mapped_games_inside_documented_archive": 1191,
+    "unmapped_games_excluded": 453,
+    "distinct_tip_buckets": 766,
+    "estimated_credits_one_region_h2h": 7660,
+    "comparable_games": 0,
+    "historical_path": "/v4/historical/sports/basketball_nba/odds?regions=us&markets=h2h&oddsFormat=american&date=2025-10-21T23:00:00Z",
+    "findings": [
+      "The current NBA odds client requests /v4/sports/basketball_nba/odds. It does not request historical snapshots.",
+      "The v4 guide describes GET /v4/historical/sports/{sport}/odds on paid plans, from 2020-06-06, at 10 credits for one region and one market.",
+      "That guide says the returned snapshot is the closest one at or before the requested timestamp.",
+      "1191 mapped games have official ids and fall inside that documented archive window. 453 unmapped games are excluded.",
+      "One h2h snapshot per distinct 5-minute tip bucket would be 766 requests and about 7660 credits. No request was sent.",
+      "Stored NBA moneylines usable for this comparison: 0. Comparable games: 0.",
+      "The earlier 2026-05-13 archive date in the project notes describes the other odds host, not api.the-odds-api.com."
+    ]
+  },
+  "evaluation": {
+    "status": "not_measured",
+    "games": 0,
+    "calculation_fixture": false,
+    "elo_brier": null,
+    "elo_log_loss": null,
+    "market_brier": null,
+    "market_log_loss": null,
+    "blend_brier": null,
+    "blend_log_loss": null,
+    "elo_improves_both_scores": false,
+    "profitability": null,
+    "findings": [
+      "No pre-cutoff sportsbook comparison is stored. Incremental value is not measured."
+    ]
+  },
+  "records": []
+}

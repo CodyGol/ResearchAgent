@@ -5,7 +5,7 @@ steps:
     args: ['push', 'gcr.io/$PROJECT_ID/research-agent']
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: gcloud
-    args: ['run', 'deploy', 'research-agent', '--image', 'gcr.io/$PROJECT_ID/research-agent', '--region', 'us-central1', '--platform', 'managed', '--allow-unauthenticated']
+    args: ['run', 'deploy', 'research-agent-v2', '--image', 'gcr.io/$PROJECT_ID/research-agent', '--region', 'us-central1', '--platform', 'managed', '--allow-unauthenticated']
 options:
   logging: CLOUD_LOGGING_ONLY
 
