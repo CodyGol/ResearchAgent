@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { GameDetail } from "@/components/GameDetail";
 import { GameScreen } from "@/components/GameScreen";
 import type { NbaGameView } from "@/lib/nbaGame";
 
@@ -324,5 +325,104 @@ describe("NBA game detail", () => {
     expect(screen.getByText("No model estimate is stored.")).toBeInTheDocument();
     expect(screen.getByText("No market observations are stored.")).toBeInTheDocument();
     expect(screen.queryByText("0.77617368")).not.toBeInTheDocument();
+  });
+
+  describe("pre-window comparison", () => {
+    const OBSERVED = "2026-12-06T08:57:32Z";
+    const NOW = Date.parse("2026-12-06T09:11:40Z");
+    const market = (overrides: Partial<NonNullable<NbaGameView["market"]>> = {}): NonNullable<NbaGameView["market"]> => ({
+      freshness: "outside_window",
+      observed_at: OBSERVED,
+      consensus_home: null,
+      consensus_away: null,
+      book_count: 0,
+      kalshi_home_ask: null,
+      kalshi_away_ask: null,
+      kalshi_observed_at: null,
+      latest_home: "0.61000000",
+      latest_away: "0.39000000",
+      latest_observed_at: OBSERVED,
+      latest_window: "before_window",
+      latest_book_count: 5,
+      latest_kalshi_home_ask: "0.6400",
+      latest_kalshi_away_ask: "0.4200",
+      latest_kalshi_observed_at: "2026-12-06T08:57:40Z",
+      ...overrides,
+    });
+    const show = (value: NbaGameView) => render(<GameDetail view={value} timeZone={ZONE} now={NOW} />);
+
+    it("lists consensus, Kalshi ask and a muted historical Edge Δ with the observation age", () => {
+      show(view({ market: market() }));
+      const block = screen.getByTestId("pre-window");
+      expect(block).toHaveAttribute("data-basis", "comparable");
+      expect(block).toHaveTextContent("Pre-window");
+      expect(block).toHaveTextContent("observed 14m ago · historical comparison");
+      expect(screen.getByTestId("pre-window-consensus-home")).toHaveTextContent("61.0%");
+      expect(screen.getByTestId("pre-window-ask-home")).toHaveTextContent("64.0¢");
+      expect(screen.getByTestId("pre-window-delta-home")).toHaveTextContent("+3.0 pp");
+      expect(screen.getByTestId("pre-window-delta-away")).toHaveTextContent("+3.0 pp");
+      expect(screen.getByTestId("pre-window-delta-home")).toHaveClass("text-ink-4");
+      expect(block).toHaveTextContent("Not a live or closing price, and not an executable comparison.");
+    });
+
+    it("shows no Edge Δ when the two observations are from different times", () => {
+      show(view({ market: market({ latest_kalshi_observed_at: "2026-12-06T06:00:00Z" }) }));
+      expect(screen.getByTestId("pre-window")).toHaveAttribute("data-basis", "mismatched");
+      expect(screen.getByTestId("pre-window")).toHaveTextContent("Kalshi 3h 11m ago · consensus 14m ago");
+      expect(screen.getByTestId("pre-window-delta-home")).toHaveTextContent("—");
+      expect(screen.getByTestId("pre-window-delta-away")).toHaveTextContent("—");
+    });
+
+    it("qualifies a price with no usable time as historical", () => {
+      show(view({ market: market({ latest_kalshi_observed_at: null }) }));
+      expect(screen.getByTestId("pre-window")).toHaveTextContent("Historical");
+      expect(screen.getByTestId("pre-window")).toHaveTextContent("observation time unknown · no Edge Δ");
+      expect(screen.getByTestId("pre-window-delta-home")).toHaveTextContent("—");
+    });
+
+    it("is absent for an in-window game, with no Kalshi ask, and on an older backend", () => {
+      show(view({ market: market({ freshness: "in_window" }) }));
+      expect(screen.queryByTestId("pre-window")).toBeNull();
+    });
+
+    it("is absent when no Kalshi ask is stored", () => {
+      show(view({ market: market({ latest_kalshi_home_ask: null, latest_kalshi_away_ask: null }) }));
+      expect(screen.queryByTestId("pre-window")).toBeNull();
+    });
+
+    it("is absent when the backend sends no market block", () => {
+      show(view());
+      expect(screen.queryByTestId("pre-window")).toBeNull();
+    });
+
+    it("dates each outside-window contract and never offers its last trade as an ask", () => {
+      const base = view({ market: market() });
+      base.kalshi = [
+        {
+          ...base.kalshi[0],
+          window: "before_window",
+          status: "outside_window",
+          yes_ask: null,
+          no_ask: null,
+          last_trade_yes: "0.6000",
+          observed_at: OBSERVED,
+          executable: false,
+        },
+        {
+          ...base.kalshi[0],
+          ticker: "KXNBAGAME-26DEC03UTAPOR-UTA",
+          yes_team_id: "uta",
+          window: "before_window",
+          status: "outside_window",
+          observed_at: OBSERVED,
+          executable: false,
+        },
+      ];
+      show(base);
+      const ages = screen.getAllByTestId("contract-age");
+      expect(ages).toHaveLength(1); // only the contract that carries an ask is called an observed book
+      expect(ages[0]).toHaveTextContent("observed 14m ago");
+      expect(screen.getByTestId("kalshi")).toHaveTextContent("Not executable");
+    });
   });
 });

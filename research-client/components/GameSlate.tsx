@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { GameCard } from "@/components/GameCard";
+import { useNow } from "@/lib/useNow";
 import { MarketShell } from "@/components/MarketShell";
 import { RefreshPanel, type RefreshSummary } from "@/components/RefreshPanel";
 import {
@@ -57,6 +58,7 @@ export function GameSlate({
   refresh,
   initialDate,
   onDateChange,
+  now,
 }: {
   slate: NbaSlate;
   timeZone: string;
@@ -64,7 +66,10 @@ export function GameSlate({
   /** Slate date to open on. Defaults to the Dec 6, 2026 slate. */
   initialDate?: string | null;
   onDateChange?: (date: string) => void;
+  /** Epoch milliseconds that observation ages are measured against. Defaults to the current time. */
+  now?: number;
 }) {
+  const clockNow = useNow(now);
   const [selected, setSelected] = useState(isDateKey(initialDate) ? initialDate : DEFAULT_SLATE_DATE);
   const groups = useMemo(() => groupByDate(slate.games), [slate.games]);
   const dates = useMemo(() => sortedDates(groups), [groups]);
@@ -145,14 +150,15 @@ export function GameSlate({
             <ul className="space-y-4">
               {games.map((game) => (
                 <li key={game.official_game_id}>
-                  <GameCard game={game} timeZone={timeZone} />
+                  <GameCard game={game} timeZone={timeZone} now={clockNow} />
                 </li>
               ))}
             </ul>
             <p className="mt-6 max-w-3xl text-xs leading-relaxed text-ink-4">
               Consensus is the no-vig sportsbook probability. Kalshi ask is the YES price for that team. Edge Δ is ask minus
-              consensus in points, highlighted at {EDGE_HIGHLIGHT_PP} pp or more, and only for executable in-window books. It
-              is a comparison, not a recommendation.
+              consensus in points. It is highlighted at {EDGE_HIGHLIGHT_PP} pp or more, and only for executable in-window
+              books. A muted Pre-window Edge Δ compares prices that were observed together before the window opened; it is
+              historical and is not executable. It is a comparison, not a recommendation.
             </p>
           </>
         )}

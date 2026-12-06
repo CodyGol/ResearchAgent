@@ -1,6 +1,7 @@
 /** Read model for one stored NBA game. The backend owns the calculations. */
 
 import type { MatchupSnapshot } from "@/lib/nbaMatchup";
+import type { SlateMarket } from "@/lib/nbaSlate";
 
 export interface TeamSide {
   team_id: string;
@@ -128,6 +129,8 @@ export interface NbaGameView {
   notes: string[];
   /** Absent on an older backend; every part may be null. */
   matchup_snapshot?: MatchupSnapshot | null;
+  /** The same market block the slate serves. Absent on an older backend. */
+  market?: SlateMarket | null;
 }
 
 export function isNbaGameView(value: unknown): value is NbaGameView {

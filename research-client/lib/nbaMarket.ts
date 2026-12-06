@@ -10,7 +10,7 @@
  */
 
 import type { KalshiContract } from "@/lib/nbaGame";
-import type { SlateGame } from "@/lib/nbaSlate";
+import type { SlateGame, SlateMarket } from "@/lib/nbaSlate";
 
 /** The slate the product opens on when it has games. */
 export const DEFAULT_SLATE_DATE = "2026-12-06";
@@ -163,6 +163,103 @@ export function isExecutable(game: SlateGame): boolean {
   return kalshiState(game) === "executable";
 }
 
+/**
+ * Kalshi and consensus observations this close together came from one refresh run, which asks the Odds API and
+ * then Kalshi a few seconds apart. Farther apart, they describe different moments.
+ */
+export const SAME_RUN_TOLERANCE_MS = 5 * 60 * 1000;
+
+export type PreWindowBasis =
+  /** Same run: an Edge Δ is a historical comparison of prices seen together. */
+  | "comparable"
+  /** Different times: both ages are shown and no Edge Δ is computed. */
+  | "mismatched"
+  /** A time is missing or unreadable: the ask is historical and no Edge Δ is computed. */
+  | "time_unknown"
+  /** A Kalshi ask with no consensus to compare against. */
+  | "no_consensus";
+
+/** What the stored pre-window Kalshi ask can honestly be compared with. Never describes anything as live. */
+export interface PreWindowComparison {
+  basis: PreWindowBasis;
+  kalshiAt: string | null;
+  consensusAt: string | null;
+}
+
+/** A usable price or probability is strictly between 0 and 1. */
+function open01(value: string | null | undefined): number | null {
+  const parsed = toNumber(value);
+  return parsed != null && parsed > 0 && parsed < 1 ? parsed : null;
+}
+
+function instant(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+/**
+ * Null unless the game was observed outside the window and a valid Kalshi ask is stored. Last-traded prices are
+ * not part of the market block and never enter this comparison.
+ */
+export function preWindowComparison(market: SlateMarket): PreWindowComparison | null {
+  if (market.freshness !== "outside_window") return null;
+  if (open01(market.latest_kalshi_home_ask) == null && open01(market.latest_kalshi_away_ask) == null) return null;
+  const kalshiAt = market.latest_kalshi_observed_at ?? null;
+  const consensusAt = market.latest_observed_at ?? null;
+  const hasConsensus = open01(market.latest_home) != null || open01(market.latest_away) != null;
+  const kalshiTime = instant(kalshiAt);
+  if (kalshiTime == null) return { basis: "time_unknown", kalshiAt, consensusAt };
+  if (!hasConsensus) return { basis: "no_consensus", kalshiAt, consensusAt };
+  const consensusTime = instant(consensusAt);
+  if (consensusTime == null) return { basis: "time_unknown", kalshiAt, consensusAt };
+  const basis = Math.abs(kalshiTime - consensusTime) <= SAME_RUN_TOLERANCE_MS ? "comparable" : "mismatched";
+  return { basis, kalshiAt, consensusAt };
+}
+
+/** Ask minus consensus in points for one outcome, or null when either number is missing or not a probability. */
+export function pairDelta(ask: string | null | undefined, consensus: string | null | undefined): number | null {
+  const askValue = open01(ask);
+  const fair = open01(consensus);
+  return askValue != null && fair != null ? (askValue - fair) * 100 : null;
+}
+
+/** Elapsed time as `just now`, `14m ago`, `3h 5m ago`, `2d ago`. Null when the timestamp cannot be read. */
+export function observationAge(value: string | null | undefined, now: number): string | null {
+  const then = instant(value);
+  if (then == null) return null;
+  const minutes = Math.max(0, Math.floor((now - then) / 60_000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return minutes % 60 === 0 ? `${hours}h ago` : `${hours}h ${minutes % 60}m ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+/** Chip text for a stored Kalshi ask outside the window. `Historical` when even its time is unknown. */
+export function preWindowLabel(pre: PreWindowComparison): string {
+  return pre.basis === "time_unknown" ? "Historical" : "Pre-window";
+}
+
+/**
+ * The qualifying detail beside the chip: when the prices were observed and whether an Edge Δ could be computed.
+ * It never calls the prices live or executable.
+ */
+export function preWindowNote(pre: PreWindowComparison, now: number): string {
+  const kalshi = observationAge(pre.kalshiAt, now);
+  const consensus = observationAge(pre.consensusAt, now);
+  switch (pre.basis) {
+    case "comparable":
+      return `observed ${kalshi} · historical comparison`;
+    case "mismatched":
+      return `Kalshi ${kalshi} · consensus ${consensus} · observed at different times, so no Edge Δ`;
+    case "no_consensus":
+      return `Kalshi ${kalshi} · no consensus observed with it, so no Edge Δ`;
+    case "time_unknown":
+      return "observation time unknown · no Edge Δ";
+  }
+}
+
 export interface SideQuote {
   side: "away" | "home";
   tricode: string;
@@ -173,8 +270,13 @@ export interface SideQuote {
   ask: string | null;
   /** Ask minus consensus in points; set only when both numbers are in window and the book is executable. */
   delta: number | null;
+  /**
+   * Ask minus consensus for a pre-window observation, set only when both were observed together (see
+   * `PreWindowComparison`). A historical comparison, never an executable edge.
+   */
+  historicalDelta: number | null;
   highlight: boolean;
-  /** True when the values are an outside-window snapshot rather than an in-window comparison. */
+  /** True when the numbers come from the latest outside-window snapshot rather than the pregame window. */
   snapshot: boolean;
 }
 
@@ -183,6 +285,7 @@ export function sideQuotes(game: SlateGame): [SideQuote, SideQuote] {
   const state = kalshiState(game);
   const inWindow = market.freshness === "in_window";
   const outside = market.freshness === "outside_window";
+  const pre = preWindowComparison(market);
 
   const build = (side: "away" | "home"): SideQuote => {
     const team = game[side];
@@ -206,6 +309,7 @@ export function sideQuotes(game: SlateGame): [SideQuote, SideQuote] {
       consensus,
       ask,
       delta,
+      historicalDelta: pre?.basis === "comparable" ? pairDelta(ask, consensus) : null,
       highlight: delta != null && Math.abs(delta) >= EDGE_HIGHLIGHT_PP,
       snapshot: outside,
     };

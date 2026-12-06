@@ -191,6 +191,123 @@ describe("NBA Market Edge slate", () => {
     expect(screen.getByTestId("executable-count")).toHaveTextContent("0 with executable Kalshi books");
   });
 
+  describe("pre-window Kalshi observations", () => {
+    const OBSERVED = "2026-12-06T08:57:32Z";
+    const NOW = Date.parse("2026-12-06T09:11:40Z"); // 14 minutes after the observation
+    const preWindow = (overrides: Partial<Market> = {}): Market => ({
+      ...NO_MARKET,
+      freshness: "outside_window",
+      observed_at: OBSERVED,
+      latest_home: "0.61000000",
+      latest_away: "0.39000000",
+      latest_observed_at: OBSERVED,
+      latest_window: "before_window",
+      latest_book_count: 5,
+      latest_kalshi_home_ask: "0.6400",
+      latest_kalshi_away_ask: "0.4200",
+      latest_kalshi_observed_at: "2026-12-06T08:57:40Z", // seconds after the odds call, as one refresh run writes it
+      ...overrides,
+    });
+    const renderCard = (market: Market, now = NOW) => {
+      render(<GameSlate slate={slate([game({ market })])} timeZone={ZONE} initialDate="2026-12-06" now={now} />);
+      return screen.getByRole("link", { name: /Boston Celtics @ Atlanta Hawks/ });
+    };
+
+    it("shows a muted Kalshi ask and Edge Δ with the observation age for a same-run pre-window book", () => {
+      const card = renderCard(preWindow());
+      expect(screen.getByTestId("ask-home")).toHaveTextContent("64.0¢");
+      expect(screen.getByTestId("ask-home").firstElementChild).toHaveClass("text-ink-4");
+      expect(screen.getByTestId("ask-home").firstElementChild).not.toHaveClass("text-emerald-300");
+      expect(screen.getByTestId("ask-age-home")).toHaveTextContent("14m ago");
+      expect(screen.getByTestId("delta-home")).toHaveTextContent("+3.0 pp");
+      expect(screen.getByTestId("delta-away")).toHaveTextContent("+3.0 pp");
+      for (const side of ["home", "away"]) {
+        expect(screen.getByTestId(`delta-${side}`)).toHaveAttribute("data-historical", "true");
+        expect(screen.getByTestId(`delta-${side}`)).toHaveAttribute("data-highlight", "false");
+        expect(screen.getByTestId(`delta-${side}`)).toHaveClass("text-ink-4");
+      }
+      const note = screen.getByTestId("pre-window-note");
+      expect(note).toHaveAttribute("data-basis", "comparable");
+      expect(note).toHaveTextContent("Pre-window");
+      expect(note).toHaveTextContent("observed 14m ago · historical comparison");
+      expect(screen.getByTestId("kalshi-state")).toHaveAttribute("data-freshness", "outside_window");
+      expect(card).toHaveTextContent("Kalshi ask");
+      expect(card).not.toHaveTextContent("Kalshi executable ask");
+      expect(screen.getByTestId("executable-count")).toHaveTextContent("0 with executable Kalshi books");
+    });
+
+    it("never describes a stale observation as currently executable", () => {
+      const card = renderCard(preWindow(), Date.parse("2026-12-06T12:02:40Z"));
+      expect(screen.getByTestId("ask-age-home")).toHaveTextContent("3h 5m ago");
+      expect(screen.getByTestId("pre-window-note")).toHaveTextContent("observed 3h 5m ago");
+      expect(card.textContent).not.toMatch(/executable|live|current/i);
+    });
+
+    it("shows both ages and no Edge Δ when Kalshi and consensus were observed at different times", () => {
+      renderCard(preWindow({ latest_kalshi_observed_at: "2026-12-06T07:50:00Z" }));
+      expect(screen.getByTestId("pre-window-note")).toHaveAttribute("data-basis", "mismatched");
+      expect(screen.getByTestId("pre-window-note")).toHaveTextContent("Kalshi 1h 21m ago · consensus 14m ago");
+      expect(screen.getByTestId("pre-window-note")).toHaveTextContent("no Edge Δ");
+      expect(screen.getByTestId("ask-home")).toHaveTextContent("64.0¢");
+      for (const side of ["home", "away"]) {
+        expect(screen.getByTestId(`delta-${side}`)).toHaveTextContent("—");
+        expect(screen.getByTestId(`delta-${side}`)).toHaveAttribute("data-historical", "false");
+      }
+    });
+
+    it("qualifies a price whose freshness cannot be established as historical and computes no Edge Δ", () => {
+      renderCard(preWindow({ latest_kalshi_observed_at: null }));
+      const note = screen.getByTestId("pre-window-note");
+      expect(note).toHaveTextContent("Historical");
+      expect(note).toHaveTextContent("observation time unknown");
+      expect(note).not.toHaveTextContent("Pre-window");
+      expect(screen.getByTestId("ask-age-home")).toHaveTextContent("time unknown");
+      expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+    });
+
+    it("computes no Edge Δ when there is no consensus beside the ask", () => {
+      renderCard(preWindow({ latest_home: null, latest_away: null }));
+      expect(screen.getByTestId("pre-window-note")).toHaveAttribute("data-basis", "no_consensus");
+      expect(screen.getByTestId("consensus-home")).toHaveTextContent("—");
+      expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+    });
+
+    it("computes Edge Δ only for the side that has both numbers", () => {
+      renderCard(preWindow({ latest_kalshi_away_ask: null }));
+      expect(screen.getByTestId("delta-home")).toHaveTextContent("+3.0 pp");
+      expect(screen.getByTestId("ask-away")).toHaveTextContent("—");
+      expect(screen.getByTestId("delta-away")).toHaveTextContent("—");
+      expect(screen.queryByTestId("ask-age-away")).toBeNull();
+    });
+
+    it("offers nothing for an outside-window game with no Kalshi ask", () => {
+      renderCard(preWindow({ latest_kalshi_home_ask: null, latest_kalshi_away_ask: null, latest_kalshi_observed_at: null }));
+      expect(screen.queryByTestId("pre-window-note")).toBeNull();
+      expect(screen.getByTestId("ask-home")).toHaveTextContent("—");
+      expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+    });
+
+    it("does not treat an ask that is not a probability as a price", () => {
+      renderCard(preWindow({ latest_kalshi_home_ask: "1.0000", latest_kalshi_away_ask: "0.0000" }));
+      expect(screen.queryByTestId("pre-window-note")).toBeNull();
+      expect(screen.getByTestId("delta-home")).toHaveTextContent("—");
+      expect(screen.getByTestId("delta-away")).toHaveTextContent("—");
+    });
+
+    it("keeps the bright executable styling and no pre-window label for an in-window book", () => {
+      const card = renderCard(inWindow());
+      expect(screen.getByTestId("ask-home").firstElementChild).toHaveClass("text-emerald-300");
+      expect(screen.getByTestId("ask-home")).toHaveAttribute("data-pre-window", "false");
+      expect(screen.getByTestId("delta-home")).toHaveTextContent("+6.0 pp");
+      expect(screen.getByTestId("delta-home")).toHaveAttribute("data-highlight", "true");
+      expect(screen.getByTestId("delta-home")).toHaveAttribute("data-historical", "false");
+      expect(screen.queryByTestId("pre-window-note")).toBeNull();
+      expect(screen.queryByTestId("ask-age-home")).toBeNull();
+      expect(card).toHaveTextContent("Kalshi executable ask");
+      expect(screen.getByTestId("executable-count")).toHaveTextContent("1 with executable Kalshi books");
+    });
+  });
+
   it("shows No market for a game with no stored market rows", () => {
     render(<GameSlate slate={slate([game()])} timeZone={ZONE} initialDate="2026-12-06" />);
     expect(screen.getByText("No market")).toBeInTheDocument();

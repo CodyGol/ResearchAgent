@@ -11,6 +11,11 @@ import {
   isDateKey,
   kalshiState,
   latestAvailableDate,
+  observationAge,
+  pairDelta,
+  preWindowComparison,
+  preWindowNote,
+  sideQuotes,
   slateDate,
 } from "@/lib/nbaMarket";
 import type { SlateGame } from "@/lib/nbaSlate";
@@ -122,5 +127,117 @@ describe("kalshi state", () => {
     expect(kalshiState(stub("2026-12-06T20:30:00Z", "in_window"))).toBe("no_book");
     expect(kalshiState(stub("2026-12-06T20:30:00Z", "outside_window", asks))).toBe("outside_window");
     expect(kalshiState(stub("2026-12-06T20:30:00Z"))).toBe("none");
+  });
+});
+
+describe("pre-window comparison", () => {
+  const CONSENSUS_AT = "2026-12-06T08:57:32Z";
+  const NOW = Date.parse("2026-12-06T09:11:40Z");
+  const market = (extra: Partial<SlateGame["market"]> = {}): SlateGame["market"] =>
+    stub("2026-12-06T20:30:00Z", "outside_window", {
+      latest_home: "0.61000000",
+      latest_away: "0.39000000",
+      latest_observed_at: CONSENSUS_AT,
+      latest_kalshi_home_ask: "0.6400",
+      latest_kalshi_away_ask: "0.4200",
+      latest_kalshi_observed_at: "2026-12-06T08:57:40Z",
+      ...extra,
+    }).market;
+
+  it("is absent in window and when no valid Kalshi ask is stored", () => {
+    expect(preWindowComparison(stub("2026-12-06T20:30:00Z", "in_window").market)).toBeNull();
+    expect(preWindowComparison(stub("2026-12-06T20:30:00Z", "unavailable").market)).toBeNull();
+    expect(preWindowComparison(market({ latest_kalshi_home_ask: null, latest_kalshi_away_ask: null }))).toBeNull();
+    expect(preWindowComparison(market({ latest_kalshi_home_ask: "0.0000", latest_kalshi_away_ask: "1.0000" }))).toBeNull();
+    expect(preWindowComparison(market({ latest_kalshi_home_ask: "", latest_kalshi_away_ask: "n/a" }))).toBeNull();
+  });
+
+  it("treats observations from one refresh run as comparable, within a small tolerance rather than to the second", () => {
+    expect(preWindowComparison(market())?.basis).toBe("comparable");
+    expect(preWindowComparison(market({ latest_kalshi_observed_at: CONSENSUS_AT }))?.basis).toBe("comparable");
+    expect(preWindowComparison(market({ latest_kalshi_observed_at: "2026-12-06T09:02:32Z" }))?.basis).toBe("comparable"); // +5:00
+    expect(preWindowComparison(market({ latest_kalshi_observed_at: "2026-12-06T08:52:32Z" }))?.basis).toBe("comparable"); // -5:00
+  });
+
+  it("marks observations more than five minutes apart as mismatched", () => {
+    expect(preWindowComparison(market({ latest_kalshi_observed_at: "2026-12-06T09:02:33Z" }))?.basis).toBe("mismatched");
+    expect(preWindowComparison(market({ latest_kalshi_observed_at: "2026-12-06T08:00:00Z" }))?.basis).toBe("mismatched");
+  });
+
+  it("is historical with an unknown time when a timestamp is missing or unreadable", () => {
+    expect(preWindowComparison(market({ latest_kalshi_observed_at: null }))?.basis).toBe("time_unknown");
+    expect(preWindowComparison(market({ latest_kalshi_observed_at: undefined }))?.basis).toBe("time_unknown");
+    expect(preWindowComparison(market({ latest_kalshi_observed_at: "yesterday" }))?.basis).toBe("time_unknown");
+    expect(preWindowComparison(market({ latest_observed_at: null }))?.basis).toBe("time_unknown");
+  });
+
+  it("reports an ask with no consensus beside it", () => {
+    expect(preWindowComparison(market({ latest_home: null, latest_away: null }))?.basis).toBe("no_consensus");
+  });
+
+  it("computes a difference only between two real probabilities", () => {
+    expect(pairDelta("0.6400", "0.6100")).toBeCloseTo(3, 10);
+    expect(pairDelta("0.4200", "0.3900")).toBeCloseTo(3, 10);
+    expect(pairDelta(null, "0.61")).toBeNull();
+    expect(pairDelta("0.64", undefined)).toBeNull();
+    expect(pairDelta("", "0.61")).toBeNull();
+    expect(pairDelta("0", "0.61")).toBeNull();
+    expect(pairDelta("1", "0.61")).toBeNull();
+    expect(pairDelta("abc", "0.61")).toBeNull();
+  });
+
+  it("gives a historical difference only for comparable observations and never an executable one", () => {
+    const game = (extra: Partial<SlateGame["market"]>): SlateGame => ({ ...stub("2026-12-06T20:30:00Z"), market: market(extra) });
+    const [away, home] = sideQuotes(game({}));
+    expect(home.historicalDelta).toBeCloseTo(3, 10);
+    expect(away.historicalDelta).toBeCloseTo(3, 10);
+    expect(home.delta).toBeNull();
+    expect(home.highlight).toBe(false);
+    const [mismatchedAway, mismatchedHome] = sideQuotes(game({ latest_kalshi_observed_at: "2026-12-06T07:00:00Z" }));
+    expect([mismatchedAway.historicalDelta, mismatchedHome.historicalDelta]).toEqual([null, null]);
+    const [oneAway, oneHome] = sideQuotes(game({ latest_kalshi_away_ask: null }));
+    expect(oneAway.historicalDelta).toBeNull();
+    expect(oneHome.historicalDelta).toBeCloseTo(3, 10);
+  });
+
+  it("keeps the executable edge for in-window games and gives them no historical one", () => {
+    const inWindow: SlateGame = {
+      ...stub("2026-12-06T20:30:00Z", "in_window", {
+        consensus_home: "0.60000000",
+        consensus_away: "0.40000000",
+        kalshi_home_ask: "0.6600",
+        kalshi_away_ask: "0.3600",
+      }),
+    };
+    const [away, home] = sideQuotes(inWindow);
+    expect(home.delta).toBeCloseTo(6, 10);
+    expect(home.highlight).toBe(true);
+    expect([away.historicalDelta, home.historicalDelta]).toEqual([null, null]);
+  });
+
+  it("formats an age without ever reading a future time as negative", () => {
+    const at = (offsetSeconds: number) => new Date(NOW - offsetSeconds * 1000).toISOString();
+    expect(observationAge(at(20), NOW)).toBe("just now");
+    expect(observationAge(at(14 * 60 + 8), NOW)).toBe("14m ago");
+    expect(observationAge(at(3 * 3600), NOW)).toBe("3h ago");
+    expect(observationAge(at(3 * 3600 + 5 * 60), NOW)).toBe("3h 5m ago");
+    expect(observationAge(at(2 * 86400 + 3600), NOW)).toBe("2d ago");
+    expect(observationAge(at(-600), NOW)).toBe("just now");
+    expect(observationAge("not a time", NOW)).toBeNull();
+    expect(observationAge(null, NOW)).toBeNull();
+  });
+
+  it("describes the observation and never calls it live or executable", () => {
+    const notes = [
+      market(),
+      market({ latest_kalshi_observed_at: "2026-12-06T07:00:00Z" }),
+      market({ latest_kalshi_observed_at: null }),
+      market({ latest_home: null, latest_away: null }),
+    ].map((value) => preWindowNote(preWindowComparison(value)!, NOW));
+    expect(notes[0]).toBe("observed 14m ago · historical comparison");
+    expect(notes[1]).toBe("Kalshi 2h 11m ago · consensus 14m ago · observed at different times, so no Edge Δ");
+    expect(notes[2]).toBe("observation time unknown · no Edge Δ");
+    expect(notes[3]).toBe("Kalshi 14m ago · no consensus observed with it, so no Edge Δ");
+    expect(notes.join(" ")).not.toMatch(/executable|live|current/i);
   });
 });

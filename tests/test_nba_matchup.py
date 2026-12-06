@@ -682,11 +682,50 @@ def test_every_table_failing_stores_no_team_snapshot_but_still_tries_injuries() 
 
 def test_a_failed_injury_report_keeps_the_team_snapshot() -> None:
     def no_report(moment: datetime) -> tuple[str | None, list[dict]]:
-        raise FetcherUnavailable("nbainjuries is not installed (it also needs a Java runtime)")
+        raise FetcherUnavailable("pypdf is not installed; run `uv sync --extra collector`")
 
     result = collect_matchup(MOMENT, table_fetch=_tables, injury_fetch=no_report)
     assert [snapshot.kind for snapshot in result.snapshots] == ["team_stats"]
     assert result.warnings == ["injury report was not fetched (fatal: FetcherUnavailable)"]
+
+
+def test_live_injury_fetch_reports_the_publish_time_and_the_rows_the_payload_reads(monkeypatch) -> None:
+    from services.nba import injury_report as ir
+    from services.nba.matchup_fetch import live_injury_fetch
+
+    published = datetime(2026, 12, 6, 9, 0, tzinfo=timezone.utc)
+    record = ir.InjuryRecord(
+        game_date=date(2026, 12, 6), game_time="05:00 (ET)", matchup="MIL@UTA", team="Utah Jazz", team_id="uta",
+        player_name="Jaren Jackson Jr.", status="Out", reason="Injury/Illness - Right MCL Tear", submitted=True,
+        report_time=published,
+    )  # fmt: skip
+    seen: dict[str, datetime] = {}
+
+    agents: list[str] = []
+
+    def fake_discover(now: datetime, client: object) -> ir.InjuryReport:
+        seen["now"] = now
+        agents.append(client.headers["user-agent"])  # type: ignore[attr-defined]
+        return ir.InjuryReport(report_time=published, source_url="https://example.test/r.pdf", pages=1, records=[record])
+
+    monkeypatch.setattr(ir, "discover_latest", fake_discover)
+    fetched_at = datetime(2026, 12, 6, 9, 14, tzinfo=timezone.utc)
+    report_at, rows = live_injury_fetch(fetched_at)
+    assert seen["now"] == fetched_at
+    assert agents[0].startswith("python-httpx/")  # the league's CDN stalls on an unrecognized User-Agent
+    assert report_at == "2026-12-06T09:00:00Z"  # when it was published, not when it was fetched
+    assert rows[0]["Player Name"] == "Jaren Jackson Jr." and rows[0]["Team"] == "Utah Jazz" and rows[0]["Game Date"] == "12/06/2026"
+    payload = injury_payload(report_at, rows)
+    assert payload.report_at == report_at and payload.teams["uta"].players[0].status == "OUT"
+
+
+def test_injury_fetch_failures_are_categorized_by_whether_a_retry_can_help() -> None:
+    from services.nba.injury_report import InvalidReport, NoReportAvailable, ReportFetchError
+    from services.nba.matchup_fetch import _category
+
+    assert _category(ReportFetchError("timed out")) == "retryable: ReportFetchError"
+    assert _category(NoReportAvailable("none")) == "fatal: NoReportAvailable"
+    assert _category(InvalidReport("bad")) == "fatal: InvalidReport"
 
 
 def test_an_empty_injury_report_stores_nothing_and_warns() -> None:

@@ -15,6 +15,27 @@ export interface SlateTeam {
   games_counted: number | null;
 }
 
+/** The backend's market block. `latest_*` fields describe the newest observation outside the pregame window. */
+export interface SlateMarket {
+  freshness: "in_window" | "outside_window" | "unavailable" | string;
+  observed_at: string | null;
+  consensus_home: string | null;
+  consensus_away: string | null;
+  book_count: number;
+  kalshi_home_ask: string | null;
+  kalshi_away_ask: string | null;
+  kalshi_observed_at: string | null;
+  latest_home?: string | null;
+  latest_away?: string | null;
+  latest_observed_at?: string | null;
+  latest_window?: string | null;
+  latest_book_count?: number;
+  latest_kalshi_home_ask?: string | null;
+  latest_kalshi_away_ask?: string | null;
+  /** When the Kalshi book was observed. It can differ from `latest_observed_at`, the consensus time. */
+  latest_kalshi_observed_at?: string | null;
+}
+
 export interface SlateGame {
   official_game_id: string;
   league_date: string;
@@ -25,23 +46,7 @@ export interface SlateGame {
   home: SlateTeam;
   home_score: number | null;
   away_score: number | null;
-  market: {
-    freshness: "in_window" | "outside_window" | "unavailable" | string;
-    observed_at: string | null;
-    consensus_home: string | null;
-    consensus_away: string | null;
-    book_count: number;
-    kalshi_home_ask: string | null;
-    kalshi_away_ask: string | null;
-    kalshi_observed_at: string | null;
-    latest_home?: string | null;
-    latest_away?: string | null;
-    latest_observed_at?: string | null;
-    latest_window?: string | null;
-    latest_book_count?: number;
-    latest_kalshi_home_ask?: string | null;
-    latest_kalshi_away_ask?: string | null;
-  };
+  market: SlateMarket;
   /** Rest, line movement, and an injury summary. Absent on an older backend; parts may be null. */
   matchup_summary?: MatchupSummary | null;
 }

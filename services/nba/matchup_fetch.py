@@ -1,7 +1,7 @@
 """Fetch team stats and the official injury report during a refresh. Never imported by a GET path.
 
 Each fetcher is independent. One that fails adds a warning and the run continues, so odds and Kalshi pricing are
-never blocked. Provider libraries (``nba_api``, ``nbainjuries``) are imported inside the live functions only:
+never blocked. Provider libraries (``nba_api``, ``pypdf``) are imported inside the live functions only:
 they belong to the optional ``collector`` extra and are absent from the Cloud Run image.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Literal
 
 from services.nba.matchup_compute import LEAGUE_ZONE
@@ -32,7 +32,6 @@ logger = logging.getLogger(__name__)
 
 PLAYERS = "players"
 PROVIDER_TIMEOUT_SECONDS = 30
-REPORT_LOOKBACK_STEPS = 48  # 15-minute steps, 12 hours
 
 
 class FetcherUnavailable(RuntimeError):
@@ -150,18 +149,17 @@ def live_table_fetch(spec: TableSpec) -> list[Row]:
 
 
 def live_injury_fetch(moment: datetime) -> tuple[str | None, list[Row]]:
-    """The newest published official report, searched backward in 15-minute steps."""
+    """The newest valid official report. ``report_at`` is the report's own publish time, not the fetch time."""
 
     try:
-        from nbainjuries import injury
+        import httpx
+
+        from services.nba.injury_report import REQUEST_TIMEOUT_SECONDS, discover_latest, records_to_rows
     except ImportError as exc:
-        raise FetcherUnavailable("nbainjuries is not installed (it also needs a Java runtime)") from exc
-    cursor = moment.astimezone(LEAGUE_ZONE).replace(second=0, microsecond=0)
-    cursor -= timedelta(minutes=cursor.minute % 15)
-    for _ in range(REPORT_LOOKBACK_STEPS):
-        naive = cursor.replace(tzinfo=None)
-        if injury.check_reportvalid(naive):
-            frame = injury.get_reportdata(naive, return_df=True)
-            return cursor.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"), frame.to_dict("records")
-        cursor -= timedelta(minutes=15)
-    raise FetcherUnavailable("no official injury report was published in the last 12 hours")
+        raise FetcherUnavailable("pypdf is not installed; run `uv sync --extra collector`") from exc
+    # No custom User-Agent: the league's CDN stalls until timeout on an unrecognized one (verified read-only on
+    # 2026-12-06) and answers httpx's default in about 0.2 seconds.
+    with httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS) as client:
+        report = discover_latest(moment, client)
+    report_at = report.report_time.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return report_at, records_to_rows(report.records)

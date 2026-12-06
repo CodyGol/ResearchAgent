@@ -6,6 +6,7 @@ that started before tipoff. Nothing is fetched from a provider.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -249,6 +250,8 @@ class MarketSnapshot(BaseModel):
     latest_book_count: int = 0
     latest_kalshi_home_ask: str | None = None
     latest_kalshi_away_ask: str | None = None
+    #: When the Kalshi book above was observed. It can differ from ``latest_observed_at`` (the consensus time).
+    latest_kalshi_observed_at: str | None = None
 
 
 class GameView(BaseModel):
@@ -264,6 +267,8 @@ class GameView(BaseModel):
     notes: list[str] = Field(default_factory=list)
     #: Additive. Rest, line movement, efficiency, four factors, injuries. Parts are null when not stored.
     matchup_snapshot: MatchupSnapshot | None = None
+    #: Additive. The same market block the slate serves, so the detail page and the cards compare the same numbers.
+    market: MarketSnapshot | None = None
 
 
 def build_game_view(
@@ -351,6 +356,7 @@ def build_game_view(
             spreads=SpreadView(available=False, reason=SPREAD_REASON),
         ),
         kalshi=[_kalshi(row) for row in rows if row.kind == "kalshi"],
+        market=market_snapshot(rows, home_id, away_id),
         history=HistoryView(
             away_recent=away.last_ten,
             home_recent=home.last_ten,
@@ -775,23 +781,37 @@ def market_snapshot(rows: list[ProspectiveObservation], home_id: str, away_id: s
         return MarketSnapshot(
             freshness="outside_window",
             observed_at=_when(latest.observed_at),
-            latest_home=None if outside is None else outside[0],
-            latest_away=None if outside is None else outside[1],
-            latest_observed_at=None if outside is None else outside[2],
-            latest_window=None if outside is None else outside[3],
-            latest_book_count=0 if outside is None else outside[4],
-            latest_kalshi_home_ask=None if outside is None else outside[5],
-            latest_kalshi_away_ask=None if outside is None else outside[6],
+            latest_home=None if outside is None else outside.home,
+            latest_away=None if outside is None else outside.away,
+            latest_observed_at=None if outside is None else outside.observed_at,
+            latest_window=None if outside is None else outside.window,
+            latest_book_count=0 if outside is None else outside.book_count,
+            latest_kalshi_home_ask=None if outside is None else outside.kalshi_home_ask,
+            latest_kalshi_away_ask=None if outside is None else outside.kalshi_away_ask,
+            latest_kalshi_observed_at=None if outside is None else outside.kalshi_observed_at,
         )
     return MarketSnapshot(freshness="unavailable", observed_at=None)
 
 
-def _outside_quote(
-    rows: list[ProspectiveObservation],
-    home_id: str,
-    away_id: str,
-) -> tuple[str | None, str | None, str | None, str | None, int, str | None, str | None] | None:
-    """Newest priced snapshot whose window is not the pregame collection window."""
+@dataclass(frozen=True)
+class _OutsideQuote:
+    home: str | None
+    away: str | None
+    observed_at: str | None
+    window: str | None
+    book_count: int
+    kalshi_home_ask: str | None
+    kalshi_away_ask: str | None
+    kalshi_observed_at: str | None
+
+
+def _outside_quote(rows: list[ProspectiveObservation], home_id: str, away_id: str) -> _OutsideQuote | None:
+    """Newest priced snapshot whose window is not the pregame collection window.
+
+    Consensus and Kalshi are each taken from their own newest observation and carry their own timestamps, so a
+    reader can tell whether they describe the same moment. A Kalshi row counts only when it has both a YES and a
+    NO ask (the in-window executable rule) and names the home or the away team. Last-trade prices are never used.
+    """
 
     consensus_rows = [
         row
@@ -809,28 +829,38 @@ def _outside_quote(
             and row.observed_at == chosen.observed_at
             and row.home_american is not None
         )
-    home_ask = away_ask = None
-    kalshi_rows = [row for row in rows if row.kind == "kalshi" and row.window != "inside" and row.yes_ask is not None]
+    home_ask = away_ask = kalshi_at = None
+    kalshi_rows = [
+        row
+        for row in rows
+        if row.kind == "kalshi"
+        and row.window != "inside"
+        and row.yes_ask is not None
+        and row.no_ask is not None
+        and row.yes_team_id in {home_id, away_id}
+    ]
     if kalshi_rows:
         stamp = max(ensure_utc(row.observed_at) for row in kalshi_rows)
         for row in kalshi_rows:
             if ensure_utc(row.observed_at) != stamp:
                 continue
             contract = _kalshi(row)
+            kalshi_at = contract.observed_at
             if contract.yes_team_id == home_id:
                 home_ask = contract.yes_ask
-            elif contract.yes_team_id == away_id:
+            else:
                 away_ask = contract.yes_ask
     if chosen is None and home_ask is None and away_ask is None:
         return None
-    return (
-        None if chosen is None else _text(chosen.home_no_vig),
-        None if chosen is None else _text(chosen.away_no_vig),
-        None if chosen is None else _when(chosen.observed_at),
-        None if chosen is None else chosen.window,
-        book_count,
-        home_ask,
-        away_ask,
+    return _OutsideQuote(
+        home=None if chosen is None else _text(chosen.home_no_vig),
+        away=None if chosen is None else _text(chosen.away_no_vig),
+        observed_at=None if chosen is None else _when(chosen.observed_at),
+        window=None if chosen is None else chosen.window,
+        book_count=book_count,
+        kalshi_home_ask=home_ask,
+        kalshi_away_ask=away_ask,
+        kalshi_observed_at=kalshi_at,
     )
 
 

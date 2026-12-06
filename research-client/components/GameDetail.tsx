@@ -1,7 +1,20 @@
 import Link from "next/link";
 import type { Moneyline, MovementPoint, NbaGameView, RecentGame, TeamSide } from "@/lib/nbaGame";
 import { MatchupSnapshotSection } from "@/components/MatchupSnapshot";
-import { formatShortDate, orderKalshi, slateDate } from "@/lib/nbaMarket";
+import { useNow } from "@/lib/useNow";
+import {
+  formatCents,
+  formatDelta,
+  formatPercent,
+  formatShortDate,
+  observationAge,
+  orderKalshi,
+  pairDelta,
+  preWindowComparison,
+  preWindowLabel,
+  preWindowNote,
+  slateDate,
+} from "@/lib/nbaMarket";
 
 function american(value: number | null | undefined): string {
   if (value == null) return "—";
@@ -120,7 +133,9 @@ function movementLabel(point: MovementPoint): string {
   return point.classification;
 }
 
-export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: string }) {
+export function GameDetail({ view, timeZone, now }: { view: NbaGameView; timeZone: string; now?: number }) {
+  const clockNow = useNow(now);
+  const pre = view.market ? preWindowComparison(view.market) : null;
   const included = view.markets.moneylines.filter((book) => book.included_in_consensus);
   const latest = latestOutside(view);
   const kalshi = orderKalshi(view.kalshi);
@@ -240,6 +255,46 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
 
       <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6" data-testid="kalshi">
         <h2 className="text-xl font-semibold">Kalshi</h2>
+        {pre != null && view.market ? (
+          <div className="mt-3 rounded-xl border border-line bg-surface-2 p-3 text-sm" data-basis={pre.basis} data-testid="pre-window">
+            <p className="flex flex-wrap items-center gap-2 text-ink-3">
+              <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-3 ring-1 ring-line">
+                {preWindowLabel(pre)}
+              </span>
+              {preWindowNote(pre, clockNow)}
+            </p>
+            <table className="mt-2 w-full text-left tabular-nums text-ink-3">
+              <thead>
+                <tr className="text-xs uppercase tracking-wider text-ink-4">
+                  <th className="font-medium">Team</th>
+                  <th className="font-medium">Consensus</th>
+                  <th className="font-medium">Kalshi ask</th>
+                  <th className="font-medium">Edge Δ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    ["away", view.game.away_name, view.market.latest_away, view.market.latest_kalshi_away_ask],
+                    ["home", view.game.home_name, view.market.latest_home, view.market.latest_kalshi_home_ask],
+                  ] as const
+                ).map(([side, name, consensusValue, askValue]) => (
+                  <tr key={side}>
+                    <td className="py-0.5 pr-3">{name}</td>
+                    <td data-testid={`pre-window-consensus-${side}`}>{formatPercent(consensusValue)}</td>
+                    <td data-testid={`pre-window-ask-${side}`}>{formatCents(askValue)}</td>
+                    <td className="text-ink-4" data-testid={`pre-window-delta-${side}`}>
+                      {formatDelta(pre.basis === "comparable" ? pairDelta(askValue, consensusValue) : null)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-2 text-xs text-ink-4">
+              Stored before the window opened. Not a live or closing price, and not an executable comparison.
+            </p>
+          </div>
+        ) : null}
         {view.kalshi.length === 0 ? (
           <p className="mt-2 text-sm text-ink-3">No Kalshi order book is stored for this game.</p>
         ) : (
@@ -264,7 +319,10 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
                   )}
                 </p>
                 {contract.window !== "inside" && contract.yes_ask ? (
-                  <p>Latest observed book · outside window · manual snapshot. Not an in-window comparison.</p>
+                  <p data-testid="contract-age">
+                    Latest observed book · outside window · observed {observationAge(contract.observed_at, clockNow) ?? "at an unknown time"} ·
+                    manual snapshot. Not an in-window comparison.
+                  </p>
                 ) : null}
                 <p>YES bid {contract.yes_bid ?? "—"} / ask {contract.yes_ask ?? "—"} · size {contract.yes_ask_size ?? "—"}</p>
                 <p>NO bid {contract.no_bid ?? "—"} / ask {contract.no_ask ?? "—"} · size {contract.no_ask_size ?? "—"}</p>
