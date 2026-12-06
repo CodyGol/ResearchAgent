@@ -1,5 +1,7 @@
 /** Read model for one stored NBA game. The backend owns the calculations. */
 
+import type { MatchupSnapshot } from "@/lib/nbaMatchup";
+
 export interface TeamSide {
   team_id: string;
   tricode: string;
@@ -124,6 +126,8 @@ export interface NbaGameView {
   };
   movement: MovementPoint[];
   notes: string[];
+  /** Absent on an older backend; every part may be null. */
+  matchup_snapshot?: MatchupSnapshot | null;
 }
 
 export function isNbaGameView(value: unknown): value is NbaGameView {

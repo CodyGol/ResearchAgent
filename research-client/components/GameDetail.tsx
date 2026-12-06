@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Moneyline, MovementPoint, NbaGameView, RecentGame, TeamSide } from "@/lib/nbaGame";
+import { MatchupSnapshotSection } from "@/components/MatchupSnapshot";
 import { formatShortDate, orderKalshi, slateDate } from "@/lib/nbaMarket";
 
 function american(value: number | null | undefined): string {
@@ -70,14 +71,6 @@ function TeamCard({ team }: { team: TeamSide }) {
         <div>
           <dt className="text-stone-500">Last ten</dt>
           <dd>{team.last_ten.length ? team.last_ten.map((game) => game.result).join(" ") : "—"}</dd>
-        </div>
-        <div>
-          <dt className="text-stone-500">Points scored</dt>
-          <dd className="tabular-nums">{team.record.points_scored}</dd>
-        </div>
-        <div>
-          <dt className="text-stone-500">Points allowed</dt>
-          <dd className="tabular-nums">{team.record.points_allowed}</dd>
         </div>
         <div>
           <dt className="text-stone-500">Home</dt>
@@ -156,6 +149,12 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
         <p className="text-sm text-stone-600">UTC {view.game.tipoff}</p>
       </header>
 
+      <MatchupSnapshotSection
+        snapshot={view.matchup_snapshot}
+        away={{ tricode: view.teams.away.tricode, name: view.game.away_name }}
+        home={{ tricode: view.teams.home.tricode, name: view.game.home_name }}
+      />
+
       <section>
         <h2 className="mb-3 text-xl font-semibold">Basketball matchup</h2>
         <div className="grid gap-4 md:grid-cols-2">
@@ -171,10 +170,6 @@ export function GameDetail({ view, timeZone }: { view: NbaGameView; timeZone: st
             <h3 className="mb-2 font-medium">Recent results · {view.teams.home.tricode}</h3>
             {games(view.history.home_recent, "No completed games before tipoff.")}
           </div>
-        </div>
-        <div className="mt-4">
-          <h3 className="mb-2 font-medium">Head-to-head before tipoff</h3>
-          {games(view.history.head_to_head, "No earlier meeting is stored.")}
         </div>
       </section>
 

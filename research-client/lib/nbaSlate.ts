@@ -1,5 +1,7 @@
 /** Schedule list. Prices are copied from the backend snapshot. */
 
+import type { MatchupSummary } from "@/lib/nbaMatchup";
+
 export interface SlateTeam {
   team_id: string;
   tricode: string;
@@ -40,6 +42,8 @@ export interface SlateGame {
     latest_kalshi_home_ask?: string | null;
     latest_kalshi_away_ask?: string | null;
   };
+  /** Rest, line movement, and an injury summary. Absent on an older backend; parts may be null. */
+  matchup_summary?: MatchupSummary | null;
 }
 
 export interface NbaSlate {

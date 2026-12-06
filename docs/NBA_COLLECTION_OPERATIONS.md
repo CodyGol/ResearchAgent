@@ -37,6 +37,24 @@ A missing credential returns 503. A failed or incomplete read returns 502. Neith
 
 The games page is one league date, not the full 2026–27 calendar. Each tick discovers the clusters on that page. When the league date rolls, the next page's clusters become visible. Matching and the 10-minute commence gap are unchanged.
 
+## Matchup Snapshot (team stats and injuries)
+
+`GET /nba/games` returns `matchup_summary` per game and `GET /nba/games/{id}` returns `matchup_snapshot`. Both fields are additive and every part can be `null`.
+
+Computed on read from data already stored, with no provider call:
+
+- **Rest and fatigue** come from the stored schedule using Eastern slate dates. `rest_days` is `0` for a back-to-back, `null` when the team has no earlier game. `is_3_in_4` is true when this is the third game in four calendar days. `rest_edge` is `home.rest_days - away.rest_days`. Canceled and postponed games are not counted.
+- **Line movement** runs from the first to the latest valid stored consensus row for the game: `open_home_prob`, `current_home_prob`, `home_prob_delta`, `observation_count`, `first_observed_at`, `last_observed_at`. "Open" is the first stored observation, not the market opening.
+
+Fetched by `scripts/refresh_nba_slate.py` (and `POST /nba/refresh`) after pricing, then stored as snapshots:
+
+- **Team stats** from `nba_api` `LeagueDashTeamStats` for the current season: ORtg, DRtg, and net rating for the season, last 10, home, and road; pace, eFG%, TOV%, OREB%, DREB%, FTr, and 3PAr. Player minutes and usage come from `LeagueDashPlayerStats`.
+- **Injuries** from the official report through `nbainjuries`. It needs a Java runtime. `on_off_net_rtg` is a contract field that is `null` until a source for it is added.
+
+Both libraries are in the optional `collector` extra (`uv sync --extra collector`) and are not in the Cloud Run image. A fetcher that fails adds a warning to the refresh summary and the run continues, so odds and Kalshi pricing are never blocked. A team that has not submitted its report, a team missing from the report, and a report for a different game date all read as `null`, which means unknown, not healthy.
+
+Storage: local append-only `data/nba/prospective/matchup_snapshots.jsonl`, and the Supabase table `nba_matchup_snapshots` (migration 008, not applied by any code). The newest local snapshot of each kind is pushed after each refresh, and a repeated snapshot id is ignored. With `NBA_READ_SOURCE=supabase` the API reads the newest row of each kind (cached 60 seconds). A missing table or any read failure returns `null` for those parts and never fails the request.
+
 ## Invocation frequency
 
 The launch agent interval is 300 seconds. A night with several tip times still costs one odds request per cluster, and only if the machine is awake during that cluster's 10-minute window.

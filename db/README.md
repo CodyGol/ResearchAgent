@@ -50,6 +50,7 @@ Run both scripts in Supabase SQL Editor:
 6. `db/migrations/005_kalshi_markets.sql` — Kalshi contracts and append-only book and trade snapshots
 7. `db/migrations/006_nba_predictions.sql` — insert-only independent NBA probabilities and Elo snapshots
 8. `db/migrations/007_nba_collection_log.sql` — append-only prospective NBA observations and collection runs. This file is not applied by the collector. It does not alter the NFL quote tables or the research tables.
+9. `db/migrations/008_nba_matchup_snapshots.sql` — team-stat and injury snapshots read by the NBA game endpoints. Not applied by any code. Until it is applied those API fields are `null`.
 
 The research and fixture sports paths use the memory store only when `SUPABASE_URL` or `SUPABASE_KEY` is unset. `scripts/ingest_nfl_week7.py` and `scripts/ingest_nfl_week7_odds.py` do not. If those variables are set and migrations 002 and 003 are missing, that command exits before the odds request and writes nothing. Quote rows are not updated. See `docs/SPORTS_INTELLIGENCE.md`.
 

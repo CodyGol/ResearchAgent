@@ -20,6 +20,8 @@ from services.nba.game_view import (
     _with_earlier_finals,
     market_snapshot,
 )
+from services.nba.matchup_compute import MatchupInputs, build_summary, line_movement, rest_index_for, slate_date
+from services.nba.matchup_models import MatchupSummary
 from services.nba.prospective import ProspectiveObservation
 from services.nba.results import CompletedGame, load_result_file
 from services.nba.schedule import parse_nba_schedule
@@ -87,6 +89,8 @@ class SlateGame(BaseModel):
     home_score: int | None
     away_score: int | None
     market: MarketSnapshot
+    #: Additive. Rest, line movement, and an injury summary for the card. Null parts are not stored.
+    matchup_summary: MatchupSummary | None = None
 
 
 class SlateResponse(BaseModel):
@@ -154,7 +158,7 @@ def parse_schedule_document(document: object) -> ScheduleLoad:
     games.sort(key=lambda game: (game.tipoff, game.official_game_id))
     meta = document if isinstance(document, dict) else {}
     coverage_block = meta.get("coverage") if isinstance(meta.get("coverage"), dict) else {}
-    failed = coverage_block.get("dates_failed") if isinstance(coverage_block, dict) else []
+    failed = (coverage_block.get("dates_failed") if isinstance(coverage_block, dict) else None) or []
     dates_failed = [item["date"] for item in failed if isinstance(item, dict) and isinstance(item.get("date"), str)]
     dates = [game.league_date for game in games]
     reasons: dict[str, int] = {}
@@ -185,7 +189,9 @@ def build_slate(
     *,
     league_date: str | None = None,
     status: str | None = None,
+    matchup: MatchupInputs | None = None,
 ) -> SlateResponse:
+    rest_index = rest_index_for(schedule.games)
     grouped: dict[str, list[ProspectiveObservation]] = {}
     for row in observations:
         grouped.setdefault(row.official_game_id, []).append(row)
@@ -217,6 +223,14 @@ def build_slate(
                 home_score=score_home,
                 away_score=score_away,
                 market=market_snapshot(rows, game.home_id, game.away_id),
+                matchup_summary=build_summary(
+                    rest_index.context(game),
+                    line_movement(rows),
+                    matchup,
+                    away_id=game.away_id,
+                    home_id=game.home_id,
+                    game_date=slate_date(tipoff),
+                ),
             )
         )
     return SlateResponse(schedule=schedule.coverage, games=games)
@@ -230,6 +244,7 @@ def load_slate(
     observation_path: Path | None = None,
     results_path: Path | None = None,
 ) -> SlateResponse:
+    from services.nba.matchup_store import load_matchup_inputs
     from services.nba.observation_source import load_observations
 
     observations = load_observations(observation_path or OBSERVATION_PATH)
@@ -241,6 +256,7 @@ def load_slate(
         results,
         league_date=league_date,
         status=status,
+        matchup=load_matchup_inputs(),
     )
 
 

@@ -13,7 +13,10 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict, Field
 
 from domain.sports import EventStatus, SportsEvent, ensure_utc
+from services.nba import matchup_store
 from services.nba.journal_sync import SyncError, drain_journals, live_sender
+from services.nba.matchup_fetch import MatchupFetchResult, collect_matchup
+from services.nba.matchup_store import SnapshotError, SnapshotSender
 from services.nba.observation_source import read_only_mode, refresh_token, token_matches
 from services.nba.predictions import IndependentPrediction
 from services.nba.prospective import (
@@ -41,6 +44,7 @@ GamesPage = Callable[[str], dict]
 OddsFetch = Callable[[], tuple[list[object] | None, dict[str, object]]]
 KalshiFetch = Callable[[list[SportsEvent]], tuple[dict, dict, dict, int]]
 Acquire = Callable[[Path], object]
+MatchupFetch = Callable[[datetime], MatchupFetchResult]
 
 
 class RefreshPageError(RuntimeError):
@@ -92,8 +96,14 @@ def refresh_slate(
     acquire: Acquire | None = None,
     upcoming: list[SportsEvent] | None = None,
     predictions: dict[str, IndependentPrediction] | None = None,
+    matchup: MatchupFetch | None = None,
+    matchup_path: Path | None = None,
+    snapshot_sender: SnapshotSender | None = None,
 ) -> RefreshSummary:
-    """Append missing finals, spend at most one current-slate credit, then drain the journal."""
+    """Append missing finals, spend at most one current-slate credit, then drain the journal.
+
+    After pricing, fetch team stats and injuries and store them as snapshots. That step only adds warnings.
+    """
 
     moment = ensure_utc(now or datetime.now(timezone.utc)).replace(microsecond=0)
     summary = RefreshSummary(ok=False, last_refreshed_at=moment.isoformat().replace("+00:00", "Z"))
@@ -104,7 +114,7 @@ def refresh_slate(
         summary.errors.append("collector lock is busy")
         return summary
     try:
-        return _refresh(
+        _refresh(
             summary,
             moment,
             observation_path=observation_path,
@@ -119,10 +129,53 @@ def refresh_slate(
             upcoming=upcoming,
             predictions=predictions,
         )
+        _store_matchup(summary, moment, matchup or live_matchup, matchup_path, snapshot_sender)
+        return summary
     finally:
         close = getattr(held, "close", None)
         if callable(close):
             close()
+
+
+def live_matchup(moment: datetime) -> MatchupFetchResult:
+    return collect_matchup(moment)
+
+
+def _store_matchup(
+    summary: RefreshSummary,
+    moment: datetime,
+    fetch: MatchupFetch,
+    path: Path | None,
+    sender: SnapshotSender | None,
+) -> None:
+    """Fetch, store locally, then push the newest local snapshot of each kind. Never changes ``ok``."""
+
+    try:
+        found = fetch(moment)
+    except Exception as exc:  # noqa: BLE001 - the matchup step must not block odds or Kalshi pricing
+        summary.warnings.append(f"matchup snapshots were not fetched ({type(exc).__name__})")
+        found = MatchupFetchResult()
+    summary.warnings.extend(found.warnings)
+    for snapshot in found.snapshots:
+        try:
+            matchup_store.append_local(snapshot, path)
+        except OSError as exc:
+            summary.warnings.append(f"matchup snapshot was not stored locally ({type(exc).__name__})")
+    latest = [row for kind in (matchup_store.TEAM_STATS, matchup_store.INJURIES) if (row := matchup_store.latest_local(kind, path))]
+    if not latest:
+        return
+    client = None
+    try:
+        active = sender
+        if active is None:
+            client, active = matchup_store.live_snapshot_sender()
+        for row in latest:
+            active(row)
+    except SnapshotError as exc:
+        summary.warnings.append(f"matchup snapshot sync failed: {exc}")
+    finally:
+        if client is not None:
+            client.close()
 
 
 def live_games_page(league_date: str) -> dict:

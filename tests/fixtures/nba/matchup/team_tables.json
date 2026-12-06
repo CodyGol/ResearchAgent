@@ -1,0 +1,162 @@
+{
+ "advanced_season": [
+  {
+   "TEAM_ID": 1610612757,
+   "TEAM_NAME": "x",
+   "GP": 21,
+   "OFF_RATING": 111.84,
+   "DEF_RATING": 116.02,
+   "NET_RATING": -4.2,
+   "PACE": 99.43,
+   "EFG_PCT": 0.5312,
+   "TM_TOV_PCT": 0.1411,
+   "OREB_PCT": 0.2488,
+   "DREB_PCT": 0.7331
+  },
+  {
+   "TEAM_ID": 1610612762,
+   "TEAM_NAME": "x",
+   "GP": 22,
+   "OFF_RATING": 118.2,
+   "DEF_RATING": 119.9,
+   "NET_RATING": -1.7,
+   "PACE": 101.2,
+   "EFG_PCT": 0.5501,
+   "TM_TOV_PCT": 0.1302,
+   "OREB_PCT": 0.2711,
+   "DREB_PCT": 0.7102
+  },
+  {
+   "TEAM_ID": 1610612738,
+   "TEAM_NAME": "x",
+   "GP": 21,
+   "OFF_RATING": 119.0,
+   "DEF_RATING": 110.0,
+   "NET_RATING": 9.0,
+   "PACE": 98.0,
+   "EFG_PCT": 0.55,
+   "TM_TOV_PCT": 0.12,
+   "OREB_PCT": 0.26,
+   "DREB_PCT": 0.75
+  },
+  {
+   "TEAM_ID": 9999999999,
+   "TEAM_NAME": "x",
+   "GP": 1,
+   "OFF_RATING": 100,
+   "DEF_RATING": 100,
+   "NET_RATING": 0,
+   "PACE": 100,
+   "EFG_PCT": 0.5,
+   "TM_TOV_PCT": 0.1,
+   "OREB_PCT": 0.2,
+   "DREB_PCT": 0.7
+  }
+ ],
+ "advanced_last10": [
+  {
+   "TEAM_ID": 1610612757,
+   "TEAM_NAME": "x",
+   "GP": 10,
+   "OFF_RATING": 113.5,
+   "DEF_RATING": 114.04,
+   "NET_RATING": -0.5,
+   "PACE": 100.0,
+   "EFG_PCT": 0.54,
+   "TM_TOV_PCT": 0.14,
+   "OREB_PCT": 0.25,
+   "DREB_PCT": 0.73
+  },
+  {
+   "TEAM_ID": 1610612762,
+   "TEAM_NAME": "x",
+   "GP": 10,
+   "OFF_RATING": 116.0,
+   "DEF_RATING": 121.5,
+   "NET_RATING": -5.5,
+   "PACE": 101.0,
+   "EFG_PCT": 0.55,
+   "TM_TOV_PCT": 0.13,
+   "OREB_PCT": 0.27,
+   "DREB_PCT": 0.71
+  }
+ ],
+ "advanced_home": [
+  {
+   "TEAM_ID": 1610612757,
+   "TEAM_NAME": "x",
+   "GP": 11,
+   "OFF_RATING": 112.9,
+   "DEF_RATING": 114.4,
+   "NET_RATING": -1.5,
+   "PACE": 99.0,
+   "EFG_PCT": 0.54,
+   "TM_TOV_PCT": 0.14,
+   "OREB_PCT": 0.25,
+   "DREB_PCT": 0.73
+  }
+ ],
+ "advanced_road": [
+  {
+   "TEAM_ID": 1610612762,
+   "TEAM_NAME": "x",
+   "GP": 12,
+   "OFF_RATING": 117.0,
+   "DEF_RATING": 121.2,
+   "NET_RATING": -4.2,
+   "PACE": 101.0,
+   "EFG_PCT": 0.55,
+   "TM_TOV_PCT": 0.13,
+   "OREB_PCT": 0.27,
+   "DREB_PCT": 0.71
+  }
+ ],
+ "four_factors": [
+  {
+   "TEAM_ID": 1610612757,
+   "EFG_PCT": 0.5312,
+   "FTA_RATE": 0.2543,
+   "TM_TOV_PCT": 0.1411,
+   "OREB_PCT": 0.2488
+  },
+  {
+   "TEAM_ID": 1610612762,
+   "EFG_PCT": 0.5501,
+   "FTA_RATE": 0.2791,
+   "TM_TOV_PCT": 0.1302,
+   "OREB_PCT": 0.2711
+  }
+ ],
+ "base": [
+  {
+   "TEAM_ID": 1610612757,
+   "FGA": 88.0,
+   "FG3A": 33.0
+  },
+  {
+   "TEAM_ID": 1610612762,
+   "FGA": 90.0,
+   "FG3A": 40.5
+  }
+ ],
+ "players": [
+  {
+   "TEAM_ID": 1610612757,
+   "PLAYER_NAME": "Jerami Grant",
+   "MIN": 33.04,
+   "USG_PCT": 0.2512
+  },
+  {
+   "TEAM_ID": 1610612762,
+   "PLAYER_NAME": "Jaren Jackson Jr.",
+   "MIN": 31.2,
+   "USG_PCT": 0.231
+  },
+  {
+   "TEAM_ID": 1610612762,
+   "PLAYER_NAME": "Lauri Markkanen",
+   "MIN": 34.5,
+   "USG_PCT": 0.289
+  }
+ ]
+}

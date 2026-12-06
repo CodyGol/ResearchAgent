@@ -203,6 +203,18 @@ describe("NBA game detail", () => {
     expect(document.querySelector('[data-classification="closing"]')).toBeNull();
   });
 
+  it("places the Matchup Snapshot above the market tables and omits points and head-to-head noise", async () => {
+    render(
+      <GameScreen gameId="0022600340" timeZone={ZONE} load={() => Promise.resolve(jsonResponse(view()))} />,
+    );
+    await waitFor(() => expect(screen.getByTestId("game-detail")).toBeInTheDocument());
+    const snapshot = screen.getByTestId("matchup-snapshot");
+    expect(screen.getByTestId("matchup-missing")).toBeInTheDocument();
+    expect(snapshot.compareDocumentPosition(screen.getByTestId("consensus")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const page = screen.getByTestId("game-detail").textContent ?? "";
+    expect(page).not.toMatch(/Points scored|Points allowed|Head-to-head/);
+  });
+
   it("pins the executable Kalshi pair first and sinks older unmatched placeholders", async () => {
     const base = view();
     const live = base.kalshi[0];

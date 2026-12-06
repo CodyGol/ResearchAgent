@@ -14,6 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from domain.nba_teams import team_by_tricode
 from domain.sports import ensure_utc
+from services.nba.matchup_compute import MatchupInputs, RestIndex, build_snapshot, line_movement, slate_date
+from services.nba.matchup_models import MatchupSnapshot
 from services.nba.prospective import ProspectiveObservation
 from services.nba.results import CompletedGame, load_result_file
 from services.sports.odds import american_to_decimal
@@ -260,6 +262,8 @@ class GameView(BaseModel):
     history: HistoryView
     model: ModelView
     notes: list[str] = Field(default_factory=list)
+    #: Additive. Rest, line movement, efficiency, four factors, injuries. Parts are null when not stored.
+    matchup_snapshot: MatchupSnapshot | None = None
 
 
 def build_game_view(
@@ -269,6 +273,8 @@ def build_game_view(
     *,
     schedule: ScheduleGame | None = None,
     now: datetime | None = None,
+    rest_index: RestIndex | None = None,
+    matchup: MatchupInputs | None = None,
 ) -> GameView:
     """Assemble one game. The schedule identifies the game. Markets are optional."""
 
@@ -310,6 +316,15 @@ def build_game_view(
     ]
     if schedule is not None:
         notes.append("This game is listed because it is on the NBA.com games-page schedule. Market observations are optional.")
+    rest = None if rest_index is None else rest_index.context_for(away_id, home_id, tipoff)
+    snapshot = build_snapshot(
+        rest,
+        line_movement(rows),
+        matchup,
+        away_id=away_id,
+        home_id=home_id,
+        game_date=slate_date(tipoff),
+    )
     return GameView(
         game=GameHeader(
             official_game_id=official_id,
@@ -343,6 +358,7 @@ def build_game_view(
         ),
         model=_model(rows),
         notes=notes,
+        matchup_snapshot=snapshot,
     )
 
 
@@ -354,14 +370,25 @@ def load_game_view(
     schedule_path: Path | None = None,
     now: datetime | None = None,
 ) -> GameView:
+    from services.nba.matchup_compute import rest_index_for
+    from services.nba.matchup_store import load_matchup_inputs
     from services.nba.observation_source import load_observations
-    from services.nba.slate import scheduled_game
+    from services.nba.slate import load_schedule, scheduled_game
 
     observations = load_observations(observation_path or OBSERVATION_PATH, official_id=official_id)
     results_file = results_path or RESULTS_PATH
     results = load_result_file(results_file).games if results_file.is_file() else None
     schedule = scheduled_game(official_id, schedule_path)
-    return build_game_view(official_id, observations, results, schedule=schedule, now=now)
+    games = load_schedule(schedule_path).games
+    return build_game_view(
+        official_id,
+        observations,
+        results,
+        schedule=schedule,
+        now=now,
+        rest_index=rest_index_for(games) if games else None,
+        matchup=load_matchup_inputs(),
+    )
 
 
 def _anchor(rows: list[ProspectiveObservation]) -> ProspectiveObservation:

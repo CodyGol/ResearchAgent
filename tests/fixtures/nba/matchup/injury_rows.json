@@ -1,0 +1,83 @@
+[
+ {
+  "Game Date": "12/06/2026",
+  "Game Time": "03:00 (ET)",
+  "Matchup": "UTA@POR",
+  "Team": "Portland Trail Blazers",
+  "Player Name": "Grant, Jerami",
+  "Current Status": "Questionable",
+  "Reason": "Injury/Illness - Right Knee; Soreness"
+ },
+ {
+  "Game Date": "12/06/2026",
+  "Game Time": "03:00 (ET)",
+  "Matchup": "UTA@POR",
+  "Team": "PortlandTrailBlazers",
+  "Player Name": "Camara, Toumani",
+  "Current Status": "Out",
+  "Reason": "Injury/Illness - Left Ankle; Sprain"
+ },
+ {
+  "Game Date": "12/06/2026",
+  "Game Time": "03:00 (ET)",
+  "Matchup": "UTA@POR",
+  "Team": "Portland Trail Blazers",
+  "Player Name": "Avdija, Deni",
+  "Current Status": "Probable",
+  "Reason": "Injury/Illness - Back; Spasms"
+ },
+ {
+  "Game Date": "12/06/2026",
+  "Game Time": "03:00 (ET)",
+  "Matchup": "UTA@POR",
+  "Team": "Utah Jazz",
+  "Player Name": "Jackson Jr., Jaren",
+  "Current Status": "Out",
+  "Reason": "Injury/Illness - Left Hamstring; Strain"
+ },
+ {
+  "Game Date": "12/06/2026",
+  "Game Time": "03:00 (ET)",
+  "Matchup": "UTA@POR",
+  "Team": "Utah Jazz",
+  "Player Name": "Markkanen, Lauri",
+  "Current Status": "Doubtful",
+  "Reason": "Injury/Illness - Right Hip; Soreness"
+ },
+ {
+  "Game Date": "12/06/2026",
+  "Game Time": "03:00 (ET)",
+  "Matchup": "UTA@POR",
+  "Team": "Utah Jazz",
+  "Player Name": "Sensabaugh, Brice",
+  "Current Status": "Available",
+  "Reason": "Injury/Illness - Illness"
+ },
+ {
+  "Game Date": "12/06/2026",
+  "Game Time": "05:00 (ET)",
+  "Matchup": "BOS@ATL",
+  "Team": "Boston Celtics",
+  "Player Name": "NOT YET SUBMITTED",
+  "Current Status": "",
+  "Reason": "NOT YET SUBMITTED"
+ },
+ {
+  "Game Date": "12/07/2026",
+  "Game Time": "07:00 (ET)",
+  "Matchup": "MIA@CHI",
+  "Team": "Miami Heat",
+  "Player Name": "Adebayo, Bam",
+  "Current Status": "Out",
+  "Reason": "Injury/Illness - Toe"
+ },
+ {
+  "Game Date": "12/06/2026",
+  "Game Time": "07:00 (ET)",
+  "Matchup": "X@Y",
+  "Team": "Not A Team",
+  "Player Name": "Nobody, Some",
+  "Current Status": "Out",
+  "Reason": "x"
+ }
+]
