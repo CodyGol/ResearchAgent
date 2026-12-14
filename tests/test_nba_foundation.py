@@ -277,3 +277,124 @@ def test_stale_book_and_persistence_failure_write_nothing_new():
     assert failed.persistence_error is not None
     assert failed.quote_ids == []
     assert failed.contract_tickers == []
+
+
+# ---- Kalshi names the two Los Angeles teams "Los Angeles L" and "Los Angeles C" ----
+
+LAL = ("1610612747", "LAL")
+LAC = ("1610612746", "LAC")
+OKC = ("1610612760", "OKC")
+LA_RULES_TAIL = "professional basketball game originally scheduled for Dec 3, 2026, then the market resolves to Yes."
+
+
+def _la_event(home: tuple[str, str], away: tuple[str, str]):
+    teams = {
+        "homeTeam": {"teamId": int(home[0]), "teamTricode": home[1]},
+        "awayTeam": {"teamId": int(away[0]), "teamTricode": away[1]},
+    }
+    return parse_nba_schedule(_schedule(**teams)).events[0]
+
+
+def _la_market(yes_tri: str, yes_title: str, rules: str, *, left: str, right: str) -> dict:
+    ticker = f"KXNBAGAME-26DEC03{left}{right}-{yes_tri}"
+    return _market(ticker=ticker, event_ticker=ticker.rsplit("-", 1)[0], yes_sub_title=yes_title, rules_primary=rules)
+
+
+def test_kalshi_aliases_are_explicit_and_exact():
+    from domain.nba_teams import team_by_kalshi_name, team_by_official_name
+
+    assert team_by_kalshi_name("Los Angeles L").team_id == "lal"
+    assert team_by_kalshi_name("Los Angeles C").team_id == "lac"
+    assert team_by_kalshi_name("  los  ANGELES   l ").team_id == "lal"
+    assert team_by_kalshi_name("LA Lakers").team_id == "lal"
+    assert team_by_kalshi_name("LA Clippers").team_id == "lac"
+    assert team_by_kalshi_name("Los Angeles Lakers").team_id == "lal"
+    assert team_by_kalshi_name("Los Angeles Clippers").team_id == "lac"
+    for ambiguous in ("Los Angeles", "Los Angeles X", "LA", "Lakers", "Clippers", "Los Angeles Lak", ""):
+        assert team_by_kalshi_name(ambiguous) is None
+    # The strict official-name lookup used for sportsbook names is unchanged.
+    assert team_by_official_name("Los Angeles L") is None and team_by_official_name("LA Lakers") is None
+
+
+def test_rules_text_names_the_right_la_team_without_ambiguity():
+    from domain.nba_teams import team_by_tricode, team_named_in
+
+    lal, lac = team_by_tricode("LAL"), team_by_tricode("LAC")
+    lakers = "if los angeles l wins the los angeles l vs oklahoma city game"
+    clippers = "if los angeles c wins the los angeles c vs oklahoma city game"
+    both = "if los angeles l wins the los angeles c vs los angeles l game"
+    assert team_named_in(lakers, lal) and not team_named_in(lakers, lac)
+    assert team_named_in(clippers, lac) and not team_named_in(clippers, lal)
+    assert team_named_in(both, lal) and team_named_in(both, lac)
+    assert team_named_in("los angeles lakers win", lal) and not team_named_in("los angeles lakers win", lac)
+    assert not team_named_in("if los angeles wins", lal) and not team_named_in("if los angeles wins", lac)
+    assert not team_named_in("los angeles lx", lal)  # an alias must stand alone
+
+
+def test_strict_matcher_accepts_los_angeles_l_and_c_titles():
+    for team, other, tricode, title, rules_name in (
+        (LAL, OKC, "LAL", "Los Angeles L", "Los Angeles L"),
+        (LAC, OKC, "LAC", "Los Angeles C", "Los Angeles C"),
+    ):
+        event = _la_event(team, other)
+        rules = f"If {rules_name} wins the {rules_name} vs Oklahoma City Thunder {LA_RULES_TAIL}"
+        market = _la_market(tricode, title, rules, left="OKC", right=tricode)
+        matched = match_contract(market, [event], expected_series="KXNBAGAME")
+        assert isinstance(matched, ContractMatch), matched
+        assert matched.yes_team_id == tricode.lower() and matched.no_team_id == "okc"
+        assert matched.sports_event_id == event.id
+
+
+def test_la_contracts_resolve_from_the_rules_text_kalshi_actually_prints():
+    from services.nba.prospective import resolve_contract
+
+    for team, tricode, name in ((LAL, "LAL", "Los Angeles L"), (LAC, "LAC", "Los Angeles C")):
+        event = _la_event(team, OKC)
+        rules = f"If {name} wins the {name} vs Oklahoma City {LA_RULES_TAIL}"
+        yes_la = resolve_contract(
+            _la_market(tricode, name, rules, left="OKC", right=tricode), [event], expected_series="KXNBAGAME"
+        )
+        assert isinstance(yes_la, ContractMatch), yes_la
+        assert (yes_la.yes_team_id, yes_la.no_team_id) == (tricode.lower(), "okc")
+        opponent_rules = f"If Oklahoma City wins the {name} vs Oklahoma City {LA_RULES_TAIL}"
+        yes_okc = resolve_contract(
+            _la_market("OKC", "Oklahoma City", opponent_rules, left="OKC", right=tricode), [event], expected_series="KXNBAGAME"
+        )
+        assert isinstance(yes_okc, ContractMatch), yes_okc
+        assert (yes_okc.yes_team_id, yes_okc.no_team_id) == ("okc", tricode.lower())
+
+
+def test_a_lakers_clippers_game_resolves_each_side_to_its_own_team():
+    from services.nba.prospective import resolve_contract
+
+    event = _la_event(LAL, LAC)
+    rules = f"If {{yes}} wins the Los Angeles C vs Los Angeles L {LA_RULES_TAIL}"
+    for tricode, title, other in (("LAL", "Los Angeles L", "lac"), ("LAC", "Los Angeles C", "lal")):
+        market = _la_market(tricode, title, rules.format(yes=title), left="LAC", right="LAL")
+        for resolver in (match_contract, resolve_contract):
+            result = resolver(market, [event], expected_series="KXNBAGAME")
+            assert isinstance(result, ContractMatch), (resolver.__name__, result)
+            assert (result.yes_team_id, result.no_team_id) == (tricode.lower(), other)
+
+
+def test_la_teams_are_never_crossed_or_guessed():
+    from services.nba.prospective import resolve_contract
+
+    lakers_game = _la_event(LAL, OKC)
+    # A Clippers rules text on a Lakers ticker does not match, in either matcher.
+    clippers_rules = f"If Los Angeles C wins the Los Angeles C vs Oklahoma City {LA_RULES_TAIL}"
+    crossed = _la_market("LAL", "Los Angeles L", clippers_rules, left="OKC", right="LAL")
+    # The ticker says Lakers but the YES title says Clippers.
+    lakers_rules = f"If Los Angeles C wins the Los Angeles L vs Oklahoma City {LA_RULES_TAIL}"
+    mislabeled = _la_market("LAL", "Los Angeles C", lakers_rules, left="OKC", right="LAL")
+    # The bare city is ambiguous.
+    bare = _la_market("LAL", "Los Angeles", lakers_rules, left="OKC", right="LAL")
+    # A Lakers text that also names the Clippers is a conflict.
+    extra = _la_market(
+        "LAL", "Los Angeles L", f"If Los Angeles L wins the Los Angeles L vs Los Angeles C vs Oklahoma City {LA_RULES_TAIL}",
+        left="OKC", right="LAL",
+    )
+    for market in (crossed, mislabeled, bare, extra):
+        for resolver in (match_contract, resolve_contract):
+            result = resolver(market, [lakers_game], expected_series="KXNBAGAME")
+            assert isinstance(result, MatchRejection), (resolver.__name__, market["yes_sub_title"], result)

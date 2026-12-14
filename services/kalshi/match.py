@@ -13,7 +13,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from domain.nba_teams import NbaTeam, team_by_official_name, team_by_tricode
+from domain.nba_teams import NbaTeam, team_by_kalshi_name, team_by_tricode, team_named_in
 from domain.sports import Sport, SportsEvent
 
 _TICKER = re.compile(
@@ -96,7 +96,7 @@ def match_contract(
     if left is None or right is None or yes is None or left.team_id == right.team_id or yes.team_id not in {left.team_id, right.team_id}:
         return MatchRejection(reason="yes_side_unresolved", ticker=ticker, event_ticker=event_ticker, detail="ticker teams are not an NBA pair")
     title = market.get("yes_sub_title") if isinstance(market.get("yes_sub_title"), str) else ""
-    titled = team_by_official_name(title)
+    titled = team_by_kalshi_name(title)
     if titled is None or titled.team_id != yes.team_id:
         return MatchRejection(reason="yes_side_unresolved", ticker=ticker, event_ticker=event_ticker, detail="yes_sub_title does not match the ticker")
     if not _rules_name(folded_rules, left) or not _rules_name(folded_rules, right):
@@ -139,7 +139,7 @@ def match_contract(
 
 
 def _rules_name(folded_rules: str, team: NbaTeam) -> bool:
-    return " ".join(team.official_name.casefold().split()) in folded_rules
+    return team_named_in(folded_rules, team)
 
 
 def _extra_team(folded_rules: str, allowed: set[str]) -> bool:

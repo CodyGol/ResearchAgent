@@ -1,10 +1,13 @@
 """Closed NBA team registry. Identity is the official tricode or official name.
 
 Whitespace and case folding are normalization. A partial name, nickname, or
-edit-distance match is not a team.
+edit-distance match is not a team. The only other spellings accepted are the
+explicit Kalshi aliases below, and only through the Kalshi lookups.
 """
 
 from __future__ import annotations
+
+import re
 
 from pydantic import BaseModel, ConfigDict
 
@@ -98,6 +101,25 @@ HOME_CITY_LATLON: dict[str, tuple[float, float]] = {
 }
 
 
+# Kalshi prints the two Los Angeles teams as "Los Angeles L" and "Los Angeles C" in KXNBAGAME titles and rules
+# (for example "Los Angeles L vs Oklahoma City"). Each spelling is listed, never inferred, so the bare city
+# "Los Angeles" stays ambiguous and unmatched. Keys are casefolded with single spaces.
+KALSHI_ALIASES: dict[str, str] = {
+    "los angeles l": "lal",
+    "los angeles c": "lac",
+    "la lakers": "lal",
+    "la clippers": "lac",
+}
+_ALIASES_BY_TEAM: dict[str, tuple[str, ...]] = {
+    team.team_id: tuple(alias for alias, team_id in KALSHI_ALIASES.items() if team_id == team.team_id)
+    for team in NBA_TEAMS
+}
+
+
+def _fold(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
 def team_by_tricode(value: str) -> NbaTeam | None:
     """Return the team for an exact tricode. Nicknames do not match."""
 
@@ -108,3 +130,29 @@ def team_by_official_name(value: str) -> NbaTeam | None:
     """Return the team for an exact official name. Partial names do not match."""
 
     return _BY_NAME.get(" ".join(value.casefold().split()))
+
+
+def team_by_kalshi_name(value: str) -> NbaTeam | None:
+    """An exact official name or one of the listed Kalshi aliases. Nothing else matches."""
+
+    folded = _fold(value)
+    team = _BY_NAME.get(folded)
+    if team is not None:
+        return team
+    team_id = KALSHI_ALIASES.get(folded)
+    return None if team_id is None else next(item for item in NBA_TEAMS if item.team_id == team_id)
+
+
+def team_named_in(folded_text: str, team: NbaTeam) -> bool:
+    """True when casefolded rules text contains the team's official name or one of its Kalshi aliases.
+
+    An alias must stand alone (not inside a longer word), so "los angeles l" is found in "Los Angeles L vs
+    Oklahoma City" and never in a text that only names the Clippers.
+    """
+
+    if _fold(team.official_name) in folded_text:
+        return True
+    return any(
+        re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", folded_text)
+        for alias in _ALIASES_BY_TEAM[team.team_id]
+    )

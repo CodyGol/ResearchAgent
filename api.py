@@ -17,6 +17,7 @@ from services.api_security import allowed_origins, require_research_key
 from services.decision_brief import build_decision_brief_payload
 from services.pipeline_init import create_initial_state, finalize_from_state
 from services.nba.game_router import router as nba_game_router
+from services.nba.radar import router as nba_radar_router
 from state import AgentState
 
 # Configure structured logging for Cloud Run
@@ -42,6 +43,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(nba_game_router)
+app.include_router(nba_radar_router)
 
 
 class ResearchRequest(BaseModel):

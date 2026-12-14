@@ -519,6 +519,10 @@ multidict==6.7.1 \
     --hash=sha256:fc5907494fccf3e7d3f94f95c91d6336b092b5fc83811720fae5e2765890dfba \
     --hash=sha256:fcee94dfbd638784645b066074b338bc9cc155d4b4bffa4adce1615c5a426c19
     # via yarl
+nba-api==1.11.6 \
+    --hash=sha256:b1aec499b4e8eace67e015188f10762f1d4ad5fbb8276f95ae246d67a51922ef \
+    --hash=sha256:d929b69f09a3b7d5fdbdbb7457fcad1cf4a4ff1396adc69270f28cb3be762b6e
+    # via the-oracle
 numpy==2.4.2 \
     --hash=sha256:00ab83c56211a1d7c07c25e3217ea6695e50a3e2f255053686b081dc0b091a82 \
     --hash=sha256:068cdb2d0d644cdb45670810894f6a0600797a69c05f1ac478e8d31670b8ee75 \
@@ -575,6 +579,7 @@ numpy==2.4.2 \
     --hash=sha256:fcf92bee92742edd401ba41135185866f7026c502617f422eb432cfeca4fe236 \
     --hash=sha256:fd49860271d52127d61197bb50b64f58454e9f578cb4b2c001a6de8b1f50b0b1
     # via
+    #   nba-api
     #   pandas
     #   the-oracle
 orjson==3.11.7 \
@@ -709,7 +714,9 @@ pandas==3.0.0 \
     --hash=sha256:debb95c77ff3ed3ba0d9aa20c3a2f19165cc7956362f9873fce1ba0a53819d70 \
     --hash=sha256:e979d22316f9350c516479dd3a92252be2937a9531ed3a26ec324198a99cdd49 \
     --hash=sha256:fedabf175e7cd82b69b74c30adbaa616de301291a5231138d7242596fc296a8d
-    # via the-oracle
+    # via
+    #   nba-api
+    #   the-oracle
 postgrest==2.34.1 \
     --hash=sha256:7abb123b050011408f61410e334b4288c5c69768acea4eef8c4c1e518853c09a \
     --hash=sha256:fb3f7b225601b9bd6dfbf439a341f67302b3b7fbb43868a347fc438440d77601
@@ -1032,6 +1039,7 @@ requests==2.32.5 \
     --hash=sha256:dbba0bac56e100853db0ea71b82b4dfd5fe2bf6d3754a8893c3af500cec7d7cf
     # via
     #   langsmith
+    #   nba-api
     #   requests-toolbelt
     #   tavily-python
     #   tiktoken

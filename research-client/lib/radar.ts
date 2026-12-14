@@ -1,0 +1,82 @@
+/** Read model for the NBA Live Radar board. The tick owns the numbers. */
+
+export type RadarAlert = {
+  rule_type: string;
+  headline: string;
+  context_line: string;
+  created_at: string;
+  expires_at: string;
+};
+
+export type RadarGame = {
+  game_id: string;
+  away_team: string;
+  home_team: string;
+  away_score: number;
+  home_score: number;
+  period: number;
+  clock: string;
+  game_status: number;
+  pregame_favorite: string | null;
+  pregame_spread: number | null;
+  away_3pt: string;
+  home_3pt: string;
+  away_to: number;
+  home_to: number;
+  current_run_text: string;
+  updated_at: string | null;
+  alerts: RadarAlert[];
+};
+
+export type RadarPayload = {
+  last_tick_at: string | null;
+  games: RadarGame[];
+};
+
+export type RadarFilter = "all" | "live" | "alerts";
+
+const CLOCK = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/i;
+
+export function isRadarPayload(value: unknown): value is RadarPayload {
+  if (!value || typeof value !== "object") return false;
+  const games = (value as { games?: unknown }).games;
+  return Array.isArray(games);
+}
+
+/** `PT05M42.00S` becomes `5:42`. Returns null when the feed clock is blank or not a duration. */
+export function formatGameClock(clock: string): string | null {
+  const match = CLOCK.exec(clock.trim());
+  if (!match) return null;
+  const hours = Number(match[1] ?? 0);
+  const minutes = Number(match[2] ?? 0) + hours * 60;
+  const seconds = Math.floor(Number(match[3] ?? 0));
+  if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) return null;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export function formatStatus(game: Pick<RadarGame, "game_status" | "period" | "clock">): string {
+  if (game.game_status === 1) return "Scheduled";
+  if (game.game_status === 3) return "Final";
+  const period = game.period <= 0 ? "Live" : game.period <= 4 ? `Q${game.period}` : game.period === 5 ? "OT" : `OT${game.period - 4}`;
+  const clock = formatGameClock(game.clock);
+  return clock ? `${period} ${clock}` : period;
+}
+
+export function formatSpread(favorite: string | null, spread: number | null): string | null {
+  if (!favorite || spread === null || Number.isNaN(spread)) return null;
+  const rounded = Math.round(spread * 10) / 10;
+  const text = Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1);
+  return `Pre: ${favorite} ${text}`;
+}
+
+export function alertBadge(ruleType: string): string {
+  if (ruleType === "BUY_LOW_FAV") return "BUY-LOW FAV";
+  if (ruleType === "SCORING_RUN") return "SCORING RUN";
+  return ruleType;
+}
+
+export function matchesFilter(game: RadarGame, filter: RadarFilter): boolean {
+  if (filter === "live") return game.game_status === 2;
+  if (filter === "alerts") return game.alerts.length > 0;
+  return true;
+}

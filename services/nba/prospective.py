@@ -17,7 +17,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from domain.nba_teams import NBA_TEAMS, team_by_official_name, team_by_tricode
+from domain.nba_teams import NBA_TEAMS, team_by_kalshi_name, team_by_official_name, team_by_tricode, team_named_in
 from domain.sports import EventStatus, Sport, SportsDataError, SportsEvent, ensure_utc
 from services.kalshi.client import KalshiRejection, parse_orderbook, parse_trades
 from services.kalshi.match import (
@@ -787,7 +787,7 @@ def _time(value: object) -> datetime | None:
 
 
 def _unique_title(title: str) -> object:
-    official = team_by_official_name(title)
+    official = team_by_kalshi_name(title)
     if official is not None:
         return official
     folded = " ".join(title.casefold().split())
@@ -817,13 +817,20 @@ def _rules_allow(folded: str, left: object, right: object) -> bool:
     allowed = {left.team_id, right.team_id}
     for team in (left, right):
         token = _city_token(team)
-        if token is None or token not in folded:
+        if token is None:
+            # No city is unique to this team (the two Los Angeles teams): require its official name or Kalshi alias.
+            if not team_named_in(folded, team):
+                return False
+        elif token not in folded:
             return False
     for team in NBA_TEAMS:
         if team.team_id in allowed:
             continue
         token = _city_token(team)
-        if token is not None and token in folded:
+        if token is None:
+            if team_named_in(folded, team):
+                return False
+        elif token in folded:
             return False
     return True
 
