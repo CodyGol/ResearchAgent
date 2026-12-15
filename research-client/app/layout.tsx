@@ -8,8 +8,8 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "NBA Market Edge",
-  description: "Pregame NBA slate: sportsbook consensus beside executable Kalshi prices.",
+  title: "NBA ATS Profitability · 2026–27",
+  description: "Flat -110 unit ROI for the 2026–27 NBA regular season.",
 };
 
 export const viewport: Viewport = {

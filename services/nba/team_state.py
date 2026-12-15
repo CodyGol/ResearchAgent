@@ -1,11 +1,11 @@
-"""Season form and ATS for the 30 NBA clubs. ESPN via httpx. No nba_api."""
+"""Season form from ESPN standings and 2026–27 ATS from TeamRankings. httpx only."""
 
 from __future__ import annotations
 
 import logging
 import re
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from typing import Any
 
 import httpx
@@ -13,12 +13,12 @@ import httpx
 logger = logging.getLogger("radar.team_state")
 
 STANDINGS_URL = "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings"
-ODDS_RECORDS_URL = (
-    "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba"
-    "/seasons/{season_year}/types/2/teams/{espn_team_id}/odds-records"
+ATS_TRENDS_URL = "https://www.teamrankings.com/nba/trends/ats_trends/"
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
-FEED_TIMEOUT_SECONDS = 8
-ATS_WORKERS = 6
+FEED_TIMEOUT_SECONDS = 20
 PAPER_TIGER = "PAPER_TIGER"
 SURGING = "SURGING"
 SLUMPING = "SLUMPING"
@@ -26,10 +26,64 @@ STEADY = "STEADY"
 CAUTION_TAGS = frozenset({PAPER_TIGER, SLUMPING})
 _STREAK = re.compile(r"^([WL])(\d+)$", re.IGNORECASE)
 _L10 = re.compile(r"^(\d+)-(\d+)$")
+_ATS_RECORD = re.compile(r"^(\d+)-(\d+)-(\d+)$")
+_MARGIN = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
+_SELECTED_RANGE = re.compile(r'value="(yearly_\d{4}_\d{4})"[^>]*\bselected\b', re.IGNORECASE)
+
+# ESPN scoreboard abbreviations that differ from the tricodes on the leaderboard.
+ESPN_TO_TRICODE = {
+    "GS": "GSW",
+    "NY": "NYK",
+    "NO": "NOP",
+    "UTAH": "UTA",
+    "WSH": "WAS",
+    "SA": "SAS",
+    "PHO": "PHX",
+    "BRK": "BKN",
+    "CHO": "CHA",
+    "NOR": "NOP",
+}
+
+# Names in the TeamRankings ATS table, not the full club names in the nav.
+TEAMRANKINGS_NAMES = {
+    "Atlanta": "ATL",
+    "Boston": "BOS",
+    "Brooklyn": "BKN",
+    "Charlotte": "CHA",
+    "Chicago": "CHI",
+    "Cleveland": "CLE",
+    "Dallas": "DAL",
+    "Denver": "DEN",
+    "Detroit": "DET",
+    "Golden State": "GSW",
+    "Houston": "HOU",
+    "Indiana": "IND",
+    "LA Clippers": "LAC",
+    "LA Lakers": "LAL",
+    "Los Angeles Clippers": "LAC",
+    "Los Angeles Lakers": "LAL",
+    "Memphis": "MEM",
+    "Miami": "MIA",
+    "Milwaukee": "MIL",
+    "Minnesota": "MIN",
+    "New Orleans": "NOP",
+    "New York": "NYK",
+    "Okla City": "OKC",
+    "Oklahoma City": "OKC",
+    "Orlando": "ORL",
+    "Philadelphia": "PHI",
+    "Phoenix": "PHX",
+    "Portland": "POR",
+    "Sacramento": "SAC",
+    "San Antonio": "SAS",
+    "Toronto": "TOR",
+    "Utah": "UTA",
+    "Washington": "WAS",
+}
 
 
 class TeamStateFeedError(Exception):
-    """The standings document did not answer. The sync can be retried."""
+    """Standings or the ATS table did not answer for this season. The sync can be retried."""
 
 
 def season_end_year(moment: datetime, standings: dict[str, Any] | None = None) -> int:
@@ -43,6 +97,31 @@ def season_end_year(moment: datetime, standings: dict[str, Any] | None = None) -
     if moment.month >= 10:
         return moment.year + 1
     return moment.year
+
+
+def season_range_token(end_year: int) -> str:
+    """TeamRankings option value for one season. 2027 -> yearly_2026_2027."""
+
+    return f"yearly_{end_year - 1}_{end_year}"
+
+
+def selected_ats_range(html: str) -> str | None:
+    match = _SELECTED_RANGE.search(html)
+    return match.group(1) if match else None
+
+
+def canonical_tricode(abbr: str) -> str:
+    key = abbr.strip().upper()
+    return ESPN_TO_TRICODE.get(key, key)
+
+
+def lookup_state(states: dict[str, dict[str, Any]], tricode: Any) -> dict[str, Any] | None:
+    """Find a club row whether the caller has an ESPN abbreviation or the leaderboard tricode."""
+
+    if not tricode:
+        return None
+    key = str(tricode).strip().upper()
+    return states.get(key) or states.get(canonical_tricode(key))
 
 
 def state_tag(
@@ -67,16 +146,34 @@ def state_tag(
     return STEADY
 
 
-def ats_rates(wins: int, losses: int) -> tuple[float | None, float | None]:
-    """ATS win percent and flat -110 ROI, pushes excluded. Both rounded to 0.1."""
+def flat_book(wins: int, losses: int) -> dict[str, float | None]:
+    """Flat -110 back and fade results. Pushes are not graded."""
 
     graded = wins + losses
     if graded <= 0:
-        return None, None
-    net_units = (wins * (100.0 / 110.0)) - losses
-    roi = round((net_units / graded) * 100.0, 1)
-    win_pct = round((wins / graded) * 100.0, 1)
-    return win_pct, roi
+        return {
+            "ats_win_pct": None,
+            "ats_roi_pct": None,
+            "back_net_units": None,
+            "fade_net_units": None,
+            "fade_roi_pct": None,
+        }
+    back_net = (wins * (100.0 / 110.0)) - losses
+    fade_net = (losses * (100.0 / 110.0)) - wins
+    return {
+        "ats_win_pct": round((wins / graded) * 100.0, 1),
+        "ats_roi_pct": round((back_net / graded) * 100.0, 1),
+        "back_net_units": round(back_net, 2),
+        "fade_net_units": round(fade_net, 2),
+        "fade_roi_pct": round((fade_net / graded) * 100.0, 1),
+    }
+
+
+def ats_rates(wins: int, losses: int) -> tuple[float | None, float | None]:
+    """ATS cover percent and flat -110 back ROI, pushes excluded. Both rounded to 0.1."""
+
+    book = flat_book(wins, losses)
+    return book["ats_win_pct"], book["ats_roi_pct"]
 
 
 def blocks_buy_low(tag: str | None) -> bool:
@@ -86,25 +183,65 @@ def blocks_buy_low(tag: str | None) -> bool:
 
 
 def fetch_team_states(now: datetime | None = None) -> list[dict[str, Any]]:
-    """Standings for every club, then ATS records. One ATS miss leaves that club's ATS null."""
+    """Current-season standings, then one TeamRankings ATS table for the same season."""
 
     moment = now or datetime.now(timezone.utc)
     try:
-        with httpx.Client(timeout=httpx.Timeout(FEED_TIMEOUT_SECONDS)) as client:
+        with httpx.Client(timeout=httpx.Timeout(FEED_TIMEOUT_SECONDS), headers={"User-Agent": USER_AGENT}) as client:
             payload = _get_json(client, STANDINGS_URL)
             clubs = _clubs(payload)
             if not clubs:
                 raise TeamStateFeedError("standings payload has no teams")
-            year = season_end_year(moment, payload)
-            records = _ats_records(client, year, [club["espn_team_id"] for club in clubs])
+            listed = season_end_year(moment, payload)
+            current = season_end_year(moment, None)
+            if listed != current:
+                raise TeamStateFeedError(f"standings season {listed} is not the current season {current}")
+            html = _get_text(client, ATS_TRENDS_URL)
     except TeamStateFeedError:
         raise
     except Exception as exc:
-        raise TeamStateFeedError("standings request failed") from exc
+        raise TeamStateFeedError("team state feed failed") from exc
+    expected = season_range_token(season_end_year(moment, None))
+    chosen = selected_ats_range(html)
+    if chosen != expected:
+        raise TeamStateFeedError(f"teamrankings ATS table is {chosen or 'unselected'}, expected {expected}")
+    records = parse_ats_trends(html)
+    if not records:
+        raise TeamStateFeedError("teamrankings ATS table was empty")
     rows = []
     for club in clubs:
-        rows.append(_row(club, records.get(club["espn_team_id"]), moment))
+        abbr = canonical_tricode(str(club["team_abbr"]))
+        club = {**club, "team_abbr": abbr}
+        ats = records.get(abbr)
+        if ats is None:
+            logger.warning("team state ATS missing for %s", abbr)
+        rows.append(_row(club, ats, moment))
     return rows
+
+
+def parse_ats_trends(html: str) -> dict[str, dict[str, Any]]:
+    """The main ATS table: team name, W-L-P record, and ATS +/-."""
+
+    parser = _AtsTableParser()
+    parser.feed(html)
+    found: dict[str, dict[str, Any]] = {}
+    for cells in parser.rows:
+        if len(cells) < 5:
+            continue
+        name = cells[0].strip()
+        tricode = TEAMRANKINGS_NAMES.get(name)
+        record = _ATS_RECORD.match(cells[1].replace(" ", ""))
+        if tricode is None or record is None:
+            if name and name.lower() != "team":
+                logger.warning("skipped ATS row %s", name)
+            continue
+        found[tricode] = {
+            "ats_wins": int(record.group(1)),
+            "ats_losses": int(record.group(2)),
+            "ats_pushes": int(record.group(3)),
+            "ats_margin": _margin(cells[4]),
+        }
+    return found
 
 
 def public_state(row: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -126,9 +263,89 @@ def public_state(row: dict[str, Any] | None) -> dict[str, Any] | None:
         "streak": str(row.get("streak") or ""),
         "l10": l10,
         "ats_record": ats_record,
-        "ats_roi_pct": None if row.get("ats_roi_pct") is None else float(row["ats_roi_pct"]),
-        "point_diff": None if row.get("point_diff") is None else float(row["point_diff"]),
+        "ats_roi_pct": _num(row.get("ats_roi_pct")),
+        "point_diff": _num(row.get("point_diff")),
     }
+
+
+def leaderboard_row(row: dict[str, Any]) -> dict[str, Any]:
+    """One club for GET /nba/team-state. Fade figures are computed from the stored record."""
+
+    wins = _optional_int(row.get("ats_wins"))
+    losses = _optional_int(row.get("ats_losses"))
+    book = flat_book(wins, losses) if wins is not None and losses is not None else flat_book(0, 0)
+    return {
+        "team_abbr": canonical_tricode(str(row.get("team_abbr") or "")),
+        "team_name": str(row.get("team_name") or ""),
+        "wins": _optional_int(row.get("wins")),
+        "losses": _optional_int(row.get("losses")),
+        "win_pct": _num(row.get("win_pct")),
+        "point_diff": _num(row.get("point_diff")),
+        "streak": str(row.get("streak") or ""),
+        "l10_wins": _optional_int(row.get("l10_wins")),
+        "l10_losses": _optional_int(row.get("l10_losses")),
+        "ats_wins": wins,
+        "ats_losses": losses,
+        "ats_pushes": _optional_int(row.get("ats_pushes")),
+        "ats_win_pct": book["ats_win_pct"],
+        "ats_margin": _num(row.get("ats_margin")),
+        "ats_roi_pct": book["ats_roi_pct"],
+        "back_net_units": book["back_net_units"],
+        "fade_net_units": book["fade_net_units"],
+        "fade_roi_pct": book["fade_roi_pct"],
+        "state_tag": str(row.get("state_tag") or STEADY),
+        "updated_at": None if row.get("updated_at") is None else str(row["updated_at"]),
+    }
+
+
+class _AtsTableParser(HTMLParser):
+    """Cells of the first `tr-table` on the trends page."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rows: list[list[str]] = []
+        self._in_table = False
+        self._depth = 0
+        self._in_row = False
+        self._in_cell = False
+        self._cell: list[str] = []
+        self._row: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "table" and not self._in_table and "tr-table" in (attributes.get("class") or ""):
+            self._in_table = True
+            self._depth = 1
+            return
+        if not self._in_table:
+            return
+        if tag == "table":
+            self._depth += 1
+        elif tag == "tr":
+            self._in_row = True
+            self._row = []
+        elif tag in {"td", "th"} and self._in_row:
+            self._in_cell = True
+            self._cell = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._in_table:
+            return
+        if tag in {"td", "th"} and self._in_cell:
+            self._row.append(re.sub(r"\s+", " ", "".join(self._cell)).strip())
+            self._in_cell = False
+        elif tag == "tr" and self._in_row:
+            if self._row:
+                self.rows.append(self._row)
+            self._in_row = False
+        elif tag == "table":
+            self._depth -= 1
+            if self._depth <= 0:
+                self._in_table = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_cell:
+            self._cell.append(data)
 
 
 def _clubs(payload: dict[str, Any]) -> list[dict[str, Any]]:
@@ -186,46 +403,14 @@ def _club(entry: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def _ats_records(client: httpx.Client, year: int, team_ids: list[str]) -> dict[str, tuple[int, int, int] | None]:
-    def load(team_id: str) -> tuple[str, tuple[int, int, int] | None]:
-        url = ODDS_RECORDS_URL.format(season_year=year, espn_team_id=team_id)
-        try:
-            payload = _get_json(client, url)
-        except Exception as exc:
-            logger.warning("team state ATS failed espn_team_id=%s: %s", team_id, exc)
-            return team_id, None
-        return team_id, _spread_overall(payload)
-
-    found: dict[str, tuple[int, int, int] | None] = {}
-    with ThreadPoolExecutor(max_workers=ATS_WORKERS) as pool:
-        for team_id, record in pool.map(load, team_ids):
-            found[team_id] = record
-    return found
-
-
-def _spread_overall(payload: dict[str, Any]) -> tuple[int, int, int] | None:
-    items = payload.get("items")
-    if not isinstance(items, list):
-        return None
-    overall = next((item for item in items if isinstance(item, dict) and item.get("type") == "spreadOverall"), None)
-    if not isinstance(overall, dict):
-        return None
-    stats = {
-        str(stat.get("type")): stat.get("value")
-        for stat in (overall.get("stats") or [])
-        if isinstance(stat, dict) and stat.get("type")
-    }
-    try:
-        return int(stats["win"]), int(stats["loss"]), int(stats.get("push") or 0)
-    except (KeyError, TypeError, ValueError):
-        return None
-
-
-def _row(club: dict[str, Any], ats: tuple[int, int, int] | None, moment: datetime) -> dict[str, Any]:
-    ats_wins = ats_losses = ats_pushes = None
+def _row(club: dict[str, Any], ats: dict[str, Any] | None, moment: datetime) -> dict[str, Any]:
+    ats_wins = ats_losses = ats_pushes = ats_margin = None
     ats_win_pct = ats_roi_pct = None
     if ats is not None:
-        ats_wins, ats_losses, ats_pushes = ats
+        ats_wins = int(ats["ats_wins"])
+        ats_losses = int(ats["ats_losses"])
+        ats_pushes = int(ats["ats_pushes"])
+        ats_margin = ats.get("ats_margin")
         ats_win_pct, ats_roi_pct = ats_rates(ats_wins, ats_losses)
     tag = state_tag(
         win_pct=club["win_pct"],
@@ -241,9 +426,17 @@ def _row(club: dict[str, Any], ats: tuple[int, int, int] | None, moment: datetim
         "ats_pushes": ats_pushes,
         "ats_win_pct": ats_win_pct,
         "ats_roi_pct": ats_roi_pct,
+        "ats_margin": ats_margin,
         "state_tag": tag,
         "updated_at": moment.isoformat(),
     }
+
+
+def _margin(text: str) -> float | None:
+    cleaned = text.replace(",", "").replace("−", "-").strip()
+    if not _MARGIN.match(cleaned):
+        return None
+    return float(cleaned)
 
 
 def _streak_at_least(streak: str | None, side: str, length: int) -> bool:
@@ -289,6 +482,24 @@ def _float_stat(stat: dict[str, Any] | None) -> float | None:
         return None
 
 
+def _optional_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _num(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _get_json(client: httpx.Client, url: str) -> dict[str, Any]:
     response = client.get(url)
     response.raise_for_status()
@@ -296,3 +507,9 @@ def _get_json(client: httpx.Client, url: str) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise TeamStateFeedError("espn payload was not an object")
     return payload
+
+
+def _get_text(client: httpx.Client, url: str) -> str:
+    response = client.get(url)
+    response.raise_for_status()
+    return response.text

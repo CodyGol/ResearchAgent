@@ -1,104 +1,74 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import Home from "@/app/page";
-import type { NbaSlate, SlateGame } from "@/lib/nbaSlate";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { AtsBoard } from "@/components/AtsBoard";
+import type { TeamRow, TeamStatePayload } from "@/lib/ats";
 
-function side(id: string, tricode: string, name: string): SlateGame["away"] {
+function team(overrides: Partial<TeamRow> & Pick<TeamRow, "team_abbr">): TeamRow {
   return {
-    team_id: id,
-    tricode,
-    name,
-    form_available: false,
-    wins: null,
-    losses: null,
-    last_five: [],
-    rest_days: null,
-    back_to_back: null,
-    games_counted: null,
+    team_name: overrides.team_abbr,
+    wins: 14,
+    losses: 12,
+    win_pct: 0.538,
+    point_diff: 2.4,
+    streak: "W2",
+    l10_wins: 6,
+    l10_losses: 4,
+    ats_wins: 14,
+    ats_losses: 10,
+    ats_pushes: 0,
+    ats_win_pct: 58.3,
+    ats_margin: 1.4,
+    ats_roi_pct: 4.2,
+    back_net_units: 1.0,
+    fade_net_units: -3.2,
+    fade_roi_pct: -8.1,
+    state_tag: "STEADY",
+    updated_at: "2026-12-15T10:04:00+00:00",
+    ...overrides,
   };
 }
 
-function game(id: string, leagueDate: string, tipoff: string, executable: boolean): SlateGame {
-  return {
-    official_game_id: id,
-    league_date: leagueDate,
-    tipoff,
-    status: "scheduled",
-    season_type: "Regular Season",
-    away: side("hou", "HOU", "Houston Rockets"),
-    home: side("uta", "UTA", "Utah Jazz"),
-    home_score: null,
-    away_score: null,
-    market: {
-      freshness: executable ? "in_window" : "unavailable",
-      observed_at: null,
-      consensus_home: executable ? "0.55000000" : null,
-      consensus_away: executable ? "0.45000000" : null,
-      book_count: executable ? 8 : 0,
-      kalshi_home_ask: executable ? "0.5700" : null,
-      kalshi_away_ask: executable ? "0.4500" : null,
-      kalshi_observed_at: null,
-    },
-  };
-}
-
-const SLATE: NbaSlate = {
-  refresh_enabled: false,
-  schedule: {
-    source: "nba.com",
-    retrieved_at: "2026-12-04T21:21:54Z",
-    coverage_start: "2026-10-03",
-    coverage_end: "2027-04-11",
-    games_listed: 3,
-    games_omitted: 0,
-    limitation: "This file is a snapshot, not a live feed.",
-  },
-  games: [
-    game("0022601200", "2026-12-05", "2026-12-06T00:30:00Z", false),
-    game("0022601210", "2026-12-06", "2026-12-06T20:30:00Z", true),
-    game("0022601211", "2026-12-06", "2026-12-06T22:00:00Z", false),
+const BOARD: TeamStatePayload = {
+  updated_at: "2026-12-15T10:04:00+00:00",
+  teams: [
+    team({ team_abbr: "MIN", state_tag: "SURGING", ats_wins: 18, ats_losses: 8, ats_pushes: 0, ats_win_pct: 69.2, ats_margin: 5.7, ats_roi_pct: 22.4, back_net_units: 5.82, fade_net_units: -10.55, fade_roi_pct: -40.6, l10_wins: 8, l10_losses: 2, streak: "W4", wins: 20, losses: 8 }),
+    team({ team_abbr: "CLE", state_tag: "PAPER_TIGER", ats_wins: 8, ats_losses: 16, ats_pushes: 1, ats_win_pct: 33.3, ats_margin: -4.1, ats_roi_pct: -19.8, back_net_units: -4.75, fade_net_units: 2.55, fade_roi_pct: 10.6, l10_wins: 3, l10_losses: 7, streak: "L3", wins: 18, losses: 8 }),
+    team({ team_abbr: "PHX", state_tag: "SLUMPING", ats_wins: 9, ats_losses: 15, ats_pushes: 0, ats_win_pct: 37.5, ats_margin: -2.2, ats_roi_pct: -12.4, back_net_units: -2.98, fade_net_units: 1.18, fade_roi_pct: 4.9, l10_wins: 2, l10_losses: 8, streak: "L4", wins: 10, losses: 16 }),
+    team({ team_abbr: "SAC", ats_wins: 12, ats_losses: 12, ats_pushes: 0, ats_win_pct: 50, ats_margin: 0.1, ats_roi_pct: 1.2, back_net_units: 0.29, fade_net_units: -2.47, fade_roi_pct: -10.3, wins: 12, losses: 14 }),
   ],
 };
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+describe("ATS leaderboard", () => {
+  it("ranks back ROI first and fades the bottom of the board", async () => {
+    render(<AtsBoard load={() => Promise.resolve(BOARD)} />);
 
-describe("homepage", () => {
-  it("is NBA Market Edge on the Dec 6 slate with no research console", async () => {
-    const fetchMock = vi.fn(() =>
-      Promise.resolve(new Response(JSON.stringify(SLATE), { status: 200, headers: { "Content-Type": "application/json" } })),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    render(await Home({ searchParams: Promise.resolve({}) }));
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("NBA ATS Profitability · 2026–27");
+    expect(screen.getByText("Flat -110 unit ROI — who to back and who to fade this season")).toBeInTheDocument();
+    expect(screen.getByTestId("ats-updated")).toHaveTextContent("Dec 15, 10:04 UTC");
+    expect(screen.getByRole("link", { name: "ATS ROI" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Live Radar" })).toHaveAttribute("href", "/radar");
+    expect(screen.getByTestId("outlier-count")).toHaveTextContent("2");
+    expect(screen.getByText("SURGING")).toHaveClass("text-emerald-300");
+    expect(screen.getByText("PAPER TIGER")).toHaveClass("text-amber-300");
+    expect(screen.queryByText("STEADY")).not.toBeInTheDocument();
 
-    await waitFor(() => expect(screen.getByTestId("game-slate")).toBeInTheDocument());
-    expect(fetchMock).toHaveBeenCalledWith("/api/nba/games");
-    expect(screen.getByRole("link", { name: "NBA Market Edge" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sun, Dec 6, 2026");
-    expect(screen.getByTestId("game-count")).toHaveTextContent("2 games");
-    expect(screen.getByTestId("executable-count")).toHaveTextContent("1 with executable Kalshi books");
-    expect(screen.queryByRole("button", { name: "Refresh slate" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/research/i)).not.toBeInTheDocument();
-  });
+    const rows = screen.getAllByRole("row");
+    expect(rows[1]).toHaveTextContent("MIN");
+    expect(rows[1]).toHaveTextContent("+22.4%");
+    expect(rows[1]).toHaveTextContent("18-8-0");
+    expect(rows[4]).toHaveTextContent("CLE");
 
-  it("honours ?date= when it is a valid slate date", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => Promise.resolve(new Response(JSON.stringify(SLATE), { status: 200 }))),
-    );
-    render(await Home({ searchParams: Promise.resolve({ date: "2026-12-05" }) }));
-    await waitFor(() => expect(screen.getByTestId("game-slate")).toBeInTheDocument());
-    expect(screen.getByTestId("header-date")).toHaveTextContent("Sat, Dec 5, 2026");
-    expect(screen.getByTestId("game-count")).toHaveTextContent("1 game");
-  });
+    fireEvent.click(screen.getByRole("button", { name: "Best to Fade" }));
+    const faded = screen.getAllByRole("row");
+    expect(faded[1]).toHaveTextContent("CLE");
+    expect(faded[1]).toHaveTextContent("+10.6%");
+    expect(faded[4]).toHaveTextContent("MIN");
 
-  it("shows the HTTP status when the games proxy fails", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: "Backend unavailable" }), { status: 502 }))),
-    );
-    render(await Home({ searchParams: Promise.resolve({}) }));
-    expect(await screen.findByTestId("slate-error")).toHaveTextContent("HTTP 502: Backend unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Team" }));
+    const alpha = screen.getAllByRole("row");
+    expect(alpha[1]).toHaveTextContent("CLE");
+    expect(alpha[2]).toHaveTextContent("MIN");
+    expect(alpha[3]).toHaveTextContent("PHX");
+    expect(alpha[4]).toHaveTextContent("SAC");
   });
 });

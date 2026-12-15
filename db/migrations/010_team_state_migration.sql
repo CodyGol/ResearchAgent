@@ -4,7 +4,8 @@
 -- The service role (SUPABASE_KEY on the API) bypasses RLS.
 --
 -- One row per club. POST /internal/radar/sync-team-state replaces the numbers.
--- team_abbr matches the ESPN tricode already stored on radar games (GS, NY, NO, UTAH, WSH).
+-- team_abbr is the leaderboard tricode (GSW, NYK, NOP, SAS, UTA, WAS).
+-- Radar games still store ESPN abbreviations. The read path maps those aliases.
 -- point_diff is the season average point differential (ESPN "differential"), the figure
 -- the paper-tiger rule compares with 1.0. ATS columns stay null when ESPN has no record.
 

@@ -24,7 +24,7 @@ from services.nba.radar_rules import (
     pick_run_baseline,
     scoring_run,
 )
-from services.nba.team_state import TeamStateFeedError, fetch_team_states, public_state
+from services.nba.team_state import TeamStateFeedError, fetch_team_states, leaderboard_row, lookup_state, public_state
 
 logger = logging.getLogger("radar")
 
@@ -89,6 +89,38 @@ class TeamStateSync(BaseModel):
     updated_at: str
 
 
+class TeamProfitOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    team_abbr: str
+    team_name: str
+    wins: int | None
+    losses: int | None
+    win_pct: float | None
+    point_diff: float | None
+    streak: str
+    l10_wins: int | None
+    l10_losses: int | None
+    ats_wins: int | None
+    ats_losses: int | None
+    ats_pushes: int | None
+    ats_win_pct: float | None
+    ats_margin: float | None
+    ats_roi_pct: float | None
+    back_net_units: float | None
+    fade_net_units: float | None
+    fade_roi_pct: float | None
+    state_tag: str
+    updated_at: str | None
+
+
+class TeamStateBoard(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    updated_at: str | None
+    teams: list[TeamProfitOut]
+
+
 class RadarGameOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -151,13 +183,22 @@ def sync_team_state(x_radar_secret: str | None = Header(default=None, alias=SECR
         rows = fetch_team_states()
     except TeamStateFeedError as exc:
         logger.warning("team state feed unavailable: %s", exc)
-        raise HTTPException(status_code=502, detail="nba standings unavailable") from exc
+        raise HTTPException(status_code=502, detail="team state feed unavailable") from exc
     try:
         _write_team_state(rows)
     except RadarStoreError as exc:
         logger.error("team state store failed: %s", exc)
         raise HTTPException(status_code=503, detail="radar store unavailable") from exc
     return TeamStateSync(synced=len(rows), updated_at=str(rows[0]["updated_at"]))
+
+
+@router.get("/nba/team-state")
+def read_team_state() -> TeamStateBoard:
+    try:
+        return load_team_state()
+    except RadarStoreError as exc:
+        logger.error("team state read failed: %s", exc)
+        raise HTTPException(status_code=503, detail="radar store unavailable") from exc
 
 
 @router.get("/api/radar")
@@ -677,23 +718,35 @@ def _team_states() -> dict[str, dict[str, Any]]:
     return {str(row.get("team_abbr") or "").upper(): row for row in rows if row.get("team_abbr")}
 
 
+def load_team_state() -> TeamStateBoard:
+    rows = _rows(_execute(_client().table("nba_team_state").select("*")))
+    teams = [TeamProfitOut(**leaderboard_row(row)) for row in rows]
+    teams.sort(key=lambda team: (team.ats_roi_pct is None, -(team.ats_roi_pct or 0.0), team.team_abbr))
+    stamps = [team.updated_at for team in teams if team.updated_at]
+    return TeamStateBoard(updated_at=max(stamps) if stamps else None, teams=teams)
+
+
 def _favorite_tag(states: dict[str, dict[str, Any]], favorite: Any) -> str | None:
-    if not favorite:
-        return None
-    row = states.get(str(favorite).strip().upper())
+    row = lookup_state(states, favorite)
     tag = row.get("state_tag") if row else None
     return str(tag) if tag else None
 
 
 def _state_out(states: dict[str, dict[str, Any]], tricode: Any) -> TeamStateOut | None:
-    view = public_state(states.get(str(tricode or "").strip().upper()))
+    view = public_state(lookup_state(states, tricode))
     return None if view is None else TeamStateOut(**view)
 
 
 def _write_team_state(rows: list[dict[str, Any]]) -> None:
     if not rows:
         raise RadarStoreError("team state sync produced no rows")
-    _execute(_client().table("nba_team_state").upsert(rows, on_conflict="team_abbr"))
+    client = _client()
+    _execute(client.table("nba_team_state").upsert(rows, on_conflict="team_abbr"))
+    keep = {str(row["team_abbr"]) for row in rows}
+    for saved in _rows(_execute(client.table("nba_team_state").select("team_abbr"))):
+        abbr = str(saved.get("team_abbr") or "")
+        if abbr and abbr not in keep:
+            _execute(client.table("nba_team_state").delete().eq("team_abbr", abbr))
 
 
 def _write_games(rows: list[dict[str, Any]], keep_ids: list[str]) -> None:

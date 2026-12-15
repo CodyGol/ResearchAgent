@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ProductNav } from "@/components/ProductNav";
 import { teamColor } from "@/lib/nbaColors";
 import {
   alertBadge,
@@ -87,11 +87,9 @@ export function RadarScreen({
     <div className="min-h-screen text-ink">
       <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex items-baseline gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-base font-semibold tracking-tight">NBA Live Radar</h1>
-            <Link href="/" className="text-xs text-ink-3 hover:text-ink-2">
-              Market Edge
-            </Link>
+            <ProductNav current="radar" />
           </div>
           <div className="flex items-center gap-1" role="group" aria-label="Filter games">
             {FILTERS.map((item) => (

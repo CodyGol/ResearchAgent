@@ -4,11 +4,18 @@ from datetime import datetime, timezone
 
 from services.nba.team_state import (
     _club,
-    _spread_overall,
+    _row,
     ats_rates,
     blocks_buy_low,
+    canonical_tricode,
+    flat_book,
+    leaderboard_row,
+    lookup_state,
+    parse_ats_trends,
     public_state,
     season_end_year,
+    season_range_token,
+    selected_ats_range,
     state_tag,
 )
 
@@ -41,16 +48,36 @@ def test_standings_entry_uses_the_per_game_differential() -> None:
     assert club["l10_losses"] == 6
 
 
-def test_spread_overall_is_the_ats_record() -> None:
-    payload = {
-        "items": [
-            {"type": "moneyLineOverall", "stats": [{"type": "win", "value": 59}, {"type": "loss", "value": 27}, {"type": "push", "value": 0}]},
-            {"type": "spreadOverall", "stats": [{"type": "win", "value": 44}, {"type": "loss", "value": 36}, {"type": "push", "value": 6}]},
-        ]
-    }
-    assert _spread_overall(payload) == (44, 36, 6)
-    assert _spread_overall({"items": []}) is None
-    assert _spread_overall({}) is None
+TABLE = """
+<option value="yearly_2025_2026">2025-2026</option>
+<option value="yearly_2026_2027" SELECTED>2026-2027</option>
+<table class="tr-table datatable">
+<tr><th>Team</th><th>ATS Record</th><th>Cover %</th><th>MOV</th><th>ATS +/-</th></tr>
+<tr><td><a href="/nba/team/oklahoma-city-thunder">Okla City</a></td><td>11-15-1</td><td>42.3%</td><td>-1.2</td><td>-3.4</td></tr>
+<tr><td>LA Lakers</td><td>15-9-0</td><td>62.5%</td><td>5.4</td><td>+1.0</td></tr>
+<tr><td>LA Clippers</td><td>14-10-0</td><td>58.3%</td><td>2.0</td><td>+0.4</td></tr>
+<tr><td>New York</td><td>10-12-0</td><td>45.5%</td><td>1.0</td><td>-0.5</td></tr>
+<tr><td>New Orleans</td><td>12-11-0</td><td>52.2%</td><td>0.4</td><td>+0.2</td></tr>
+<tr><td>Golden State</td><td>13-12-1</td><td>52.0%</td><td>3.1</td><td>+1.8</td></tr>
+<tr><td>San Antonio</td><td>16-8-0</td><td>66.7%</td><td>6.0</td><td>+4.2</td></tr>
+<tr><td>Seattle</td><td>1-1-0</td><td>50%</td><td>0</td><td>0.0</td></tr>
+</table>
+"""
+
+
+def test_teamrankings_table_maps_the_current_season() -> None:
+    assert selected_ats_range(TABLE) == "yearly_2026_2027"
+    assert season_range_token(2027) == "yearly_2026_2027"
+    assert selected_ats_range('<option value="yearly_2025_2026" selected>2025-2026</option>') == "yearly_2025_2026"
+    parsed = parse_ats_trends(TABLE)
+    assert set(parsed) == {"OKC", "LAL", "LAC", "NYK", "NOP", "GSW", "SAS"}
+    assert parsed["OKC"] == {"ats_wins": 11, "ats_losses": 15, "ats_pushes": 1, "ats_margin": -3.4}
+    assert parsed["LAL"]["ats_margin"] == 1.0
+    assert parsed["GSW"]["ats_wins"] == 13
+    assert canonical_tricode("GS") == "GSW"
+    assert canonical_tricode("NY") == "NYK"
+    assert canonical_tricode("UTAH") == "UTA"
+    assert lookup_state({"GSW": {"state_tag": "SURGING"}}, "GS") == {"state_tag": "SURGING"}
 
 
 def test_ats_roi_is_flat_minus_110_and_ignores_pushes() -> None:
@@ -58,6 +85,11 @@ def test_ats_roi_is_flat_minus_110_and_ignores_pushes() -> None:
     assert win_pct == round((14 / 24) * 100.0, 1)
     assert roi == round(((14 * (100.0 / 110.0) - 10) / 24) * 100.0, 1)
     assert ats_rates(0, 0) == (None, None)
+    book = flat_book(14, 10)
+    fade_net = (10 * (100.0 / 110.0)) - 14
+    assert book["fade_net_units"] == round(fade_net, 2)
+    assert book["fade_roi_pct"] == round((fade_net / 24) * 100.0, 1)
+    assert book["back_net_units"] == round((14 * (100.0 / 110.0)) - 10, 2)
 
 
 def test_state_tag_priority() -> None:
@@ -111,6 +143,22 @@ def test_public_state_formats_the_card_slice() -> None:
     assert pushed is not None
     assert pushed["ats_record"] == "11-15-1"
     assert public_state(None) is None
+
+
+def test_leaderboard_row_recomputes_fade_from_the_record() -> None:
+    club = _club(_entry())
+    assert club is not None
+    stored = _row(club, {"ats_wins": 11, "ats_losses": 15, "ats_pushes": 1, "ats_margin": -3.4}, NOW)
+    assert stored["ats_margin"] == -3.4
+    view = leaderboard_row(stored)
+    assert view["team_abbr"] == "MIL"
+    assert view["ats_pushes"] == 1
+    assert view["fade_roi_pct"] == flat_book(11, 15)["fade_roi_pct"]
+    assert view["back_net_units"] == flat_book(11, 15)["back_net_units"]
+    assert view["ats_margin"] == -3.4
+
+
+NOW = datetime(2026, 12, 14, 20, tzinfo=timezone.utc)
 
 
 def test_caution_tags_and_season_year() -> None:

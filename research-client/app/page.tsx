@@ -1,7 +1,11 @@
-import { GameSlateScreen } from "@/components/GameSlateScreen";
+import type { Metadata } from "next";
+import { AtsBoard } from "@/components/AtsBoard";
 
-/** NBA Market Edge. `?date=YYYY-MM-DD` selects a slate; the default is Dec 6, 2026. */
-export default async function Home({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
-  const { date } = await searchParams;
-  return <GameSlateScreen initialDate={Array.isArray(date) ? date[0] : date} />;
+export const metadata: Metadata = {
+  title: "NBA ATS Profitability · 2026–27",
+  description: "Flat -110 unit ROI for the 2026–27 NBA regular season.",
+};
+
+export default function Home() {
+  return <AtsBoard />;
 }
