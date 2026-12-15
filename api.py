@@ -5,9 +5,10 @@ import json
 import logging
 import os
 import traceback
+from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
@@ -17,9 +18,18 @@ from services.api_security import allowed_origins, require_research_key
 from services.decision_brief import build_decision_brief_payload
 from services.pipeline_init import create_initial_state, finalize_from_state
 from services.nba.ats_log import router as nba_ats_router
-from services.nfl.ats_log import router as nfl_ats_router
 from services.nba.game_router import router as nba_game_router
-from services.nba.radar import router as nba_radar_router
+from services.nba.radar import (
+    AtsSyncResult,
+    RadarStoreError,
+    radar_freshness,
+    router as nba_radar_router,
+    secret_matches,
+    sync_ats,
+)
+from services.nba.team_state import TeamStateFeedError
+from services.nfl.ats_log import router as nfl_ats_router
+from services.nfl.team_state import NflStateFeedError
 from state import AgentState
 
 # Configure structured logging for Cloud Run
@@ -99,6 +109,42 @@ async def health_check() -> dict[str, str]:
         {"status": "ok"} if service is healthy
     """
     return {"status": "ok"}
+
+
+def _require_radar_secret(provided: str | None) -> None:
+    if not secret_matches(provided, os.environ.get("RADAR_SECRET", "")):
+        raise HTTPException(status_code=401, detail="invalid radar secret")
+
+
+def _run_ats_sync(league: str) -> AtsSyncResult:
+    try:
+        return sync_ats(league)
+    except (TeamStateFeedError, NflStateFeedError) as exc:
+        logger.warning("%s ats feed unavailable: %s", league, exc)
+        raise HTTPException(status_code=502, detail=f"{league} ats feed unavailable") from exc
+    except RadarStoreError as exc:
+        logger.error("%s ats store failed: %s", league, exc)
+        raise HTTPException(status_code=503, detail="radar store unavailable") from exc
+
+
+@app.post("/internal/sync/nba-ats")
+def sync_nba_ats(x_radar_secret: str | None = Header(default=None, alias="X-Radar-Secret")) -> AtsSyncResult:
+    _require_radar_secret(x_radar_secret)
+    return _run_ats_sync("nba")
+
+
+@app.post("/internal/sync/nfl-ats")
+def sync_nfl_ats(x_radar_secret: str | None = Header(default=None, alias="X-Radar-Secret")) -> AtsSyncResult:
+    _require_radar_secret(x_radar_secret)
+    return _run_ats_sync("nfl")
+
+
+@app.get("/health/radar")
+def health_radar() -> JSONResponse:
+    """Public dead-man's switch. 200 while a tick landed in the last five minutes."""
+
+    report = radar_freshness(datetime.now(timezone.utc))
+    return JSONResponse(status_code=200 if report["status"] == "ok" else 500, content=report)
 
 
 async def event_generator(query: str):

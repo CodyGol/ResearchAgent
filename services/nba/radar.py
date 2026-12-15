@@ -18,6 +18,7 @@ import httpx
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict
 
+from services.nba.ats_log import clear_log_cache
 from services.nba.kalshi_client import GameBook, fetch_nba_books, quote_for
 from services.nba.radar_rules import (
     ScoreSnapshot,
@@ -39,6 +40,7 @@ router = APIRouter(tags=["radar"])
 SECRET_HEADER = "X-Radar-Secret"
 SECRET_ENV = "RADAR_SECRET"
 FEED_TIMEOUT_SECONDS = 8
+FRESH_SECONDS = 5 * 60
 BOX_WORKERS = 6
 SNAPSHOT_LOOKBACK = 40
 ALERT_TTL = timedelta(minutes=10)
@@ -88,6 +90,15 @@ class TickResult(BaseModel):
     live_games: int
     alerts_created: int = 0
     tick_ms: int
+
+
+class AtsSyncResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: str
+    league: str
+    teams_updated: int
+    synced_at: str
 
 
 class RadarAlertOut(BaseModel):
@@ -330,6 +341,7 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
     }
     if not live:
         _write_games([_game_write_row(row, quotes.get(row["game_id"]) or {}, saved.get(row["game_id"])) for row in rows], keep_ids)
+        _refresh_nba_ats_if_final(slate, saved)
         return {"status": "idle", "live_games": 0, "alerts_created": 0}
 
     _write_games(rows, keep_ids)
@@ -393,6 +405,7 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
         [_game_write_row(row, quotes.get(row["game_id"]) or {}, saved.get(row["game_id"])) for row in enriched],
         keep_ids,
     )
+    _refresh_nba_ats_if_final(slate, saved)
     return {"status": "ok", "live_games": len(live), "alerts_created": alerts_created}
 
 
@@ -986,6 +999,87 @@ def _favorite_tag(states: dict[str, dict[str, Any]], favorite: Any) -> str | Non
 def _state_out(states: dict[str, dict[str, Any]], tricode: Any) -> TeamStateOut | None:
     view = public_state(lookup_state(states, tricode))
     return None if view is None else TeamStateOut(**view)
+
+
+def sync_ats(league: str, now: datetime | None = None) -> AtsSyncResult:
+    """Rebuild one league's team-state rows. Upsert on team_abbr, then drop the stale game-log cache."""
+
+    if league == "nba":
+        rows = fetch_team_states(now)
+        _write_team_state(rows)
+    elif league == "nfl":
+        rows = fetch_nfl_team_states(now)
+        _write_nfl_state(rows)
+    else:
+        raise RadarStoreError(f"unknown ats league {league}")
+    clear_log_cache(league)
+    return AtsSyncResult(
+        status="ok",
+        league=league,
+        teams_updated=len(rows),
+        synced_at=str(rows[0]["updated_at"]),
+    )
+
+
+def just_turned_final(slate: list[dict[str, Any]], saved: dict[str, dict[str, Any]]) -> bool:
+    """True when a game on this slate was live on the previous tick and is final now."""
+
+    for game in slate:
+        if int(game.get("gameStatus") or 0) != 3:
+            continue
+        previous = saved.get(str(game.get("gameId") or "")) or {}
+        if int(previous.get("game_status") or 0) == 2:
+            return True
+    return False
+
+
+def _refresh_nba_ats_if_final(slate: list[dict[str, Any]], saved: dict[str, dict[str, Any]]) -> None:
+    if not just_turned_final(slate, saved):
+        return
+    try:
+        sync_ats("nba")
+    except Exception as exc:
+        logger.exception("nba ats sync after final failed: %s", exc)
+
+
+def radar_freshness(now: datetime) -> dict[str, Any]:
+    """Dead-man's switch. A tick older than five minutes, or no tick at all, is stale."""
+
+    try:
+        last = _latest_tick_at()
+    except RadarStoreError as exc:
+        logger.warning("radar health read failed: %s", exc)
+        return {"status": "stale", "last_tick_at": None, "age_seconds": None}
+    return freshness_report(last, now)
+
+
+def freshness_report(last: datetime | None, now: datetime) -> dict[str, Any]:
+    if last is None:
+        return {"status": "stale", "last_tick_at": None, "age_seconds": None}
+    age = int((now - last).total_seconds())
+    return {
+        "status": "ok" if age <= FRESH_SECONDS else "stale",
+        "last_tick_at": last.isoformat(),
+        "age_seconds": age,
+    }
+
+
+def _latest_tick_at() -> datetime | None:
+    stamps = [
+        _latest_stamp("radar_games", "updated_at"),
+        _latest_stamp("radar_snapshots", "captured_at"),
+    ]
+    found = [stamp for stamp in stamps if stamp is not None]
+    return max(found) if found else None
+
+
+def _latest_stamp(table: str, column: str) -> datetime | None:
+    rows = _rows(
+        _execute(_client().table(table).select(column).order(column, desc=True).limit(1))
+    )
+    if not rows:
+        return None
+    return _parse_ts(rows[0].get(column))
 
 
 def _write_team_state(rows: list[dict[str, Any]]) -> None:

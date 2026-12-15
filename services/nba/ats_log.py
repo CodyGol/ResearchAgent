@@ -427,6 +427,14 @@ def _logs_for(spec: LeagueSpec, rows: list[dict[str, Any]]) -> dict[str, list[di
     return found
 
 
+def clear_log_cache(league: str) -> None:
+    """Drop one league's game logs so the next screener read rebuilds L5 and home/away splits."""
+
+    prefix = f"{league}:"
+    for key in [key for key in _CACHE if key.startswith(prefix)]:
+        _CACHE.pop(key, None)
+
+
 def _games(spec: LeagueSpec, club: str, espn_id: Any, *, with_scores: bool) -> list[dict[str, Any]]:
     key = f"{spec.key}:{club}:{int(with_scores)}"
     cached = _CACHE.get(key)
