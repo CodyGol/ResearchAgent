@@ -60,18 +60,31 @@ describe("RadarScreen", () => {
     render(<RadarScreen load={() => Promise.resolve(board)} intervalMs={60_000} />);
 
     expect(await screen.findByText("Q2 5:42")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Live (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Alerts (1)" })).toBeInTheDocument();
+    expect(screen.getByText("LIVE")).toBeInTheDocument();
+    expect(screen.getByText("SCHEDULED")).toBeInTheDocument();
     expect(screen.getByText("BUY-LOW FAV")).toBeInTheDocument();
     expect(screen.getByText("BOS -7.5 down 12")).toBeInTheDocument();
     expect(screen.getByText("TOR 12-2 run")).toBeInTheDocument();
-    expect(screen.getByText(/3PT: TOR 8\/14 \(57%\) \| BOS 3\/17 \(18%\)/)).toBeInTheDocument();
-    expect(screen.getByText(/TO: 6 - 4/)).toBeInTheDocument();
-    expect(screen.getByText("Pre: BOS -7.5")).toBeInTheDocument();
+    expect(screen.getByText(/8\/14 \(57%\)/)).toHaveClass("text-emerald-400");
+    expect(screen.getByText(/3\/17 \(18%\)/)).toHaveClass("text-sky-300");
+    expect(screen.getByText("6 - 4")).toBeInTheDocument();
+    expect(screen.getByText("Pre: BOS -7.5")).toHaveClass("text-amber-300");
 
-    fireEvent.click(screen.getByRole("button", { name: "Alerts" }));
+    const scheduled = screen.getByTestId("radar-card-0022600356");
+    expect(scheduled).toHaveTextContent("BKN");
+    expect(scheduled).toHaveTextContent("DET");
+    expect(scheduled).not.toHaveTextContent("3PT");
+    expect(scheduled).not.toHaveTextContent("0");
+
+    fireEvent.click(screen.getByRole("button", { name: "Alerts (1)" }));
     expect(screen.getByText("Q2 5:42")).toBeInTheDocument();
     expect(screen.queryByText("Scheduled")).not.toBeInTheDocument();
+    expect(screen.queryByText("LIVE")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Live" }));
+    fireEvent.click(screen.getByRole("button", { name: "Live (1)" }));
     expect(screen.queryByText("Scheduled")).not.toBeInTheDocument();
     expect(screen.getByText("TOR 12-2 run")).toBeInTheDocument();
   });

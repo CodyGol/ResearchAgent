@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { teamColor } from "@/lib/nbaColors";
 import {
   alertBadge,
+  favoriteIsTrailing,
   formatSpread,
   formatStatus,
   isRadarPayload,
   matchesFilter,
+  threePointTone,
   type RadarFilter,
   type RadarGame,
   type RadarPayload,
@@ -69,7 +72,14 @@ export function RadarScreen({
   }, [load, intervalMs]);
 
   const seconds = fetchedAt === null ? null : Math.max(0, Math.floor((now - fetchedAt) / 1000));
-  const visible = (board?.games ?? []).filter((game) => matchesFilter(game, filter));
+  const games = board?.games ?? [];
+  const counts = {
+    all: games.length,
+    live: games.filter((game) => game.game_status === 2).length,
+    alerts: games.filter((game) => game.alerts.length > 0).length,
+  };
+  const visible = games.filter((game) => matchesFilter(game, filter));
+  const sections = groupSections(visible, filter);
 
   return (
     <div className="min-h-screen text-ink">
@@ -90,11 +100,11 @@ export function RadarScreen({
                 onClick={() => setFilter(item.id)}
                 className={
                   filter === item.id
-                    ? "rounded-full bg-ink px-3 py-1 text-xs font-medium text-canvas"
-                    : "rounded-full border border-line bg-surface px-3 py-1 text-xs text-ink-2 hover:text-ink"
+                    ? "rounded-full bg-white px-3 py-1 text-xs font-medium tabular-nums text-zinc-950"
+                    : "rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs tabular-nums text-zinc-400 hover:text-zinc-200"
                 }
               >
-                {item.label}
+                {item.label} ({counts[item.id]})
               </button>
             ))}
           </div>
@@ -115,9 +125,18 @@ export function RadarScreen({
             {board.games.length === 0 ? "No games on today's slate yet. The board fills in on the next tick." : "Nothing matches this filter."}
           </p>
         ) : null}
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {visible.map((game) => (
-            <RadarCard key={game.game_id} game={game} />
+        <div className="space-y-6">
+          {sections.map((section) => (
+            <section key={section.key}>
+              {section.label ? (
+                <h2 className="mb-2 text-[10px] font-medium tracking-[0.16em] text-zinc-500">{section.label}</h2>
+              ) : null}
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {section.games.map((game) => (
+                  <RadarCard key={game.game_id} game={game} />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       </main>
@@ -125,19 +144,40 @@ export function RadarScreen({
   );
 }
 
+function groupSections(games: RadarGame[], filter: RadarFilter): { key: string; label: string | null; games: RadarGame[] }[] {
+  if (filter !== "all") return [{ key: "flat", label: null, games }];
+  const groups = [
+    { key: "live", label: "LIVE", games: games.filter((game) => game.game_status === 2) },
+    { key: "scheduled", label: "SCHEDULED", games: games.filter((game) => game.game_status === 1) },
+    { key: "final", label: "FINAL", games: games.filter((game) => game.game_status === 3) },
+  ].filter((group) => group.games.length > 0);
+  const showHeaders = groups.length > 1;
+  return groups.map((group) => ({ ...group, label: showHeaders ? group.label : null }));
+}
+
 function RadarCard({ game }: { game: RadarGame }) {
+  const live = game.game_status === 2;
+  const scheduled = game.game_status === 1;
   const hot = game.alerts.length > 0;
   const buyLow = game.alerts.some((alert) => alert.rule_type === "BUY_LOW_FAV");
   const spread = formatSpread(game.pregame_favorite, game.pregame_spread);
-  const border = !hot ? "border-line" : buyLow ? "border-amber-400" : "border-rose-500";
-  const awayThree = game.away_3pt || "—";
-  const homeThree = game.home_3pt || "—";
+  const trailingFavorite = favoriteIsTrailing(game);
+  const border = hot ? (buyLow ? "border-amber-400" : "border-rose-500") : live ? "border-zinc-700/80" : "border-zinc-800";
+  const spreadClass = trailingFavorite
+    ? "border-amber-500/40 text-amber-300"
+    : "border-zinc-700 text-zinc-400";
 
   return (
-    <article className={`rounded-xl border bg-surface px-4 py-3 ${border}`} data-testid={`radar-card-${game.game_id}`}>
-      <div className="flex items-center justify-between gap-3 text-xs text-ink-3">
-        <p className="tabular-nums">{formatStatus(game)}</p>
-        {spread ? <p className="rounded-full border border-line bg-surface-2 px-2 py-0.5 text-ink-2">{spread}</p> : <span />}
+    <article
+      className={`rounded-xl border bg-zinc-950 px-4 py-3 ${border} ${scheduled ? "opacity-65" : "opacity-100"}`}
+      data-testid={`radar-card-${game.game_id}`}
+    >
+      <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
+        <p className="flex items-center gap-2 tabular-nums">
+          {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" /> : null}
+          {formatStatus(game)}
+        </p>
+        {spread ? <p className={`rounded-full border bg-zinc-900 px-2 py-0.5 ${spreadClass}`}>{spread}</p> : <span />}
       </div>
       {hot ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -151,26 +191,67 @@ function RadarCard({ game }: { game: RadarGame }) {
           ))}
         </div>
       ) : null}
-      <div className="mt-2 grid grid-cols-[1fr_auto] items-baseline gap-x-4">
-        <p className="text-sm font-medium tracking-wide">{game.away_team}</p>
-        <p className="font-mono text-3xl font-semibold tabular-nums leading-none">{game.away_score}</p>
-        <p className="text-sm font-medium tracking-wide">{game.home_team}</p>
-        <p className="font-mono text-3xl font-semibold tabular-nums leading-none">{game.home_score}</p>
+      <div className={`mt-3 grid items-center gap-y-2 ${scheduled ? "grid-cols-1" : "grid-cols-[1fr_4.5rem]"}`}>
+        <TeamLine game={game} side="away" />
+        <TeamLine game={game} side="home" />
       </div>
       {game.current_run_text ? (
-        <p className="mt-2 inline-flex rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink">{game.current_run_text} run</p>
+        <p className="mt-2 inline-flex rounded-full bg-zinc-900 px-2 py-0.5 text-xs font-medium text-zinc-200">{game.current_run_text} run</p>
       ) : null}
-      <p className="mt-2 text-xs tabular-nums text-ink-3">
-        3PT: {game.away_team} {awayThree} | {game.home_team} {homeThree}
-        <span className="mx-2 text-ink-4">·</span>
-        TO: {game.away_to} - {game.home_to}
-      </p>
+      {scheduled ? null : <StatStrip game={game} />}
       {game.alerts.map((alert) => (
-        <footer key={`${alert.rule_type}-${alert.expires_at}`} className="mt-2 border-t border-line/80 pt-2">
-          <p className="text-sm font-semibold text-ink">{alert.headline}</p>
-          <p className="text-xs text-ink-2">{alert.context_line}</p>
+        <footer key={`${alert.rule_type}-${alert.expires_at}`} className="mt-3 border-t border-zinc-800/80 pt-2.5">
+          <p className="text-sm font-semibold text-white">{alert.headline}</p>
+          <p className="text-xs text-zinc-400">{alert.context_line}</p>
         </footer>
       ))}
     </article>
+  );
+}
+
+function TeamLine({ game, side }: { game: RadarGame; side: "away" | "home" }) {
+  const tricode = side === "away" ? game.away_team : game.home_team;
+  const score = side === "away" ? game.away_score : game.home_score;
+  const other = side === "away" ? game.home_score : game.away_score;
+  const scheduled = game.game_status === 1;
+  const trailing = !scheduled && score < other;
+  const tone = trailing ? "text-zinc-400" : "font-semibold text-white";
+
+  return (
+    <>
+      <p className={`flex items-center gap-2 text-sm tracking-wide ${tone}`}>
+        <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(tricode) }} aria-hidden="true" />
+        {tricode}
+      </p>
+      {scheduled ? null : <p className={`text-right font-mono text-3xl tabular-nums leading-none ${tone}`}>{score}</p>}
+    </>
+  );
+}
+
+function StatStrip({ game }: { game: RadarGame }) {
+  return (
+    <div className="mt-3 flex items-start justify-between gap-3 border-t border-zinc-800/80 pt-2.5 text-xs tabular-nums">
+      <div className="min-w-0">
+        <p className="text-[10px] font-medium tracking-[0.14em] text-zinc-500">3PT</p>
+        <ShootingLine tricode={game.away_team} line={game.away_3pt} />
+        <ShootingLine tricode={game.home_team} line={game.home_3pt} />
+      </div>
+      <div className="text-right">
+        <p className="text-[10px] font-medium tracking-[0.14em] text-zinc-500">TO</p>
+        <p className="text-zinc-300">
+          {game.away_to} - {game.home_to}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ShootingLine({ tricode, line }: { tricode: string; line: string }) {
+  const tone = threePointTone(line);
+  const color = tone === "hot" ? "text-emerald-400" : tone === "cold" ? "text-sky-300" : "text-zinc-400";
+  return (
+    <p className={color}>
+      {tricode} {line || "—"}
+    </p>
   );
 }

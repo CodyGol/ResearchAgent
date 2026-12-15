@@ -86,3 +86,45 @@ export function matchesFilter(game: RadarGame, filter: RadarFilter): boolean {
   if (filter === "alerts") return game.alerts.length > 0;
   return true;
 }
+
+const THREE_LINE = /^(\d+)\/(\d+)\s+\((\d+(?:\.\d+)?)%\)$/;
+
+/** Cold at 25% or under, hot at 45% or over, once a team has taken at least 4 threes. */
+export function threePointTone(line: string): "hot" | "cold" | "neutral" {
+  const match = THREE_LINE.exec(line.trim());
+  if (!match) return "neutral";
+  const attempts = Number(match[2]);
+  const pct = Number(match[3]);
+  if (attempts < 4) return "neutral";
+  if (pct <= 25) return "cold";
+  if (pct >= 45) return "hot";
+  return "neutral";
+}
+
+/** True when the saved pregame favorite is live and behind, by any margin. */
+export function favoriteIsTrailing(game: Pick<RadarGame, "game_status" | "pregame_favorite" | "away_team" | "home_team" | "away_score" | "home_score">): boolean {
+  if (game.game_status !== 2 || !game.pregame_favorite) return false;
+  const favorite = canonicalTeam(game.pregame_favorite);
+  if (favorite === canonicalTeam(game.home_team)) return game.home_score < game.away_score;
+  if (favorite === canonicalTeam(game.away_team)) return game.away_score < game.home_score;
+  return false;
+}
+
+const TEAM_ALIASES: Record<string, string> = {
+  GS: "GSW",
+  NY: "NYK",
+  NO: "NOP",
+  UTAH: "UTA",
+  WSH: "WAS",
+  SA: "SAS",
+  PHO: "PHX",
+  BRK: "BKN",
+  CHO: "CHA",
+  NOR: "NOP",
+};
+
+/** ESPN and NBA tricodes for the same club compare equal. */
+export function canonicalTeam(tricode: string): string {
+  const key = tricode.trim().toUpperCase();
+  return TEAM_ALIASES[key] ?? key;
+}

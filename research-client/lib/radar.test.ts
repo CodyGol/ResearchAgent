@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatGameClock, formatSpread, formatStatus, matchesFilter, type RadarGame } from "@/lib/radar";
+import { canonicalTeam, favoriteIsTrailing, formatGameClock, formatSpread, formatStatus, matchesFilter, threePointTone, type RadarGame } from "@/lib/radar";
+import { teamColor } from "@/lib/nbaColors";
 
 function game(overrides: Partial<RadarGame> = {}): RadarGame {
   return {
@@ -50,5 +51,20 @@ describe("radar display", () => {
     expect(matchesFilter(alerted, "alerts")).toBe(true);
     expect(matchesFilter(live, "alerts")).toBe(false);
     expect(matchesFilter(final, "all")).toBe(true);
+  });
+
+  it("flags cold and hot threes only after four attempts, and a trailing favorite", () => {
+    expect(threePointTone("3/17 (18%)")).toBe("cold");
+    expect(threePointTone("8/14 (57%)")).toBe("hot");
+    expect(threePointTone("1/3 (33%)")).toBe("neutral");
+    expect(threePointTone("4/10 (30%)")).toBe("neutral");
+    expect(favoriteIsTrailing(game())).toBe(true);
+    expect(favoriteIsTrailing(game({ home_score: 50 }))).toBe(false);
+    expect(favoriteIsTrailing(game({ game_status: 1 }))).toBe(false);
+    expect(canonicalTeam("GS")).toBe("GSW");
+    expect(canonicalTeam("UTAH")).toBe("UTA");
+    expect(teamColor("NY")).toBe(teamColor("NYK"));
+    expect(teamColor("WSH")).toBe(teamColor("WAS"));
+    expect(teamColor("NO")).toBe(teamColor("NOP"));
   });
 });
