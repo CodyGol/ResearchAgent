@@ -1,16 +1,13 @@
 """The slate comes from the schedule. Market rows do not create or remove games."""
 
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.nba.game_view import GameNotFound, ScheduleGame, build_game_view
 from services.nba.prospective import ProspectiveObservation
 from services.nba.slate import build_slate, parse_schedule_document
 
-ROOT = Path(__file__).resolve().parents[1]
 TIP = datetime(2026, 12, 5, 0, 0, tzinfo=timezone.utc)
 
 
@@ -107,37 +104,6 @@ def test_missing_results_are_not_zero() -> None:
 def test_unknown_id_is_still_absent() -> None:
     with pytest.raises(GameNotFound):
         build_game_view("0022600000", [], [])
-
-
-def test_stored_schedule_lists_a_game_with_no_market_rows(monkeypatch: pytest.MonkeyPatch) -> None:
-    snapshot = ROOT / "data" / "nba" / "nba_com_games_schedule.json"
-    if not snapshot.is_file():
-        pytest.skip("schedule snapshot is not present")
-    frozen = ROOT / "tests" / "fixtures" / "nba" / "observations_snapshot.jsonl"
-    monkeypatch.setattr("services.nba.slate.OBSERVATION_PATH", frozen)
-    monkeypatch.setattr("services.nba.game_view.OBSERVATION_PATH", frozen)
-    from api import app
-
-    client = TestClient(app)
-    listed = client.get("/nba/games", params={"date": "2026-12-05", "status": "upcoming"})
-    assert listed.status_code == 200
-    body = listed.json()
-    assert body["schedule"]["retrieved_at"]
-    assert body["games"]
-    game_id = body["games"][0]["official_game_id"]
-    assert body["games"][0]["market"]["freshness"] == "unavailable"
-    detail = client.get(f"/nba/games/{game_id}")
-    assert detail.status_code == 200
-    game = detail.json()
-    assert game["game"]["official_game_id"] == game_id
-    assert game["markets"]["consensus"]["available"] is False
-    assert game["markets"]["spreads"]["available"] is False
-    assert game["teams"]["home"]["name"]
-    portland = client.get("/nba/games/0022600340")
-    assert portland.status_code == 200
-    assert portland.json()["markets"]["consensus"]["home_probability"] == "0.77617368"
-    missing = client.get("/nba/games/0022600000")
-    assert missing.status_code == 404
 
 
 def _document(games: list[dict]) -> dict:

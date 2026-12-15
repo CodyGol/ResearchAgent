@@ -28,7 +28,7 @@ from services.nba.radar_rules import (
     scoring_run,
 )
 from services.nba.radar_signals import receipt_stamp, signal_view
-from services.nba.team_state import TeamStateFeedError, fetch_team_states, leaderboard_row, lookup_state, public_state
+from services.nba.team_state import fetch_team_states, leaderboard_row, lookup_state, public_state
 from services.nfl.team_state import NflStateFeedError
 from services.nfl.team_state import fetch_team_states as fetch_nfl_team_states
 from services.nfl.team_state import leaderboard_row as nfl_leaderboard_row
@@ -244,27 +244,6 @@ def radar_tick(x_radar_secret: str | None = Header(default=None, alias=SECRET_HE
         raise HTTPException(status_code=503, detail="radar store unavailable") from exc
     summary["tick_ms"] = int((time.perf_counter() - started) * 1000)
     return TickResult(**summary)
-
-
-@router.post("/internal/radar/sync-team-state")
-def sync_team_state(x_radar_secret: str | None = Header(default=None, alias=SECRET_HEADER)) -> TeamStateSync:
-    if not secret_matches(x_radar_secret, os.environ.get(SECRET_ENV, "")):
-        raise HTTPException(status_code=401, detail="invalid radar secret")
-    try:
-        rows = fetch_team_states()
-    except TeamStateFeedError as exc:
-        logger.warning("team state feed unavailable: %s", exc)
-        raise HTTPException(status_code=502, detail="team state feed unavailable") from exc
-    try:
-        _write_team_state(rows)
-    except RadarStoreError as exc:
-        logger.error("team state store failed: %s", exc)
-        raise HTTPException(status_code=503, detail="radar store unavailable") from exc
-    try:
-        _sync_nfl_state()
-    except Exception as exc:
-        logger.warning("nfl team state sync failed: %s", exc)
-    return TeamStateSync(synced=len(rows), updated_at=str(rows[0]["updated_at"]))
 
 
 @router.post("/internal/radar/sync-nfl-state")

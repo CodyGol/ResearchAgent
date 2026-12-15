@@ -25,5 +25,4 @@ CREATE TABLE IF NOT EXISTS nfl_team_state (
 
 ALTER TABLE nfl_team_state ENABLE ROW LEVEL SECURITY;
 
--- The existing daily job that posts to /internal/radar/sync-team-state
--- also refreshes this table. A failure here does not fail the NBA sync.
+-- Refresh this table with POST /internal/sync/nfl-ats. It is a separate job from the NBA sync.

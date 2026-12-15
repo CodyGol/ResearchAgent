@@ -62,14 +62,14 @@ def test_preflight_from_an_allowed_origin_succeeds_and_from_another_origin_does_
     client = TestClient(api.app)
     allowed = allowed_origins()[0]
     ok = client.options(
-        "/nba/games",
+        "/nba/screener",
         headers={"Origin": allowed, "Access-Control-Request-Method": "GET"},
     )
     assert ok.status_code == 200
     assert ok.headers["access-control-allow-origin"] == allowed
 
     denied = client.options(
-        "/nba/games",
+        "/nba/screener",
         headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
     )
     assert denied.status_code == 400
@@ -148,4 +148,7 @@ def test_read_only_nba_routes_stay_open_without_a_research_key(monkeypatch: pyte
     client = TestClient(api.app)
 
     assert client.get("/health").status_code == 200
-    assert "/nba/games" in client.get("/openapi.json").json()["paths"]
+    paths = client.get("/openapi.json").json()["paths"]
+    assert "/nba/screener" in paths
+    assert "/api/radar" in paths
+    assert "/nba/games" not in paths

@@ -4,7 +4,6 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.nba.game_view import GameNotFound, build_game_view, load_game_view
 from services.nba.prospective import ProspectiveObservation
@@ -120,23 +119,6 @@ def test_pregame_form_excludes_games_after_tipoff() -> None:
 def test_unknown_game_is_not_invented() -> None:
     with pytest.raises(GameNotFound):
         build_game_view("0022600000", [], [], now=NOW)
-
-
-def test_route_returns_the_stored_game(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("services.nba.game_view.OBSERVATION_PATH", SNAPSHOT)
-    from api import app
-
-    response = TestClient(app).get("/nba/games/0022600340")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["game"]["official_game_id"] == "0022600340"
-    assert body["markets"]["consensus"]["home_probability"] == "0.77617368"
-    assert body["markets"]["spreads"]["available"] is False
-    assert body["movement"]
-    missing = TestClient(app).get("/nba/games/0022600000")
-    assert missing.status_code == 404
-    rejected = TestClient(app).get("/nba/games/not-an-id")
-    assert rejected.status_code == 400
 
 
 def _movement(view):

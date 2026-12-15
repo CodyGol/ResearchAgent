@@ -3,7 +3,7 @@
 -- RLS is enabled with no policies: anon and authenticated roles cannot read or write.
 -- The service role (SUPABASE_KEY on the API) bypasses RLS.
 --
--- One row per club. POST /internal/radar/sync-team-state replaces the numbers.
+-- One row per club. POST /internal/sync/nba-ats replaces the numbers.
 -- team_abbr is the leaderboard tricode (GSW, NYK, NOP, SAS, UTA, WAS).
 -- Radar games still store ESPN abbreviations. The read path maps those aliases.
 -- point_diff is the season average point differential (ESPN "differential"), the figure
@@ -39,7 +39,7 @@ ALTER TABLE nba_team_state ENABLE ROW LEVEL SECURITY;
 --   '0 10 * * *',
 --   $$
 --   select net.http_post(
---     url := 'https://YOUR_CLOUD_RUN_HOST/internal/radar/sync-team-state',
+--     url := 'https://YOUR_CLOUD_RUN_HOST/internal/sync/nba-ats',
 --     headers := jsonb_build_object(
 --       'Content-Type', 'application/json',
 --       'X-Radar-Secret', 'YOUR_RADAR_SECRET'
