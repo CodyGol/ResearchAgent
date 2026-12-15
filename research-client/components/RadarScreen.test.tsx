@@ -23,6 +23,10 @@ const board: RadarPayload = {
       home_to: 4,
       current_run_text: "TOR 12-2",
       updated_at: "2026-12-14T20:00:00+00:00",
+      kalshi_away_bid: 39,
+      kalshi_away_ask: 41,
+      kalshi_home_bid: 60,
+      kalshi_home_ask: 62,
       away_state: {
         state_tag: "SURGING",
         streak: "W4",
@@ -46,6 +50,8 @@ const board: RadarPayload = {
           context_line: "Pregame favorite BOS -7.5 is trailing by 12 in Q2.",
           created_at: "2026-12-14T20:00:00+00:00",
           expires_at: "2026-12-14T20:10:00+00:00",
+          kalshi_away_ask: 33,
+          kalshi_home_ask: 70,
         },
       ],
     },
@@ -98,6 +104,9 @@ describe("RadarScreen", () => {
     expect(screen.getByText("LIVE")).toBeInTheDocument();
     expect(screen.getByText("SCHEDULED")).toBeInTheDocument();
     expect(screen.getByText("BUY-LOW FAV")).toBeInTheDocument();
+    expect(screen.getByText("TOR 41¢")).toHaveClass("text-amber-300");
+    expect(screen.getByText("BOS 62¢")).toBeInTheDocument();
+    expect(screen.getByText("TOR 33¢ · BOS 70¢")).toBeInTheDocument();
     expect(screen.getByText("BOS -7.5 down 12")).toBeInTheDocument();
     expect(screen.getByText("TOR 12-2 run")).toBeInTheDocument();
     expect(screen.getByText(/8\/14 \(57%\)/)).toHaveClass("text-emerald-400");

@@ -6,6 +6,10 @@ export type RadarAlert = {
   context_line: string;
   created_at: string;
   expires_at: string;
+  kalshi_home_bid?: number | null;
+  kalshi_home_ask?: number | null;
+  kalshi_away_bid?: number | null;
+  kalshi_away_ask?: number | null;
 };
 
 export type TeamState = {
@@ -44,6 +48,10 @@ export type RadarGame = {
   updated_at: string | null;
   away_state?: TeamState | null;
   home_state?: TeamState | null;
+  kalshi_home_bid?: number | null;
+  kalshi_home_ask?: number | null;
+  kalshi_away_bid?: number | null;
+  kalshi_away_ask?: number | null;
   alerts: RadarAlert[];
 };
 
@@ -92,6 +100,19 @@ export function formatSpread(favorite: string | null, spread: number | null): st
   const rounded = Math.round(spread * 10) / 10;
   const text = Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1);
   return `Pre: ${favorite} ${text}`;
+}
+
+/** The offer when Kalshi sent one, otherwise the bid. */
+export function kalshiCents(bid: number | null | undefined, ask: number | null | undefined): number | null {
+  if (typeof ask === "number" && Number.isFinite(ask)) return Math.round(ask);
+  if (typeof bid === "number" && Number.isFinite(bid)) return Math.round(bid);
+  return null;
+}
+
+export function kalshiPill(tricode: string, bid: number | null | undefined, ask: number | null | undefined): string | null {
+  const cents = kalshiCents(bid, ask);
+  if (cents === null) return null;
+  return `${tricode} ${cents}¢`;
 }
 
 export function alertBadge(ruleType: string): string {

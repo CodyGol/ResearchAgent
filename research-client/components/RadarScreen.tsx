@@ -9,6 +9,7 @@ import {
   formatSpread,
   formatStatus,
   isRadarPayload,
+  kalshiPill,
   matchesFilter,
   teamMeta,
   threePointTone,
@@ -290,7 +291,8 @@ function RadarCard({ game }: { game: RadarGame }) {
               key={`${alert.rule_type}-${alert.created_at}`}
               className={`block w-full rounded px-2 py-1.5 text-center text-[11px] font-bold tracking-wide sm:inline-block sm:w-auto sm:px-1.5 sm:py-0.5 sm:text-left ${alert.rule_type === "BUY_LOW_FAV" ? "bg-amber-400 text-black" : "bg-rose-500 text-white"}`}
             >
-              {alertBadge(alert.rule_type)}
+              <span>{alertBadge(alert.rule_type)}</span>
+              <AlertPrice game={game} alert={alert} />
             </span>
           ))}
         </div>
@@ -335,12 +337,31 @@ function TeamLine({ game, side }: { game: RadarGame; side: "away" | "home" }) {
         <p className={`flex items-center gap-2 whitespace-nowrap text-sm tracking-wide ${tone}`}>
           <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(tricode) }} aria-hidden="true" />
           {tricode}
+          <KalshiPrice game={game} side={side} />
         </p>
         {meta ? <TeamMetaLine meta={meta} /> : null}
       </div>
       {scheduled ? null : <p className={`text-right font-mono text-2xl tabular-nums leading-none sm:text-3xl ${tone}`}>{score}</p>}
     </>
   );
+}
+
+function KalshiPrice({ game, side }: { game: RadarGame; side: "away" | "home" }) {
+  const pill = kalshiPill(
+    side === "away" ? game.away_team : game.home_team,
+    side === "away" ? game.kalshi_away_bid : game.kalshi_home_bid,
+    side === "away" ? game.kalshi_away_ask : game.kalshi_home_ask,
+  );
+  if (!pill) return null;
+  return <span className="rounded-full border border-zinc-700 bg-zinc-900 px-1.5 py-px font-mono text-[11px] font-medium tabular-nums text-amber-300">{pill}</span>;
+}
+
+function AlertPrice({ game, alert }: { game: RadarGame; alert: RadarGame["alerts"][number] }) {
+  const away = kalshiPill(game.away_team, alert.kalshi_away_bid, alert.kalshi_away_ask);
+  const home = kalshiPill(game.home_team, alert.kalshi_home_bid, alert.kalshi_home_ask);
+  const text = [away, home].filter(Boolean).join(" · ");
+  if (!text) return null;
+  return <span className="mt-1 block font-mono text-[11px] font-medium tabular-nums">{text}</span>;
 }
 
 function TeamMetaLine({ meta }: { meta: TeamMeta }) {

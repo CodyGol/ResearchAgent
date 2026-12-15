@@ -12,11 +12,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict
 
+from services.nba.kalshi_client import GameBook, fetch_nba_books, quote_for
 from services.nba.radar_rules import (
     ScoreSnapshot,
     buy_low_favorite,
@@ -40,9 +42,20 @@ FEED_TIMEOUT_SECONDS = 8
 BOX_WORKERS = 6
 SNAPSHOT_LOOKBACK = 40
 ALERT_TTL = timedelta(minutes=10)
+ALERT_BASE = frozenset({"game_id", "rule_type", "headline", "context_line", "created_at", "expires_at"})
 SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
 SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary"
 ESPN_STATUS = {"pre": 1, "in": 2, "post": 3}
+EASTERN = ZoneInfo("America/New_York")
+KALSHI_KEYS = (
+    "kalshi_home_ticker",
+    "kalshi_home_bid",
+    "kalshi_home_ask",
+    "kalshi_away_ticker",
+    "kalshi_away_bid",
+    "kalshi_away_ask",
+    "kalshi_volume",
+)
 THREE_STAT = "threePointFieldGoalsMade-threePointFieldGoalsAttempted"
 THREE_PCT_STAT = "threePointFieldGoalPct"
 TURNOVER_STAT = "turnovers"
@@ -73,6 +86,10 @@ class RadarAlertOut(BaseModel):
     context_line: str
     created_at: str
     expires_at: str
+    kalshi_home_bid: int | None = None
+    kalshi_home_ask: int | None = None
+    kalshi_away_bid: int | None = None
+    kalshi_away_ask: int | None = None
 
 
 class TeamStateOut(BaseModel):
@@ -147,6 +164,10 @@ class RadarGameOut(BaseModel):
     updated_at: str | None
     away_state: TeamStateOut | None = None
     home_state: TeamStateOut | None = None
+    kalshi_home_bid: int | None = None
+    kalshi_home_ask: int | None = None
+    kalshi_away_bid: int | None = None
+    kalshi_away_ask: int | None = None
     alerts: list[RadarAlertOut]
 
 
@@ -275,20 +296,28 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
     """Pull today's slate, enrich live games, and write games, snapshots, and alerts."""
 
     moment = now or datetime.now(timezone.utc)
-    slate = _scoreboard()
-    if not slate:
-        # An empty document is not proof the day is empty. Leave the last good slate in place.
-        return {"status": "idle", "live_games": 0, "alerts_created": 0}
-    saved = _saved_lines()
-    lines = _lines_for_missing(slate, saved)
-    rows = [_basic_row(game, saved.get(str(game["gameId"])), lines.get(str(game["gameId"])), moment) for game in slate]
-    keep_ids = [row["game_id"] for row in rows]
-    _write_games(rows, keep_ids)
-    live = [game for game in slate if int(game.get("gameStatus") or 0) == 2]
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending_books = pool.submit(_safe_kalshi_books)
+        slate = _scoreboard()
+        if not slate:
+            # An empty document is not proof the day is empty. Leave the last good slate in place.
+            return {"status": "idle", "live_games": 0, "alerts_created": 0}
+        saved = _saved_lines()
+        lines = _lines_for_missing(slate, saved)
+        rows = [_basic_row(game, saved.get(str(game["gameId"])), lines.get(str(game["gameId"])), moment) for game in slate]
+        keep_ids = [row["game_id"] for row in rows]
+        live = [game for game in slate if int(game.get("gameStatus") or 0) == 2]
+        boxes = _box_scores([str(game["gameId"]) for game in live]) if live else {}
+        books = _kalshi_result(pending_books)
+    quotes = {
+        row["game_id"]: quote_for(books, row["away_team"], row["home_team"], game.get("gameDate"))
+        for game, row in zip(slate, rows, strict=True)
+    }
     if not live:
+        _write_games([_with_quote(row, quotes.get(row["game_id"]) or {}) for row in rows], keep_ids)
         return {"status": "idle", "live_games": 0, "alerts_created": 0}
 
-    boxes = _box_scores([str(game["gameId"]) for game in live])
+    _write_games(rows, keep_ids)
     states = _team_states()
     alerts_created = 0
     enriched: list[dict[str, Any]] = []
@@ -307,7 +336,7 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
             current["current_run_text"] = ""
             enriched.append(current)
             continue
-        _insert_snapshot(current, moment)
+        _insert_snapshot(current, moment, quotes.get(game_id) or {})
         baseline = pick_run_baseline(_recent_snapshots(game_id), moment)
         assessment = (
             scoring_run(
@@ -341,24 +370,18 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
                 continue
             if cooldown_blocks(_active_expiry(game_id, alert.rule_type, moment), moment):
                 continue
-            _insert_alert(game_id, alert.rule_type, alert.headline, alert.context_line, moment, current)
+            _insert_alert(game_id, alert.rule_type, alert.headline, alert.context_line, moment, current, quotes.get(game_id) or {})
             alerts_created += 1
         enriched.append(current)
 
-    _write_games(enriched, keep_ids)
+    _write_games([_with_quote(row, quotes.get(row["game_id"]) or {}) for row in enriched], keep_ids)
     return {"status": "ok", "live_games": len(live), "alerts_created": alerts_created}
 
 
 def load_board(now: datetime) -> RadarBoard:
     client = _client()
     games = _rows(_execute(client.table("radar_games").select("*")))
-    alerts = _rows(
-        _execute(
-            client.table("radar_alerts")
-            .select("game_id,rule_type,headline,context_line,created_at,expires_at")
-            .gt("expires_at", now.isoformat())
-        )
-    )
+    alerts = _live_alerts(client, now)
     by_game: dict[str, list[dict[str, Any]]] = {}
     for alert in alerts:
         by_game.setdefault(str(alert["game_id"]), []).append(alert)
@@ -384,6 +407,10 @@ def load_board(now: datetime) -> RadarBoard:
                 home_to=int(game.get("home_to") or 0),
                 current_run_text=str(game.get("current_run_text") or ""),
                 updated_at=None if game.get("updated_at") is None else str(game["updated_at"]),
+                kalshi_home_bid=_optional_int(game.get("kalshi_home_bid")),
+                kalshi_home_ask=_optional_int(game.get("kalshi_home_ask")),
+                kalshi_away_bid=_optional_int(game.get("kalshi_away_bid")),
+                kalshi_away_ask=_optional_int(game.get("kalshi_away_ask")),
                 away_state=_state_out(states, game.get("away_team")),
                 home_state=_state_out(states, game.get("home_team")),
                 alerts=[
@@ -393,6 +420,10 @@ def load_board(now: datetime) -> RadarBoard:
                         context_line=str(alert["context_line"]),
                         created_at=str(alert["created_at"]),
                         expires_at=str(alert["expires_at"]),
+                        kalshi_home_bid=_optional_int(alert.get("kalshi_home_bid")),
+                        kalshi_home_ask=_optional_int(alert.get("kalshi_home_ask")),
+                        kalshi_away_bid=_optional_int(alert.get("kalshi_away_bid")),
+                        kalshi_away_ask=_optional_int(alert.get("kalshi_away_ask")),
                     )
                     for alert in attached
                 ],
@@ -480,6 +511,7 @@ def _event_game(event: Any) -> dict[str, Any] | None:
         "gameStatus": game_status,
         "period": period,
         "gameClock": str(status.get("displayClock") or ""),
+        "gameDate": _slate_date(event.get("date") or competition.get("date")),
         "awayTeam": teams["away"],
         "homeTeam": teams["home"],
         "spreadLine": _spread_from_odds(odds),
@@ -686,20 +718,18 @@ def _int_score(value: Any) -> int:
         return 0
 
 
-def _insert_snapshot(row: dict[str, Any], moment: datetime) -> None:
-    _execute(
-        _client()
-        .table("radar_snapshots")
-        .insert(
-            {
-                "game_id": row["game_id"],
-                "away_score": row["away_score"],
-                "home_score": row["home_score"],
-                "period": row["period"],
-                "clock": row["clock"],
-                "captured_at": moment.isoformat(),
-            }
-        )
+def _insert_snapshot(row: dict[str, Any], moment: datetime, quote: dict[str, Any]) -> None:
+    _insert_tolerant(
+        "radar_snapshots",
+        {
+            "game_id": row["game_id"],
+            "away_score": row["away_score"],
+            "home_score": row["home_score"],
+            "period": row["period"],
+            "clock": row["clock"],
+            "captured_at": moment.isoformat(),
+            **quote,
+        },
     )
 
 
@@ -753,25 +783,21 @@ def _insert_alert(
     context_line: str,
     moment: datetime,
     game: dict[str, Any],
+    quote: dict[str, Any],
 ) -> None:
-    row = {
-        "game_id": game_id,
-        "rule_type": rule_type,
-        "headline": headline,
-        "context_line": context_line,
-        "created_at": moment.isoformat(),
-        "expires_at": (moment + ALERT_TTL).isoformat(),
-        **receipt_stamp(game, rule_type, headline),
-    }
-    try:
-        _execute(_client().table("radar_alerts").insert(row))
-    except RadarStoreError as exc:
-        if not _missing_receipt_columns(exc):
-            raise
-        logger.warning("radar alert receipt columns missing; wrote the alert without them")
-        for key in list(receipt_stamp(game, rule_type, headline)):
-            row.pop(key, None)
-        _execute(_client().table("radar_alerts").insert(row))
+    _insert_tolerant(
+        "radar_alerts",
+        {
+            "game_id": game_id,
+            "rule_type": rule_type,
+            "headline": headline,
+            "context_line": context_line,
+            "created_at": moment.isoformat(),
+            "expires_at": (moment + ALERT_TTL).isoformat(),
+            **receipt_stamp(game, rule_type, headline),
+            **quote,
+        },
+    )
 
 
 def load_recent_signals(now: datetime) -> list[SignalOut]:
@@ -941,10 +967,99 @@ def _write_team_state(rows: list[dict[str, Any]]) -> None:
 def _write_games(rows: list[dict[str, Any]], keep_ids: list[str]) -> None:
     client = _client()
     if rows:
-        _execute(client.table("radar_games").upsert(rows, on_conflict="game_id"))
+        _upsert_tolerant(client, rows)
     for game_id, row in _saved_lines().items():
         if game_id not in set(keep_ids):
             _execute(client.table("radar_games").delete().eq("game_id", row["game_id"]))
+
+
+def _safe_kalshi_books() -> dict[tuple[Any, frozenset[str]], GameBook]:
+    try:
+        return fetch_nba_books()
+    except Exception as exc:
+        logger.warning("kalshi nba books failed: %s", exc)
+        return {}
+
+
+def _kalshi_result(pending: Any) -> dict[tuple[Any, frozenset[str]], GameBook]:
+    try:
+        books = pending.result()
+    except Exception as exc:
+        logger.warning("kalshi nba books failed: %s", exc)
+        return {}
+    return books if isinstance(books, dict) else {}
+
+
+def _with_quote(row: dict[str, Any], quote: dict[str, Any]) -> dict[str, Any]:
+    if not quote:
+        return row
+    return {**row, **quote}
+
+
+def _live_alerts(client: Any, now: datetime) -> list[dict[str, Any]]:
+    base = "game_id,rule_type,headline,context_line,created_at,expires_at"
+    priced = f"{base},kalshi_home_bid,kalshi_home_ask,kalshi_away_bid,kalshi_away_ask"
+    try:
+        return _rows(_execute(client.table("radar_alerts").select(priced).gt("expires_at", now.isoformat())))
+    except RadarStoreError as exc:
+        if not _missing_receipt_columns(exc):
+            raise
+        logger.warning("kalshi alert columns missing; live board omits the stamped price")
+        return _rows(_execute(client.table("radar_alerts").select(base).gt("expires_at", now.isoformat())))
+
+
+def _insert_tolerant(table: str, row: dict[str, Any]) -> None:
+    """Write the row. Drop Kalshi columns, then receipt columns, if the migration is not applied yet."""
+
+    attempt = dict(row)
+    dropped: list[str] = []
+    while True:
+        try:
+            _execute(_client().table(table).insert(attempt))
+            return
+        except RadarStoreError as exc:
+            if not _missing_receipt_columns(exc):
+                raise
+            if not dropped:
+                attempt = {key: value for key, value in attempt.items() if key not in KALSHI_KEYS}
+                dropped.append("kalshi")
+                logger.warning("%s kalshi columns missing; wrote the row without them", table)
+                continue
+            if "receipt" not in dropped and table == "radar_alerts":
+                attempt = {key: value for key, value in row.items() if key in ALERT_BASE}
+                dropped.append("receipt")
+                logger.warning("radar alert receipt columns missing; wrote the alert without them")
+                continue
+            raise
+
+
+def _upsert_tolerant(client: Any, rows: list[dict[str, Any]]) -> None:
+    try:
+        _execute(client.table("radar_games").upsert(rows, on_conflict="game_id"))
+    except RadarStoreError as exc:
+        if not _missing_receipt_columns(exc):
+            raise
+        logger.warning("radar game kalshi columns missing; wrote the slate without them")
+        plain = [{key: value for key, value in row.items() if key not in KALSHI_KEYS} for row in rows]
+        _execute(client.table("radar_games").upsert(plain, on_conflict="game_id"))
+
+
+def _slate_date(value: Any) -> str | None:
+    if not isinstance(value, str) or not value:
+        return None
+    parsed = _parse_ts(value)
+    if parsed is None:
+        return None
+    return parsed.astimezone(EASTERN).date().isoformat()
+
+
+def _optional_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _client() -> Any:
