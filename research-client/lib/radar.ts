@@ -8,6 +8,23 @@ export type RadarAlert = {
   expires_at: string;
 };
 
+export type TeamState = {
+  state_tag: string;
+  streak: string;
+  l10: string;
+  ats_record: string;
+  ats_roi_pct: number | null;
+  point_diff: number | null;
+};
+
+export type TeamMeta = {
+  tag: string | null;
+  tagTone: "surging" | "paper" | "slump" | null;
+  ats: string | null;
+  roi: string | null;
+  roiTone: "hot" | "cold" | "neutral";
+};
+
 export type RadarGame = {
   game_id: string;
   away_team: string;
@@ -25,6 +42,8 @@ export type RadarGame = {
   home_to: number;
   current_run_text: string;
   updated_at: string | null;
+  away_state?: TeamState | null;
+  home_state?: TeamState | null;
   alerts: RadarAlert[];
 };
 
@@ -98,6 +117,42 @@ export function threePointTone(line: string): "hot" | "cold" | "neutral" {
   if (attempts < 4) return "neutral";
   if (pct <= 25) return "cold";
   if (pct >= 45) return "hot";
+  return "neutral";
+}
+
+const TAG_LABEL: Record<string, { label: string; tone: "surging" | "paper" | "slump" }> = {
+  SURGING: { label: "SURGING", tone: "surging" },
+  PAPER_TIGER: { label: "PAPER TIGER", tone: "paper" },
+  SLUMPING: { label: "SLUMPING", tone: "slump" },
+};
+
+/** Compact form line under a tricode. STEADY drops the tag. Empty when there is nothing to show. */
+export function teamMeta(state: TeamState | null | undefined): TeamMeta | null {
+  if (!state) return null;
+  const known = TAG_LABEL[state.state_tag];
+  const ats = state.ats_record ? `${state.ats_record} ATS` : null;
+  const roi = formatRoi(state.ats_roi_pct);
+  if (!known && !ats && !roi) return null;
+  return {
+    tag: known?.label ?? null,
+    tagTone: known?.tone ?? null,
+    ats,
+    roi,
+    roiTone: roiTone(state.ats_roi_pct),
+  };
+}
+
+function formatRoi(roi: number | null): string | null {
+  if (roi === null || Number.isNaN(roi)) return null;
+  const rounded = Math.round(roi * 10) / 10;
+  const body = rounded.toFixed(1);
+  return `(${rounded > 0 ? "+" : ""}${body}%)`;
+}
+
+function roiTone(roi: number | null): "hot" | "cold" | "neutral" {
+  if (roi === null || Number.isNaN(roi)) return "neutral";
+  if (roi >= 5) return "hot";
+  if (roi <= -5) return "cold";
   return "neutral";
 }
 

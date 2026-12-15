@@ -10,10 +10,12 @@ import {
   formatStatus,
   isRadarPayload,
   matchesFilter,
+  teamMeta,
   threePointTone,
   type RadarFilter,
   type RadarGame,
   type RadarPayload,
+  type TeamMeta,
 } from "@/lib/radar";
 
 const FILTERS: { id: RadarFilter; label: string }[] = [
@@ -216,15 +218,34 @@ function TeamLine({ game, side }: { game: RadarGame; side: "away" | "home" }) {
   const scheduled = game.game_status === 1;
   const trailing = !scheduled && score < other;
   const tone = trailing ? "text-zinc-400" : "font-semibold text-white";
+  const meta = game.game_status === 3 ? null : teamMeta(side === "away" ? game.away_state : game.home_state);
 
   return (
     <>
-      <p className={`flex items-center gap-2 text-sm tracking-wide ${tone}`}>
-        <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(tricode) }} aria-hidden="true" />
-        {tricode}
-      </p>
+      <div className="min-w-0">
+        <p className={`flex items-center gap-2 text-sm tracking-wide ${tone}`}>
+          <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(tricode) }} aria-hidden="true" />
+          {tricode}
+        </p>
+        {meta ? <TeamMetaLine meta={meta} /> : null}
+      </div>
       {scheduled ? null : <p className={`text-right font-mono text-3xl tabular-nums leading-none ${tone}`}>{score}</p>}
     </>
+  );
+}
+
+function TeamMetaLine({ meta }: { meta: TeamMeta }) {
+  const tagClass =
+    meta.tagTone === "surging" ? "text-emerald-400" : meta.tagTone === "slump" ? "text-rose-400" : meta.tagTone === "paper" ? "text-amber-300" : "";
+  const roiClass = meta.roiTone === "hot" ? "text-emerald-400" : meta.roiTone === "cold" ? "text-rose-400" : "text-zinc-500";
+
+  return (
+    <p className="mt-0.5 pl-[11px] text-[10px] leading-tight tracking-wide text-zinc-500 tabular-nums">
+      {meta.tag ? <span className={tagClass}>{meta.tag}</span> : null}
+      {meta.tag && (meta.ats || meta.roi) ? <span> · </span> : null}
+      {meta.ats ? <span>{meta.ats}</span> : null}
+      {meta.roi ? <span className={roiClass}>{meta.ats ? " " : ""}{meta.roi}</span> : null}
+    </p>
   );
 }
 

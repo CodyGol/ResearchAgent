@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalTeam, favoriteIsTrailing, formatGameClock, formatSpread, formatStatus, matchesFilter, threePointTone, type RadarGame } from "@/lib/radar";
+import { canonicalTeam, favoriteIsTrailing, formatGameClock, formatSpread, formatStatus, matchesFilter, teamMeta, threePointTone, type RadarGame, type TeamState } from "@/lib/radar";
 import { teamColor } from "@/lib/nbaColors";
 
 function game(overrides: Partial<RadarGame> = {}): RadarGame {
@@ -67,4 +67,30 @@ describe("radar display", () => {
     expect(teamColor("WSH")).toBe(teamColor("WAS"));
     expect(teamColor("NO")).toBe(teamColor("NOP"));
   });
+
+  it("formats the team-state line and drops a steady tag", () => {
+    const surging = teamMeta(state({ state_tag: "SURGING", ats_record: "14-10", ats_roi_pct: 11.2 }));
+    const paper = teamMeta(state({ state_tag: "PAPER_TIGER", ats_record: "11-15", ats_roi_pct: -19.8 }));
+    const steady = teamMeta(state({ state_tag: "STEADY", ats_record: "8-7", ats_roi_pct: 1.2 }));
+    const slump = teamMeta(state({ state_tag: "SLUMPING", ats_record: "4-11", ats_roi_pct: -6.4 }));
+
+    expect(surging).toMatchObject({ tag: "SURGING", tagTone: "surging", ats: "14-10 ATS", roi: "(+11.2%)", roiTone: "hot" });
+    expect(paper).toMatchObject({ tag: "PAPER TIGER", tagTone: "paper", roi: "(-19.8%)", roiTone: "cold" });
+    expect(steady).toMatchObject({ tag: null, ats: "8-7 ATS", roi: "(+1.2%)", roiTone: "neutral" });
+    expect(slump?.tagTone).toBe("slump");
+    expect(teamMeta(null)).toBeNull();
+    expect(teamMeta(state({ state_tag: "STEADY", ats_record: "", ats_roi_pct: null }))).toBeNull();
+  });
 });
+
+function state(overrides: Partial<TeamState>): TeamState {
+  return {
+    state_tag: "STEADY",
+    streak: "W1",
+    l10: "5-5",
+    ats_record: "",
+    ats_roi_pct: null,
+    point_diff: 0,
+    ...overrides,
+  };
+}

@@ -24,6 +24,7 @@ from services.nba.radar_rules import (
     pick_run_baseline,
     scoring_run,
 )
+from services.nba.team_state import TeamStateFeedError, fetch_team_states, public_state
 
 logger = logging.getLogger("radar")
 
@@ -70,6 +71,24 @@ class RadarAlertOut(BaseModel):
     expires_at: str
 
 
+class TeamStateOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    state_tag: str
+    streak: str
+    l10: str
+    ats_record: str
+    ats_roi_pct: float | None
+    point_diff: float | None
+
+
+class TeamStateSync(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    synced: int
+    updated_at: str
+
+
 class RadarGameOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -89,6 +108,8 @@ class RadarGameOut(BaseModel):
     home_to: int
     current_run_text: str
     updated_at: str | None
+    away_state: TeamStateOut | None = None
+    home_state: TeamStateOut | None = None
     alerts: list[RadarAlertOut]
 
 
@@ -122,6 +143,23 @@ def radar_tick(x_radar_secret: str | None = Header(default=None, alias=SECRET_HE
     return TickResult(**summary)
 
 
+@router.post("/internal/radar/sync-team-state")
+def sync_team_state(x_radar_secret: str | None = Header(default=None, alias=SECRET_HEADER)) -> TeamStateSync:
+    if not secret_matches(x_radar_secret, os.environ.get(SECRET_ENV, "")):
+        raise HTTPException(status_code=401, detail="invalid radar secret")
+    try:
+        rows = fetch_team_states()
+    except TeamStateFeedError as exc:
+        logger.warning("team state feed unavailable: %s", exc)
+        raise HTTPException(status_code=502, detail="nba standings unavailable") from exc
+    try:
+        _write_team_state(rows)
+    except RadarStoreError as exc:
+        logger.error("team state store failed: %s", exc)
+        raise HTTPException(status_code=503, detail="radar store unavailable") from exc
+    return TeamStateSync(synced=len(rows), updated_at=str(rows[0]["updated_at"]))
+
+
 @router.get("/api/radar")
 def read_radar() -> RadarBoard:
     try:
@@ -149,6 +187,7 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
         return {"status": "idle", "live_games": 0, "alerts_created": 0}
 
     boxes = _box_scores([str(game["gameId"]) for game in live])
+    states = _team_states()
     alerts_created = 0
     enriched: list[dict[str, Any]] = []
     for game, row in zip(slate, rows, strict=True):
@@ -190,6 +229,7 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
                 home_team=current["home_team"],
                 away_score=current["away_score"],
                 home_score=current["home_score"],
+                favorite_state=_favorite_tag(states, current.get("pregame_favorite")),
             )
         ]
         if assessment is not None and assessment.alert is not None:
@@ -220,6 +260,7 @@ def load_board(now: datetime) -> RadarBoard:
     by_game: dict[str, list[dict[str, Any]]] = {}
     for alert in alerts:
         by_game.setdefault(str(alert["game_id"]), []).append(alert)
+    states = _team_states()
     board: list[RadarGameOut] = []
     for game in games:
         attached = sorted(by_game.get(str(game["game_id"]), []), key=lambda item: str(item.get("created_at") or ""), reverse=True)
@@ -241,6 +282,8 @@ def load_board(now: datetime) -> RadarBoard:
                 home_to=int(game.get("home_to") or 0),
                 current_run_text=str(game.get("current_run_text") or ""),
                 updated_at=None if game.get("updated_at") is None else str(game["updated_at"]),
+                away_state=_state_out(states, game.get("away_team")),
+                home_state=_state_out(states, game.get("home_team")),
                 alerts=[
                     RadarAlertOut(
                         rule_type=str(alert["rule_type"]),
@@ -621,6 +664,36 @@ def _insert_alert(game_id: str, rule_type: str, headline: str, context_line: str
 def _saved_lines() -> dict[str, dict[str, Any]]:
     rows = _rows(_execute(_client().table("radar_games").select("*")))
     return {str(row["game_id"]): row for row in rows}
+
+
+def _team_states() -> dict[str, dict[str, Any]]:
+    """Club form keyed by ESPN tricode. A missing table leaves the board without state."""
+
+    try:
+        rows = _rows(_execute(_client().table("nba_team_state").select("*")))
+    except RadarStoreError as exc:
+        logger.warning("team state unavailable: %s", exc)
+        return {}
+    return {str(row.get("team_abbr") or "").upper(): row for row in rows if row.get("team_abbr")}
+
+
+def _favorite_tag(states: dict[str, dict[str, Any]], favorite: Any) -> str | None:
+    if not favorite:
+        return None
+    row = states.get(str(favorite).strip().upper())
+    tag = row.get("state_tag") if row else None
+    return str(tag) if tag else None
+
+
+def _state_out(states: dict[str, dict[str, Any]], tricode: Any) -> TeamStateOut | None:
+    view = public_state(states.get(str(tricode or "").strip().upper()))
+    return None if view is None else TeamStateOut(**view)
+
+
+def _write_team_state(rows: list[dict[str, Any]]) -> None:
+    if not rows:
+        raise RadarStoreError("team state sync produced no rows")
+    _execute(_client().table("nba_team_state").upsert(rows, on_conflict="team_abbr"))
 
 
 def _write_games(rows: list[dict[str, Any]], keep_ids: list[str]) -> None:

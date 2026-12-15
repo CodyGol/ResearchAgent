@@ -19,6 +19,8 @@ RUN_ALERT_OPPONENT_MAX = 2
 BUY_LOW_MIN_SPREAD = -5.5
 BUY_LOW_MIN_DEFICIT = 10
 BUY_LOW_PERIODS = frozenset({1, 2})
+# A good record that is not winning the scoreboard, or a team in a slump, is not a blind buy.
+BUY_LOW_CAUTION_TAGS = frozenset({"PAPER_TIGER", "SLUMPING"})
 
 
 @dataclass(frozen=True)
@@ -85,8 +87,13 @@ def buy_low_favorite(
     home_team: str,
     away_score: int,
     home_score: int,
+    favorite_state: str | None = None,
 ) -> RuleAlert | None:
-    """Favorite of 5.5 or more, trailing by 10 or more, in the first half only."""
+    """Favorite of 5.5 or more, trailing by 10 or more, in the first half only.
+
+    A paper tiger or a slumping favorite is not a blind buy-low. An unknown
+    state still fires: a missing row must not hide a real deficit.
+    """
 
     if period not in BUY_LOW_PERIODS:
         return None
@@ -101,6 +108,8 @@ def buy_low_favorite(
         return None
     deficit = -margin
     if deficit < BUY_LOW_MIN_DEFICIT:
+        return None
+    if (favorite_state or "").strip().upper() in BUY_LOW_CAUTION_TAGS:
         return None
     spread_text = _spread_text(pregame_spread)
     return RuleAlert(

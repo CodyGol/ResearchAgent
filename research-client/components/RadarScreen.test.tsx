@@ -23,6 +23,22 @@ const board: RadarPayload = {
       home_to: 4,
       current_run_text: "TOR 12-2",
       updated_at: "2026-12-14T20:00:00+00:00",
+      away_state: {
+        state_tag: "SURGING",
+        streak: "W4",
+        l10: "7-3",
+        ats_record: "14-10",
+        ats_roi_pct: 11.2,
+        point_diff: 4.5,
+      },
+      home_state: {
+        state_tag: "PAPER_TIGER",
+        streak: "L1",
+        l10: "5-5",
+        ats_record: "11-15",
+        ats_roi_pct: -19.8,
+        point_diff: 0.4,
+      },
       alerts: [
         {
           rule_type: "BUY_LOW_FAV",
@@ -50,6 +66,22 @@ const board: RadarPayload = {
       home_to: 0,
       current_run_text: "",
       updated_at: "2026-12-14T20:00:00+00:00",
+      away_state: {
+        state_tag: "STEADY",
+        streak: "W1",
+        l10: "5-5",
+        ats_record: "8-7",
+        ats_roi_pct: 1.2,
+        point_diff: 1.4,
+      },
+      home_state: {
+        state_tag: "SLUMPING",
+        streak: "L3",
+        l10: "3-7",
+        ats_record: "4-11",
+        ats_roi_pct: -6.4,
+        point_diff: -3.1,
+      },
       alerts: [],
     },
   ],
@@ -72,10 +104,17 @@ describe("RadarScreen", () => {
     expect(screen.getByText(/3\/17 \(18%\)/)).toHaveClass("text-sky-300");
     expect(screen.getByText("6 - 4")).toBeInTheDocument();
     expect(screen.getByText("Pre: BOS -7.5")).toHaveClass("text-amber-300");
+    expect(screen.getByText("SURGING")).toHaveClass("text-emerald-400");
+    expect(screen.getByText("(+11.2%)")).toHaveClass("text-emerald-400");
+    expect(screen.getByText("PAPER TIGER")).toHaveClass("text-amber-300");
+    expect(screen.getByText("(-19.8%)")).toHaveClass("text-rose-400");
 
     const scheduled = screen.getByTestId("radar-card-0022600356");
     expect(scheduled).toHaveTextContent("BKN");
     expect(scheduled).toHaveTextContent("DET");
+    expect(scheduled).toHaveTextContent("8-7 ATS");
+    expect(scheduled).toHaveTextContent("SLUMPING");
+    expect(scheduled).not.toHaveTextContent("STEADY");
     expect(scheduled).not.toHaveTextContent("3PT");
     expect(scheduled).not.toHaveTextContent("0");
 

@@ -270,6 +270,16 @@ def test_board_sort_pins_alerts_then_live_then_scheduled_then_final() -> None:
     assert [game.game_id for game in ordered] == ["alert", "live", "scheduled", "final"]
 
 
+def test_buy_low_skips_a_paper_tiger_or_a_slump() -> None:
+    assert _buy(favorite_state="PAPER_TIGER") is None
+    assert _buy(favorite_state="SLUMPING") is None
+    assert _buy(favorite_state="slumping") is None
+    fired = _buy(favorite_state="SURGING")
+    assert fired is not None and fired.rule_type == "BUY_LOW_FAV"
+    assert _buy(favorite_state="STEADY") is not None
+    assert _buy(favorite_state=None) is not None
+
+
 def test_secret_matches_fails_closed() -> None:
     assert secret_matches("right", "right") is True
     assert secret_matches("wrong", "right") is False
