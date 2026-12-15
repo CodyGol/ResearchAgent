@@ -10,6 +10,8 @@ export type ScreenerTeam = {
   ats_roi_pct: number | null;
   l10_wins: number | null;
   l10_losses: number | null;
+  l5_wins?: number | null;
+  l5_losses?: number | null;
   state_tag: string;
   home_series: number[];
   away_series: number[];
@@ -113,7 +115,14 @@ export function withCumulative(games: AtsGame[]): AtsGame[] {
   });
 }
 
-export function viewedSplit(team: ScreenerTeam, split: LocationFilter): { series: number[]; wins: number | null; losses: number | null; pushes: number; roi: number | null } {
+export function viewedSplit(team: ScreenerTeam, split: LocationFilter): {
+  series: number[];
+  wins: number | null;
+  losses: number | null;
+  pushes: number;
+  roi: number | null;
+  units: number | null;
+} {
   if (split === "HOME" || split === "AWAY") {
     const record = split === "HOME" ? team.home_ats : team.away_ats;
     return {
@@ -122,6 +131,7 @@ export function viewedSplit(team: ScreenerTeam, split: LocationFilter): { series
       losses: record.losses,
       pushes: record.pushes,
       roi: record.roi_pct,
+      units: record.units,
     };
   }
   return {
@@ -130,7 +140,13 @@ export function viewedSplit(team: ScreenerTeam, split: LocationFilter): { series
     losses: team.ats_losses,
     pushes: team.ats_pushes ?? 0,
     roi: team.ats_roi_pct,
+    units: team.series.length ? team.series[team.series.length - 1] : null,
   };
+}
+
+export function recentRecord(team: ScreenerTeam, league: League): { wins: number | null; losses: number | null } {
+  if (league === "nfl") return { wins: team.l5_wins ?? null, losses: team.l5_losses ?? null };
+  return { wins: team.l10_wins, losses: team.l10_losses };
 }
 
 export function formatCents(price: number | null): string | null {

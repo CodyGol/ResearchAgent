@@ -180,6 +180,8 @@ class ScreenerRow(BaseModel):
     ats_roi_pct: float | None
     l10_wins: int | None
     l10_losses: int | None
+    l5_wins: int | None
+    l5_losses: int | None
     state_tag: str
     home_series: list[float]
     away_series: list[float]
@@ -323,6 +325,7 @@ def screener(spec: LeagueSpec | None = None) -> ScreenerOut:
             price = prices.get((club, opponent))
         season = _split(games)
         log_l10 = _split(games[-10:]) if games else _split([])
+        log_l5 = _split(games[-5:]) if games else _split([])
         teams.append(
             ScreenerRow(
                 team_abbr=club,
@@ -336,6 +339,8 @@ def screener(spec: LeagueSpec | None = None) -> ScreenerOut:
                 ats_roi_pct=_num(row.get("ats_roi_pct")) if row.get("ats_roi_pct") is not None else season.roi_pct,
                 l10_wins=_int(row.get("l10_wins")) if row.get("l10_wins") is not None else (log_l10.wins if games else None),
                 l10_losses=_int(row.get("l10_losses")) if row.get("l10_losses") is not None else (log_l10.losses if games else None),
+                l5_wins=log_l5.wins if games else None,
+                l5_losses=log_l5.losses if games else None,
                 state_tag=str(row.get("state_tag") or "STEADY"),
                 home_ats=_split([game for game in games if game["location"] == "HOME"]),
                 away_ats=_split([game for game in games if game["location"] == "AWAY"]),

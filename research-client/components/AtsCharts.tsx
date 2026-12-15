@@ -1,24 +1,11 @@
 "use client";
 
-import { Area, AreaChart, Line, LineChart, ReferenceLine, Tooltip } from "recharts";
+import { Area, AreaChart, ReferenceLine, Tooltip } from "recharts";
 import { formatSigned, formatTipDate, type AtsGame } from "@/lib/screener";
 
 const UP = "#10B981";
 const DOWN = "#EF4444";
 const GRID = "#1F2630";
-
-export function Sparkline({ series }: { series: number[] }) {
-  if (series.length === 0) return <span className="font-mono text-[11px] text-[#8C96A8]">—</span>;
-  const last = series[series.length - 1] ?? 0;
-  const color = last >= 0 ? UP : DOWN;
-  const data = series.map((cumulative, index) => ({ index, cumulative }));
-  return (
-    <LineChart width={112} height={32} data={data} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
-      <ReferenceLine y={0} stroke={GRID} strokeDasharray="3 3" />
-      <Line type="monotone" dataKey="cumulative" stroke={color} strokeWidth={1.5} dot={false} isAnimationActive={false} />
-    </LineChart>
-  );
-}
 
 export function SeasonChart({ games }: { games: AtsGame[] }) {
   const last = games[games.length - 1]?.cumulative ?? 0;

@@ -49,17 +49,19 @@ describe("ATS screener", () => {
     expect(await screen.findByRole("link", { name: "MIN" })).toHaveAttribute("href", "/team/MIN");
     expect(screen.getByText("+22.4%")).toHaveClass("text-[#10B981]");
     expect(screen.getAllByText("COLD").length).toBeGreaterThan(1);
-    expect(screen.getByText(/41¢/)).toHaveClass("text-[#F59E0B]");
+    expect(screen.getAllByText(/41¢/).some((node) => node.className.includes("text-[#F59E0B]"))).toBe(true);
+    expect(screen.queryByText("Season Trend")).not.toBeInTheDocument();
+    expect(screen.getByText("Flat -110 cumulative units")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "SURGING" }));
+    fireEvent.click(screen.getByRole("button", { name: "Surging" }));
     expect(screen.getByRole("link", { name: "MIN" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "CLE" })).not.toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByRole("group", { name: "Regime" })).getByRole("button", { name: "ALL" }));
-    fireEvent.click(within(screen.getByRole("group", { name: "Location" })).getByRole("button", { name: "HOME" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Regime" })).getByRole("button", { name: "All" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Location" })).getByRole("button", { name: "Home" }));
     expect(screen.getByText("+64.3%")).toHaveClass("text-[#10B981]");
     expect(screen.queryByText("+22.4%")).not.toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole("group", { name: "Location" })).getByRole("button", { name: "ALL" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Location" })).getByRole("button", { name: "All" }));
     fireEvent.change(screen.getByLabelText("Team ticker"), { target: { value: "phx" } });
     expect(screen.getByRole("link", { name: "PHX" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "MIN" })).not.toBeInTheDocument();
