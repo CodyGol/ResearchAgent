@@ -25,6 +25,9 @@ from services.nba.radar_rules import (
     scoring_run,
 )
 from services.nba.team_state import TeamStateFeedError, fetch_team_states, leaderboard_row, lookup_state, public_state
+from services.nfl.team_state import NflStateFeedError
+from services.nfl.team_state import fetch_team_states as fetch_nfl_team_states
+from services.nfl.team_state import leaderboard_row as nfl_leaderboard_row
 
 logger = logging.getLogger("radar")
 
@@ -96,6 +99,7 @@ class TeamProfitOut(BaseModel):
     team_name: str
     wins: int | None
     losses: int | None
+    ties: int | None = None
     win_pct: float | None
     point_diff: float | None
     streak: str
@@ -189,7 +193,35 @@ def sync_team_state(x_radar_secret: str | None = Header(default=None, alias=SECR
     except RadarStoreError as exc:
         logger.error("team state store failed: %s", exc)
         raise HTTPException(status_code=503, detail="radar store unavailable") from exc
+    try:
+        _sync_nfl_state()
+    except Exception as exc:
+        logger.warning("nfl team state sync failed: %s", exc)
     return TeamStateSync(synced=len(rows), updated_at=str(rows[0]["updated_at"]))
+
+
+@router.post("/internal/radar/sync-nfl-state")
+def sync_nfl_state(x_radar_secret: str | None = Header(default=None, alias=SECRET_HEADER)) -> TeamStateSync:
+    if not secret_matches(x_radar_secret, os.environ.get(SECRET_ENV, "")):
+        raise HTTPException(status_code=401, detail="invalid radar secret")
+    try:
+        synced = _sync_nfl_state()
+    except NflStateFeedError as exc:
+        logger.warning("nfl team state feed unavailable: %s", exc)
+        raise HTTPException(status_code=502, detail="nfl team state feed unavailable") from exc
+    except RadarStoreError as exc:
+        logger.error("nfl team state store failed: %s", exc)
+        raise HTTPException(status_code=503, detail="radar store unavailable") from exc
+    return synced
+
+
+@router.get("/nfl/team-state")
+def read_nfl_team_state() -> TeamStateBoard:
+    try:
+        return load_nfl_team_state()
+    except RadarStoreError as exc:
+        logger.error("nfl team state read failed: %s", exc)
+        raise HTTPException(status_code=503, detail="radar store unavailable") from exc
 
 
 @router.get("/nba/team-state")
@@ -716,6 +748,32 @@ def _team_states() -> dict[str, dict[str, Any]]:
         logger.warning("team state unavailable: %s", exc)
         return {}
     return {str(row.get("team_abbr") or "").upper(): row for row in rows if row.get("team_abbr")}
+
+
+def _sync_nfl_state() -> TeamStateSync:
+    rows = fetch_nfl_team_states()
+    _write_nfl_state(rows)
+    return TeamStateSync(synced=len(rows), updated_at=str(rows[0]["updated_at"]))
+
+
+def load_nfl_team_state() -> TeamStateBoard:
+    rows = _rows(_execute(_client().table("nfl_team_state").select("*")))
+    teams = [TeamProfitOut(**nfl_leaderboard_row(row)) for row in rows]
+    teams.sort(key=lambda team: (team.ats_roi_pct is None, -(team.ats_roi_pct or 0.0), team.team_abbr))
+    stamps = [team.updated_at for team in teams if team.updated_at]
+    return TeamStateBoard(updated_at=max(stamps) if stamps else None, teams=teams)
+
+
+def _write_nfl_state(rows: list[dict[str, Any]]) -> None:
+    if not rows:
+        raise RadarStoreError("nfl team state sync produced no rows")
+    client = _client()
+    _execute(client.table("nfl_team_state").upsert(rows, on_conflict="team_abbr"))
+    keep = {str(row["team_abbr"]) for row in rows}
+    for saved in _rows(_execute(client.table("nfl_team_state").select("team_abbr"))):
+        abbr = str(saved.get("team_abbr") or "")
+        if abbr and abbr not in keep:
+            _execute(client.table("nfl_team_state").delete().eq("team_abbr", abbr))
 
 
 def load_team_state() -> TeamStateBoard:

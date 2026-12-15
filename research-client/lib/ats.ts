@@ -5,6 +5,7 @@ export type TeamRow = {
   team_name: string;
   wins: number | null;
   losses: number | null;
+  ties?: number | null;
   win_pct: number | null;
   point_diff: number | null;
   streak: string;
@@ -68,8 +69,9 @@ export function formatRecord(team: Pick<TeamRow, "ats_wins" | "ats_losses" | "at
   return `${team.ats_wins}-${team.ats_losses}-${team.ats_pushes ?? 0}`;
 }
 
-export function formatWinLoss(team: Pick<TeamRow, "wins" | "losses">): string {
+export function formatWinLoss(team: Pick<TeamRow, "wins" | "losses" | "ties">): string {
   if (team.wins === null || team.losses === null) return "—";
+  if ((team.ties ?? 0) > 0) return `${team.wins}-${team.losses}-${team.ties}`;
   return `${team.wins}–${team.losses}`;
 }
 

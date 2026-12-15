@@ -42,8 +42,10 @@ const TAG: Record<string, { label: string; className: string }> = {
   SLUMPING: { label: "SLUMPING", className: "bg-rose-400/10 text-rose-300" },
 };
 
-async function loadBoard(): Promise<TeamStatePayload> {
-  const response = await fetch("/api/team-state", { cache: "no-store" });
+export type League = "nba" | "nfl";
+
+async function loadBoard(league: League = "nba"): Promise<TeamStatePayload> {
+  const response = await fetch(`/api/team-state?league=${league}`, { cache: "no-store" });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok || !isTeamStatePayload(body)) {
     const message = body && typeof body === "object" && "error" in body ? String((body as { error: unknown }).error) : `Team state request failed (${response.status})`;
@@ -53,7 +55,8 @@ async function loadBoard(): Promise<TeamStatePayload> {
 }
 
 /** One fetch. Sorting and the back/fade toggle stay on the client. */
-export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStatePayload> }) {
+export function AtsBoard({ load = loadBoard }: { load?: (league: League) => Promise<TeamStatePayload> }) {
+  const [league, setLeague] = useState<League>("nba");
   const [board, setBoard] = useState<TeamStatePayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<BoardMode>("back");
@@ -63,7 +66,7 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
 
   useEffect(() => {
     let cancelled = false;
-    load()
+    load(league)
       .then((payload) => {
         if (cancelled) return;
         setBoard(payload);
@@ -76,12 +79,20 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [load, league]);
 
+  const nfl = league === "nfl";
   const teams = board?.teams ?? [];
   const ranked = sortTeams(teams, mode, sortKey, sortDir);
   const back = bestTeam(teams, "back");
   const fade = bestTeam(teams, "fade");
+
+  function chooseLeague(next: League) {
+    setLeague(next);
+    setOpenTeam(null);
+    setSortKey("roi");
+    setSortDir("desc");
+  }
 
   function chooseMode(next: BoardMode) {
     setMode(next);
@@ -103,8 +114,22 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
           <div className="min-w-0">
-            <h1 className="text-sm font-semibold tracking-tight sm:text-base">NBA ATS Profitability · 2026–27</h1>
-            <p className="mt-1 text-[11px] leading-snug text-zinc-500 sm:text-xs">Flat -110 unit ROI — who to back and who to fade this season</p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <h1 className="text-sm font-semibold tracking-tight sm:text-base">
+                {nfl ? "NFL ATS Profitability · 2026" : "NBA ATS Profitability · 2026–27"}
+              </h1>
+              <div className="grid w-full grid-cols-2 overflow-hidden rounded-full border border-zinc-800 sm:inline-flex sm:w-auto" role="group" aria-label="League">
+                <LeagueButton pressed={league === "nba"} onClick={() => chooseLeague("nba")} edge="left">
+                  NBA
+                </LeagueButton>
+                <LeagueButton pressed={league === "nfl"} onClick={() => chooseLeague("nfl")} edge="right">
+                  NFL
+                </LeagueButton>
+              </div>
+            </div>
+            <p className="mt-1 text-[11px] leading-snug text-zinc-500 sm:text-xs">
+              {nfl ? "2026 NFL Season" : "Flat -110 unit ROI — who to back and who to fade this season"}
+            </p>
             <div className="mt-2.5">
               <ProductNav current="ats" />
             </div>
@@ -127,8 +152,8 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
       <main className="mx-auto min-w-0 max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
         {error ? <p className="mb-4 text-sm text-rose-300">{error}</p> : null}
         <section className="flex snap-x gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible" aria-label="Season summary">
-          <SummaryCard label="#1 Most Profitable to Back" team={back} mode="back" />
-          <SummaryCard label="#1 Most Profitable to Fade" team={fade} mode="fade" />
+          <SummaryCard label="#1 Most Profitable to Back" team={back} mode="back" league={league} />
+          <SummaryCard label="#1 Most Profitable to Fade" team={fade} mode="fade" league={league} />
           <article className="min-w-[220px] shrink-0 snap-start rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 sm:min-w-0">
             <p className="text-[10px] font-medium tracking-[0.14em] text-zinc-500">ACTIVE OUTLIERS</p>
             <p className="mt-2 font-mono text-3xl tabular-nums text-white" data-testid="outlier-count">
@@ -142,7 +167,10 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
             <thead className="bg-zinc-950 text-[10px] tracking-[0.12em] text-zinc-500">
               <tr>
                 <th className="px-2 py-2.5 font-medium sm:px-4 sm:py-3">Rank</th>
-                {COLUMNS.map((column) => (
+                {COLUMNS.map((column) => {
+                  const label = column.key === "form" && nfl ? "Streak" : column.label;
+                  const wideLabel = column.key === "form" && nfl ? "Streak" : (column.wideLabel ?? column.label);
+                  return (
                   <th
                     key={column.key}
                     className={`${cellPad} font-medium ${column.key === "team" ? "text-left" : "text-right"} ${column.desktopOnly ? "hidden md:table-cell" : ""}`}
@@ -153,12 +181,13 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
                       onClick={() => chooseSort(column.key)}
                       className={`tabular-nums ${column.featured ? "font-semibold text-zinc-200" : "text-zinc-500 hover:text-zinc-300"}`}
                     >
-                      <span className="md:hidden">{column.label}</span>
-                      <span className="hidden md:inline">{column.wideLabel ?? column.label}</span>
+                      <span className="md:hidden">{label}</span>
+                      <span className="hidden md:inline">{wideLabel}</span>
                       {sortKey === column.key ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
                     </button>
                   </th>
-                ))}
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
@@ -168,6 +197,7 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
                   team={team}
                   rank={index + 1}
                   mode={mode}
+                  league={league}
                   open={openTeam === team.team_abbr}
                   onToggle={() => setOpenTeam((current) => (current === team.team_abbr ? null : team.team_abbr))}
                 />
@@ -205,7 +235,21 @@ function ModeButton({ pressed, onClick, edge, children }: { pressed: boolean; on
   );
 }
 
-function SummaryCard({ label, team, mode }: { label: string; team: TeamRow | null; mode: BoardMode }) {
+function LeagueButton({ pressed, onClick, edge, children }: { pressed: boolean; onClick: () => void; edge: "left" | "right"; children: string }) {
+  const shape = edge === "left" ? "rounded-l-full" : "rounded-r-full";
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={`min-h-[40px] px-4 text-xs font-medium ${shape} ${pressed ? "bg-white text-zinc-950" : "bg-zinc-900 text-zinc-400"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SummaryCard({ label, team, mode, league }: { label: string; team: TeamRow | null; mode: BoardMode; league: League }) {
   const roi = team ? roiOf(team, mode) : null;
   return (
     <article className="min-w-[220px] shrink-0 snap-start rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 sm:min-w-0">
@@ -213,7 +257,7 @@ function SummaryCard({ label, team, mode }: { label: string; team: TeamRow | nul
       {team ? (
         <>
           <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-white">
-            <span className="h-3.5 w-[3px] rounded-full" style={{ backgroundColor: teamColor(team.team_abbr) }} aria-hidden="true" />
+            <span className="h-3.5 w-[3px] rounded-full" style={{ backgroundColor: teamColor(team.team_abbr, league) }} aria-hidden="true" />
             {team.team_abbr}
           </p>
           <p className="mt-1 text-xs tabular-nums text-zinc-400">
@@ -231,12 +275,14 @@ function TeamTableRow({
   team,
   rank,
   mode,
+  league,
   open,
   onToggle,
 }: {
   team: TeamRow;
   rank: number;
   mode: BoardMode;
+  league: League;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -261,13 +307,13 @@ function TeamTableRow({
         <td className={`${cellPad} tabular-nums text-zinc-500`}>{rank}</td>
         <td className={cellPad}>
           <span className="flex items-center gap-1.5 sm:gap-2">
-            <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(team.team_abbr) }} aria-hidden="true" />
+            <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(team.team_abbr, league) }} aria-hidden="true" />
             <span className="font-medium text-white">{team.team_abbr}</span>
             {tag ? <span className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-medium tracking-wide sm:px-1.5 sm:text-[10px] ${tag.className}`}>{tag.label}</span> : null}
           </span>
         </td>
         <td className={`${cellPad} hidden text-right tabular-nums text-zinc-300 md:table-cell`}>{formatWinLoss(team)}</td>
-        <td className={`${cellPad} hidden text-right tabular-nums text-zinc-400 md:table-cell`}>{formatForm(team)}</td>
+        <td className={`${cellPad} hidden text-right tabular-nums text-zinc-400 md:table-cell`}>{league === "nfl" ? team.streak || "—" : formatForm(team)}</td>
         <td className={`${cellPad} text-right tabular-nums text-zinc-300`}>{formatRecord(team)}</td>
         <td className={`${cellPad} hidden text-right tabular-nums text-zinc-400 md:table-cell`}>{formatCover(team.ats_win_pct)}</td>
         <td className={`${cellPad} hidden text-right tabular-nums text-zinc-300 md:table-cell`}>{formatSigned(team.ats_margin, 1)}</td>
@@ -279,8 +325,8 @@ function TeamTableRow({
           <td colSpan={9} className="px-3 py-3 sm:px-4">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4" data-testid={`team-detail-${team.team_abbr}`}>
               <Detail label="Team" value={team.team_name} />
-              <Detail label="W–L" value={formatWinLoss(team)} />
-              <Detail label="L10" value={team.l10_wins === null || team.l10_losses === null ? "—" : `${team.l10_wins}-${team.l10_losses}`} />
+              <Detail label={league === "nfl" && (team.ties ?? 0) > 0 ? "W–L–T" : "W–L"} value={formatWinLoss(team)} />
+              {league === "nfl" ? null : <Detail label="L10" value={team.l10_wins === null || team.l10_losses === null ? "—" : `${team.l10_wins}-${team.l10_losses}`} />}
               <Detail label="Streak" value={team.streak || "—"} />
               <Detail label="Point diff" value={formatSigned(team.point_diff, 1)} />
               <Detail label="Cover %" value={formatCover(team.ats_win_pct)} />

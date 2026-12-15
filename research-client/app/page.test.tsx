@@ -71,11 +71,46 @@ describe("ATS leaderboard", () => {
     expect(faded[1]).toHaveTextContent("+10.6%");
     expect(faded[4]).toHaveTextContent("MIN");
 
-    fireEvent.click(screen.getByRole("button", { name: /Team/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Team/ }));
     const alpha = screen.getAllByRole("row");
     expect(alpha[1]).toHaveTextContent("CLE");
     expect(alpha[2]).toHaveTextContent("MIN");
     expect(alpha[3]).toHaveTextContent("PHX");
     expect(alpha[4]).toHaveTextContent("SAC");
+  });
+
+  it("switches to the 2026 NFL season and shows ties instead of L10", async () => {
+    const nfl: TeamStatePayload = {
+      updated_at: "2026-12-15T10:04:00+00:00",
+      teams: [
+        team({
+          team_abbr: "SF",
+          team_name: "San Francisco 49ers",
+          wins: 10,
+          losses: 3,
+          ties: 1,
+          streak: "W3",
+          l10_wins: null,
+          l10_losses: null,
+          state_tag: "SURGING",
+          ats_wins: 10,
+          ats_losses: 3,
+          ats_pushes: 0,
+          ats_roi_pct: 24.5,
+          fade_roi_pct: -33.6,
+        }),
+      ],
+    };
+    const load = (league: "nba" | "nfl") => Promise.resolve(league === "nfl" ? nfl : BOARD);
+    render(<AtsBoard load={load} />);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("NBA ATS Profitability · 2026–27");
+
+    fireEvent.click(screen.getByRole("button", { name: "NFL" }));
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("NFL ATS Profitability · 2026");
+    expect(screen.getByText("2026 NFL Season")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Streak/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /L10/ })).not.toBeInTheDocument();
+    expect(screen.getByText("10-3-1")).toBeInTheDocument();
+    expect(screen.getAllByText("SF").length).toBeGreaterThan(0);
   });
 });

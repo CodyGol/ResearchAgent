@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { nbaBackendUrl } from "@/lib/nbaGameProxy";
 
-export async function GET() {
+export async function GET(request: Request) {
   const backend = nbaBackendUrl();
   if (!backend) {
     return NextResponse.json({ error: "Server configuration error: API_URL is missing." }, { status: 500 });
   }
+  const league = new URL(request.url).searchParams.get("league") === "nfl" ? "nfl" : "nba";
   try {
-    const response = await fetch(`${backend}/nba/team-state`, { cache: "no-store" });
+    const response = await fetch(`${backend}/${league}/team-state`, { cache: "no-store" });
     const text = await response.text();
     try {
       return NextResponse.json(JSON.parse(text), { status: response.status });
