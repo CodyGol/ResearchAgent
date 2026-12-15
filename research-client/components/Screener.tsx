@@ -12,16 +12,20 @@ import {
   isScreenerPayload,
   matchesRegime,
   regimeLabel,
+  viewedSplit,
+  type League,
+  type LocationFilter,
   type RegimeFilter,
   type ScreenerPayload,
   type ScreenerTeam,
 } from "@/lib/screener";
 
 const FILTERS: RegimeFilter[] = ["ALL", "SURGING", "COLD", "PAPER_TIGER", "TONIGHT"];
+const LOCATIONS: LocationFilter[] = ["ALL", "HOME", "AWAY"];
 type SortKey = "ticker" | "ats" | "roi" | "l10" | "regime" | "tonight";
 
-async function loadScreener(): Promise<ScreenerPayload> {
-  const response = await fetch("/api/screener", { cache: "no-store" });
+async function loadScreener(league: League): Promise<ScreenerPayload> {
+  const response = await fetch(`/api/screener?league=${league}`, { cache: "no-store" });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok || !isScreenerPayload(body)) {
     const message = body && typeof body === "object" && "error" in body ? String((body as { error: unknown }).error) : "Screener request failed";
@@ -30,18 +34,30 @@ async function loadScreener(): Promise<ScreenerPayload> {
   return body;
 }
 
-export function Screener({ load = loadScreener }: { load?: () => Promise<ScreenerPayload> }) {
+export function Screener({
+  initialLeague = "nba",
+  load = loadScreener,
+}: {
+  initialLeague?: League;
+  load?: (league: League) => Promise<ScreenerPayload>;
+}) {
   const router = useRouter();
+  const [league, setLeague] = useState<League>(initialLeague);
   const [payload, setPayload] = useState<ScreenerPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [regime, setRegime] = useState<RegimeFilter>("ALL");
+  const [split, setSplit] = useState<LocationFilter>("ALL");
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("roi");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   useEffect(() => {
+    setLeague(initialLeague);
+  }, [initialLeague]);
+
+  useEffect(() => {
     let cancelled = false;
-    load()
+    load(league)
       .then((board) => {
         if (cancelled) return;
         setPayload(board);
@@ -53,13 +69,13 @@ export function Screener({ load = loadScreener }: { load?: () => Promise<Screene
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [load, league]);
 
   const teams = useMemo(() => {
     const needle = query.trim().toUpperCase();
     const rows = (payload?.teams ?? []).filter((team) => matchesRegime(team, regime) && (!needle || team.team_abbr.includes(needle) || team.team_name.toUpperCase().includes(needle)));
-    return [...rows].sort((a, b) => compareTeams(a, b, sortKey, sortDir));
-  }, [payload, regime, query, sortKey, sortDir]);
+    return [...rows].sort((a, b) => compareTeams(a, b, sortKey, sortDir, split));
+  }, [payload, regime, query, sortKey, sortDir, split]);
 
   function chooseSort(key: SortKey) {
     if (key === sortKey) {
@@ -76,12 +92,45 @@ export function Screener({ load = loadScreener }: { load?: () => Promise<Screene
         <div className="mx-auto flex max-w-6xl flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-sm font-semibold tracking-tight sm:text-base">NBA ATS Screener · 2026–27</h1>
-              <p className="text-[11px] text-[#8C96A8]">Flat -110 cumulative units</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-sm font-semibold tracking-tight sm:text-base">
+                  {league === "nfl" ? "NFL ATS Screener · 2026" : "NBA ATS Screener · 2026–27"}
+                </h1>
+                <div className="flex gap-1" role="group" aria-label="League">
+                  {(["nba", "nfl"] as const).map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-pressed={league === item}
+                      onClick={() => {
+                        setLeague(item);
+                        router.replace(item === "nfl" ? "/?league=nfl" : "/");
+                      }}
+                      className={`rounded-full border px-2.5 py-1 font-mono text-[10px] tracking-wide ${league === item ? "border-[#EEF1F6] bg-[#EEF1F6] text-[#0B0E11]" : "border-[#1F2630] bg-[#12161C] text-[#B9C1CE]"}`}
+                    >
+                      {item.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-[11px] text-[#8C96A8]">{league === "nfl" ? "2026 NFL Season" : "Flat -110 cumulative units"}</p>
             </div>
             <ProductNav current="ats" />
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex gap-1" role="group" aria-label="Location">
+              {LOCATIONS.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={split === item}
+                  onClick={() => setSplit(item)}
+                  className={`shrink-0 rounded-full border px-2.5 py-1 font-mono text-[10px] tracking-wide ${split === item ? "border-[#10B981] bg-[#10B981] text-[#0B0E11]" : "border-[#1F2630] bg-[#12161C] text-[#B9C1CE]"}`}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
             <div className="flex gap-1 overflow-x-auto" role="group" aria-label="Regime">
               {FILTERS.map((item) => (
                 <button
@@ -121,22 +170,24 @@ export function Screener({ load = loadScreener }: { load?: () => Promise<Screene
               </tr>
             </thead>
             <tbody>
-              {teams.map((team) => (
+              {teams.map((team) => {
+                const view = viewedSplit(team, split);
+                return (
                 <tr
                   key={team.team_abbr}
                   className="cursor-pointer border-t border-[#1F2630] bg-[#12161C] hover:bg-[#1F2630]"
-                  onClick={() => router.push(`/team/${team.team_abbr}`)}
+                  onClick={() => router.push(teamHref(team.team_abbr, league))}
                 >
                   <td className="px-2 py-1.5">
-                    <Link href={`/team/${team.team_abbr}`} className="font-mono font-semibold text-white" onClick={(event) => event.stopPropagation()}>
+                    <Link href={teamHref(team.team_abbr, league)} className="font-mono font-semibold text-white" onClick={(event) => event.stopPropagation()}>
                       {team.team_abbr}
                     </Link>
                   </td>
                   <td className="px-2 py-1">
-                    <Sparkline series={team.series} />
+                    <Sparkline series={view.series} />
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono tabular-nums text-[#B9C1CE]">{formatRecord(team.ats_wins, team.ats_losses, team.ats_pushes ?? 0)}</td>
-                  <td className={`px-2 py-1.5 text-right font-mono tabular-nums ${tone(team.ats_roi_pct)}`}>{formatSigned(team.ats_roi_pct, 1)}%</td>
+                  <td className="px-2 py-1.5 text-right font-mono tabular-nums text-[#B9C1CE]">{formatRecord(view.wins, view.losses, view.pushes)}</td>
+                  <td className={`px-2 py-1.5 text-right font-mono tabular-nums ${tone(view.roi)}`}>{formatSigned(view.roi, 1)}%</td>
                   <td className="px-2 py-1.5 text-right font-mono tabular-nums text-[#B9C1CE]">{formatRecord(team.l10_wins, team.l10_losses)}</td>
                   <td className="px-2 py-1.5 text-right">
                     <Regime tag={team.state_tag} />
@@ -145,7 +196,8 @@ export function Screener({ load = loadScreener }: { load?: () => Promise<Screene
                     <Tonight team={team} />
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -203,16 +255,22 @@ function tone(value: number | null): string {
   return value > 0 ? "text-[#10B981]" : "text-[#EF4444]";
 }
 
-function compareTeams(a: ScreenerTeam, b: ScreenerTeam, key: SortKey, dir: "asc" | "desc"): number {
+function teamHref(abbr: string, league: League): string {
+  return league === "nfl" ? `/team/${abbr}?league=nfl` : `/team/${abbr}`;
+}
+
+function compareTeams(a: ScreenerTeam, b: ScreenerTeam, key: SortKey, dir: "asc" | "desc", split: LocationFilter): number {
   const factor = dir === "asc" ? 1 : -1;
   const number = (left: number | null, right: number | null) => factor * ((left ?? -Infinity) - (right ?? -Infinity));
+  const leftView = viewedSplit(a, split);
+  const rightView = viewedSplit(b, split);
   if (key === "ticker" || key === "regime") {
     const left = key === "ticker" ? a.team_abbr : regimeLabel(a.state_tag);
     const right = key === "ticker" ? b.team_abbr : regimeLabel(b.state_tag);
     return factor * left.localeCompare(right);
   }
-  if (key === "ats") return number(a.ats_wins, b.ats_wins);
+  if (key === "ats") return number(leftView.wins, rightView.wins);
   if (key === "l10") return number(a.l10_wins, b.l10_wins);
   if (key === "tonight") return number(a.tonight_spread, b.tonight_spread);
-  return number(a.ats_roi_pct, b.ats_roi_pct);
+  return number(leftView.roi, rightView.roi);
 }

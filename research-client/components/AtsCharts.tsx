@@ -39,7 +39,7 @@ function GameTip({ active, payload }: { active?: boolean; payload?: Array<{ payl
   return (
     <div className="rounded-md border border-[#1F2630] bg-[#12161C] px-3 py-2 font-mono text-[11px] leading-5 text-[#EEF1F6]">
       <p>{formatTipDate(game.date)}</p>
-      <p>{game.home === false ? "@" : "vs"} {game.opponent}</p>
+      <p>{game.location === "AWAY" ? "@" : "vs"} {game.opponent}</p>
       <p>Spread {formatSigned(game.spread, 1)}</p>
       <p>Final {score}</p>
       <p className={game.result === "COVERED" ? "text-[#10B981]" : game.result === "MISSED" ? "text-[#EF4444]" : "text-[#8C96A8]"}>{game.result}</p>

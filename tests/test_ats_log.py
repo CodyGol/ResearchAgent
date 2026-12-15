@@ -1,6 +1,6 @@
 """ATS game-log parsing. No network."""
 
-from services.nba.ats_log import attach_scores, parse_ats_results
+from services.nba.ats_log import _split, attach_scores, parse_ats_results
 
 HTML = """
 <table class="tr-table datatable">
@@ -32,15 +32,41 @@ HTML = """
 <td>W by 10</td>
 <td>+6.5</td>
 </tr>
+<tr>
+<td data-sort="1791237600">10/05</td>
+<td>Home</td>
+<td>Boston</td>
+<td>1</td>
+<td>-2.5</td>
+<td>W by 8</td>
+<td>+5.5</td>
+</tr>
+<tr>
+<td data-sort="1792886400">10/24</td>
+<td>Neutral</td>
+<td>San Antonio</td>
+<td>4</td>
+<td>-1.5</td>
+<td>L by 4</td>
+<td>-2.5</td>
+</tr>
 </table>
 """
 
 
 def test_log_grades_the_2026_27_games_and_drops_the_prior_season() -> None:
     games = parse_ats_results(HTML)
-    assert [game["opponent"] for game in games] == ["HOU", "IND"]
+    assert [game["opponent"] for game in games] == ["HOU", "IND", "SAS"]
     assert games[0]["date"] == "2026-10-21"
+    assert games[0]["location"] == "AWAY"
     assert games[0]["home"] is False
+    assert games[1]["location"] == "HOME"
+    assert games[2]["location"] == "NEUTRAL"
+    assert games[2]["home"] is None
+    home = _split([game for game in games if game["location"] == "HOME"])
+    assert home.wins == 1 and home.losses == 0
+    assert home.units == round(100 / 110, 2)
+    assert home.roi_pct == 90.9
     assert games[0]["spread"] == 9.5
     assert games[0]["result"] == "MISSED"
     assert games[0]["units"] == -1.0

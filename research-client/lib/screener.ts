@@ -11,6 +11,10 @@ export type ScreenerTeam = {
   l10_wins: number | null;
   l10_losses: number | null;
   state_tag: string;
+  home_series: number[];
+  away_series: number[];
+  home_ats: AtsSplit;
+  away_ats: AtsSplit;
   tonight_opponent: string | null;
   tonight_spread: number | null;
   tonight_kalshi: number | null;
@@ -25,6 +29,7 @@ export type ScreenerPayload = {
 export type AtsGame = {
   date: string;
   opponent: string;
+  location: "HOME" | "AWAY" | "NEUTRAL";
   home: boolean | null;
   spread: number | null;
   team_score: number | null;
@@ -35,7 +40,16 @@ export type AtsGame = {
   cumulative: number;
 };
 
-export type AtsSplit = { wins: number; losses: number; pushes: number };
+export type AtsSplit = {
+  wins: number;
+  losses: number;
+  pushes: number;
+  roi_pct: number | null;
+  units: number | null;
+};
+
+export type LocationFilter = "ALL" | "HOME" | "AWAY";
+export type League = "nba" | "nfl";
 
 export type TeamHistory = {
   team_abbr: string;
@@ -84,6 +98,39 @@ export function formatRecord(wins: number | null, losses: number | null, pushes 
 
 export function formatSplit(split: AtsSplit): string {
   return split.pushes > 0 ? `${split.wins}-${split.losses}-${split.pushes}` : `${split.wins}-${split.losses}`;
+}
+
+export function formatAtsLine(split: AtsSplit): string {
+  const roi = split.roi_pct === null || Number.isNaN(split.roi_pct) ? "—" : `${formatSigned(split.roi_pct, 1)}%`;
+  return `${formatSplit(split)} · ${roi}`;
+}
+
+export function withCumulative(games: AtsGame[]): AtsGame[] {
+  let running = 0;
+  return games.map((game) => {
+    running += game.units;
+    return { ...game, cumulative: Math.round(running * 100) / 100 };
+  });
+}
+
+export function viewedSplit(team: ScreenerTeam, split: LocationFilter): { series: number[]; wins: number | null; losses: number | null; pushes: number; roi: number | null } {
+  if (split === "HOME" || split === "AWAY") {
+    const record = split === "HOME" ? team.home_ats : team.away_ats;
+    return {
+      series: split === "HOME" ? team.home_series : team.away_series,
+      wins: record.wins,
+      losses: record.losses,
+      pushes: record.pushes,
+      roi: record.roi_pct,
+    };
+  }
+  return {
+    series: team.series,
+    wins: team.ats_wins,
+    losses: team.ats_losses,
+    pushes: team.ats_pushes ?? 0,
+    roi: team.ats_roi_pct,
+  };
 }
 
 export function formatCents(price: number | null): string | null {

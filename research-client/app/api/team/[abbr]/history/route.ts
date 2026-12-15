@@ -5,15 +5,16 @@ import { nbaBackendUrl } from "@/lib/nbaGameProxy";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-export async function GET(_request: Request, context: { params: Promise<{ abbr: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ abbr: string }> }) {
   const backend = nbaBackendUrl();
   const { abbr } = await context.params;
+  const league = new URL(request.url).searchParams.get("league") === "nfl" ? "nfl" : "nba";
   if (!backend) {
     console.error("team history proxy: API_URL is missing");
     return NextResponse.json({ error: "Server configuration error: API_URL is missing." }, { status: 500, headers: NO_STORE });
   }
   try {
-    const response = await fetch(`${backend}/nba/team/${encodeURIComponent(abbr)}/history`, { cache: "no-store" });
+    const response = await fetch(`${backend}/${league}/team/${encodeURIComponent(abbr)}/history`, { cache: "no-store" });
     const text = await response.text();
     if (!response.ok) {
       console.error(`team history proxy: ${response.status} ${text.slice(0, 500)}`);
