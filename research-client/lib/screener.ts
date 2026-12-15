@@ -1,0 +1,104 @@
+/** NBA ATS screener and the team ticker. Numbers come from the history and screener reads. */
+
+export type ScreenerTeam = {
+  team_abbr: string;
+  team_name: string;
+  series: number[];
+  ats_wins: number | null;
+  ats_losses: number | null;
+  ats_pushes: number | null;
+  ats_roi_pct: number | null;
+  l10_wins: number | null;
+  l10_losses: number | null;
+  state_tag: string;
+  tonight_opponent: string | null;
+  tonight_spread: number | null;
+  tonight_kalshi: number | null;
+  tonight_home: boolean | null;
+};
+
+export type ScreenerPayload = {
+  updated_at: string | null;
+  teams: ScreenerTeam[];
+};
+
+export type AtsGame = {
+  date: string;
+  opponent: string;
+  home: boolean | null;
+  spread: number | null;
+  team_score: number | null;
+  opp_score: number | null;
+  result: string;
+  ats_margin: number | null;
+  units: number;
+  cumulative: number;
+};
+
+export type AtsSplit = { wins: number; losses: number; pushes: number };
+
+export type TeamHistory = {
+  team_abbr: string;
+  team_name: string;
+  ats_roi_pct: number | null;
+  cumulative_units: number | null;
+  state_tag: string;
+  next_game: { opponent: string; spread: number | null; kalshi: number | null; home: boolean | null } | null;
+  season_ats: AtsSplit;
+  l10: AtsSplit;
+  home_ats: AtsSplit;
+  away_ats: AtsSplit;
+  fav_ats: AtsSplit;
+  dog_ats: AtsSplit;
+  avg_margin: number | null;
+  games: AtsGame[];
+};
+
+export type RegimeFilter = "ALL" | "SURGING" | "COLD" | "PAPER_TIGER" | "TONIGHT";
+
+export function isScreenerPayload(value: unknown): value is ScreenerPayload {
+  return Boolean(value && typeof value === "object" && Array.isArray((value as { teams?: unknown }).teams));
+}
+
+export function isTeamHistory(value: unknown): value is TeamHistory {
+  return Boolean(value && typeof value === "object" && Array.isArray((value as { games?: unknown }).games));
+}
+
+export function matchesRegime(team: ScreenerTeam, regime: RegimeFilter): boolean {
+  if (regime === "ALL") return true;
+  if (regime === "TONIGHT") return Boolean(team.tonight_opponent);
+  if (regime === "COLD") return team.state_tag === "SLUMPING";
+  return team.state_tag === regime;
+}
+
+export function formatSigned(value: number | null, digits: number): string {
+  if (value === null || Number.isNaN(value)) return "—";
+  const text = value.toFixed(digits);
+  return value > 0 ? `+${text}` : text;
+}
+
+export function formatRecord(wins: number | null, losses: number | null, pushes = 0): string {
+  if (wins === null || losses === null) return "—";
+  return pushes > 0 ? `${wins}-${losses}-${pushes}` : `${wins}-${losses}`;
+}
+
+export function formatSplit(split: AtsSplit): string {
+  return split.pushes > 0 ? `${split.wins}-${split.losses}-${split.pushes}` : `${split.wins}-${split.losses}`;
+}
+
+export function formatCents(price: number | null): string | null {
+  if (price === null || Number.isNaN(price)) return null;
+  return `${Math.round(price * 100)}¢`;
+}
+
+export function formatTipDate(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day) return iso;
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+export function regimeLabel(tag: string): string {
+  if (tag === "SLUMPING") return "COLD";
+  if (tag === "PAPER_TIGER") return "PAPER TIGER";
+  return tag;
+}
