@@ -9,6 +9,8 @@ from services.nba.radar import (
     _board_sort,
     _event_game,
     _frozen_line,
+    _game_write_row,
+    _snapshot_row,
     _spread_from_odds,
     _summary_stats,
     secret_matches,
@@ -149,7 +151,15 @@ def test_event_game_maps_espn_status_teams_clock_and_spread() -> None:
             {
                 "competitors": [
                     {"homeAway": "home", "score": "0", "team": {"abbreviation": "bos"}},
-                    {"homeAway": "away", "score": "", "team": {"abbreviation": "wsh"}},
+                    {
+                        "homeAway": "away",
+                        "score": "",
+                        "team": {"abbreviation": "wsh"},
+                        "statistics": [
+                            {"name": "fieldGoalsMade-fieldGoalsAttempted", "displayValue": "14-32"},
+                            {"name": "freeThrowsMade-freeThrowsAttempted", "displayValue": "8-10"},
+                        ],
+                    },
                 ],
                 "odds": [
                     {
@@ -180,6 +190,9 @@ def test_event_game_maps_espn_status_teams_clock_and_spread() -> None:
     assert scheduled["awayTeam"]["teamTricode"] == "WSH"
     assert scheduled["homeTeam"]["score"] == 0
     assert scheduled["spreadLine"] == ("BOS", -7.5)
+    assert scheduled["awayFg"] == "14-32"
+    assert scheduled["awayFt"] == "8-10"
+    assert scheduled["homeFg"] == ""
     assert _event_game(live)["gameStatus"] == 2
     assert _event_game(live)["gameClock"] == "7:51"
     assert _event_game(live)["period"] == 1
@@ -192,6 +205,8 @@ def test_summary_stats_and_a_failed_summary_keep_the_scoreboard_clock() -> None:
         {
             "homeAway": "away",
             "statistics": [
+                {"name": "fieldGoalsMade-fieldGoalsAttempted", "displayValue": "14-32"},
+                {"name": "freeThrowsMade-freeThrowsAttempted", "displayValue": "8-10"},
                 {"name": "threePointFieldGoalsMade-threePointFieldGoalsAttempted", "displayValue": "8-14"},
                 {"name": "threePointFieldGoalPct", "displayValue": "57.1"},
                 {"name": "turnovers", "displayValue": "6"},
@@ -216,6 +231,8 @@ def test_summary_stats_and_a_failed_summary_keep_the_scoreboard_clock() -> None:
         "home_3pt": "",
         "away_to": 0,
         "home_to": 0,
+        "home_fg": "9-20",
+        "home_ft": "1-2",
     }
 
     summary = _summary_stats(teams)
@@ -223,6 +240,10 @@ def test_summary_stats_and_a_failed_summary_keep_the_scoreboard_clock() -> None:
     applied = _apply_summary(row, summary)
     assert applied["away_3pt"] == "8/14 (57%)"
     assert applied["home_3pt"] == "3/17 (18%)"
+    assert applied["away_fg"] == "14-32"
+    assert applied["away_ft"] == "8-10"
+    assert applied["home_fg"] == "9-20"
+    assert applied["home_ft"] == "1-2"
     assert applied["away_to"] == 6
     assert applied["clock"] == "5:42"
     assert applied["away_score"] == 40
@@ -268,6 +289,54 @@ def test_board_sort_pins_alerts_then_live_then_scheduled_then_final() -> None:
     )
 
     assert [game.game_id for game in ordered] == ["alert", "live", "scheduled", "final"]
+
+
+def test_open_ask_locks_pregame_and_the_snapshot_keeps_it() -> None:
+    quote = {
+        "kalshi_home_ask": 64,
+        "kalshi_away_ask": 37,
+        "kalshi_home_bid": 60,
+        "kalshi_volume": 30,
+        "kalshi_open_interest": 150,
+    }
+    moment = datetime(2026, 12, 15, 23, 0, tzinfo=timezone.utc)
+    first = _game_write_row({"game_id": "1", "game_status": 1, "away_fg": "", "home_fg": "14-32"}, quote, None)
+    assert first["kalshi_open_home_ask"] == 64
+    assert first["kalshi_open_away_ask"] == 37
+    assert first["kalshi_open_interest"] == 150
+    assert first["home_fg"] == "14-32"
+    assert "away_fg" not in first
+
+    saved = {"kalshi_open_home_ask": 64, "kalshi_open_away_ask": 37}
+    moved = {"kalshi_home_ask": 80, "kalshi_away_ask": 20, "kalshi_open_interest": None}
+    second = _game_write_row({"game_id": "1", "game_status": 1, "home_fg": "14-32"}, moved, saved)
+    assert second["kalshi_open_home_ask"] == 64
+    assert second["kalshi_open_away_ask"] == 37
+    assert "kalshi_open_interest" not in second
+
+    live = _game_write_row({"game_id": "1", "game_status": 2}, quote, None)
+    assert "kalshi_open_home_ask" not in live
+    kept = _game_write_row({"game_id": "1", "game_status": 2}, quote, saved)
+    assert kept["kalshi_open_home_ask"] == 64
+
+    snap = _snapshot_row(
+        {"game_id": "1", "away_score": 10, "home_score": 12, "period": 1, "clock": "8:00", "game_status": 2, "away_fg": "14-32", "home_ft": "8-10"},
+        moment,
+        quote,
+        saved,
+    )
+    assert snap["kalshi_open_home_ask"] == 64
+    assert snap["kalshi_open_away_ask"] == 37
+    assert snap["kalshi_open_interest"] == 150
+    assert snap["kalshi_home_ask"] == 64
+    assert snap["away_fg"] == "14-32"
+    assert snap["home_ft"] == "8-10"
+    assert "kalshi_open_interest" not in _snapshot_row(
+        {"game_id": "1", "away_score": 0, "home_score": 0, "period": 0, "clock": "", "game_status": 2},
+        moment,
+        {"kalshi_home_ask": 64, "kalshi_open_interest": None},
+        None,
+    )
 
 
 def test_buy_low_skips_a_paper_tiger_or_a_slump() -> None:

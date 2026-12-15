@@ -45,6 +45,7 @@ class SideQuote:
     yes_ask: int | None
     last_price: int | None
     volume: int | None
+    open_interest: int | None
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,11 @@ class GameBook:
         away_side = self.sides.get(canonical_tricode(away))
         home_side = self.sides.get(canonical_tricode(home))
         volumes = [side.volume for side in (away_side, home_side) if side is not None and side.volume is not None]
+        interest = [
+            side.open_interest
+            for side in (away_side, home_side)
+            if side is not None and side.open_interest is not None
+        ]
         return {
             "kalshi_away_ticker": None if away_side is None else away_side.ticker,
             "kalshi_away_bid": None if away_side is None else away_side.yes_bid,
@@ -66,6 +72,7 @@ class GameBook:
             "kalshi_home_bid": None if home_side is None else home_side.yes_bid,
             "kalshi_home_ask": None if home_side is None else home_side.yes_ask,
             "kalshi_volume": None if not volumes else sum(volumes),
+            "kalshi_open_interest": None if not interest else sum(interest),
         }
 
 
@@ -145,7 +152,8 @@ def _side_quote(market: object) -> SideQuote | None:
         yes_bid=_cents(market.get("yes_bid"), market.get("yes_bid_dollars")),
         yes_ask=_cents(market.get("yes_ask"), market.get("yes_ask_dollars")),
         last_price=_cents(market.get("last_price"), market.get("last_price_dollars")),
-        volume=_volume(market.get("volume"), market.get("volume_fp")),
+        volume=_contracts(market.get("volume_fp"), market.get("volume")),
+        open_interest=_contracts(market.get("open_interest_fp"), market.get("open_interest")),
     )
 
 
@@ -168,12 +176,18 @@ def _in_cents(value: object) -> int | None:
     return int(round(number))
 
 
-def _volume(raw: object, fractional: object) -> int | None:
-    whole = _number(raw)
-    if whole is not None and whole >= 0:
-        return int(round(whole))
-    number = _number(fractional)
-    if number is None or number < 0:
+def _contracts(fractional: object, raw: object) -> int | None:
+    """Fixed-point string first, then the legacy number. Missing or unparseable is None."""
+
+    parsed = _count(fractional)
+    if parsed is not None:
+        return parsed
+    return _count(raw)
+
+
+def _count(value: object) -> int | None:
+    number = _number(value)
+    if number is None or number < 0 or number != number or number in {float("inf"), float("-inf")}:
         return None
     return int(round(number))
 

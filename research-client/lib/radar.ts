@@ -52,6 +52,9 @@ export type RadarGame = {
   kalshi_home_ask?: number | null;
   kalshi_away_bid?: number | null;
   kalshi_away_ask?: number | null;
+  kalshi_open_interest?: number | null;
+  kalshi_open_home_ask?: number | null;
+  kalshi_open_away_ask?: number | null;
   alerts: RadarAlert[];
 };
 

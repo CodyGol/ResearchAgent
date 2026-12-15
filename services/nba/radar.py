@@ -56,7 +56,19 @@ KALSHI_KEYS = (
     "kalshi_away_ask",
     "kalshi_volume",
 )
+ENRICHMENT_KEYS = (
+    "kalshi_open_interest",
+    "kalshi_open_home_ask",
+    "kalshi_open_away_ask",
+    "away_fg",
+    "home_fg",
+    "away_ft",
+    "home_ft",
+)
+SHOOTING_KEYS = ("away_fg", "home_fg", "away_ft", "home_ft")
 THREE_STAT = "threePointFieldGoalsMade-threePointFieldGoalsAttempted"
+FG_STAT = "fieldGoalsMade-fieldGoalsAttempted"
+FT_STAT = "freeThrowsMade-freeThrowsAttempted"
 THREE_PCT_STAT = "threePointFieldGoalPct"
 TURNOVER_STAT = "turnovers"
 
@@ -168,6 +180,9 @@ class RadarGameOut(BaseModel):
     kalshi_home_ask: int | None = None
     kalshi_away_bid: int | None = None
     kalshi_away_ask: int | None = None
+    kalshi_open_interest: int | None = None
+    kalshi_open_home_ask: int | None = None
+    kalshi_open_away_ask: int | None = None
     alerts: list[RadarAlertOut]
 
 
@@ -314,7 +329,7 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
         for game, row in zip(slate, rows, strict=True)
     }
     if not live:
-        _write_games([_with_quote(row, quotes.get(row["game_id"]) or {}) for row in rows], keep_ids)
+        _write_games([_game_write_row(row, quotes.get(row["game_id"]) or {}, saved.get(row["game_id"])) for row in rows], keep_ids)
         return {"status": "idle", "live_games": 0, "alerts_created": 0}
 
     _write_games(rows, keep_ids)
@@ -336,7 +351,7 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
             current["current_run_text"] = ""
             enriched.append(current)
             continue
-        _insert_snapshot(current, moment, quotes.get(game_id) or {})
+        _insert_snapshot(current, moment, quotes.get(game_id) or {}, saved.get(game_id))
         baseline = pick_run_baseline(_recent_snapshots(game_id), moment)
         assessment = (
             scoring_run(
@@ -370,11 +385,14 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
                 continue
             if cooldown_blocks(_active_expiry(game_id, alert.rule_type, moment), moment):
                 continue
-            _insert_alert(game_id, alert.rule_type, alert.headline, alert.context_line, moment, current, quotes.get(game_id) or {})
+            _insert_alert(game_id, alert.rule_type, alert.headline, alert.context_line, moment, current, _alert_quote(quotes.get(game_id) or {}))
             alerts_created += 1
         enriched.append(current)
 
-    _write_games([_with_quote(row, quotes.get(row["game_id"]) or {}) for row in enriched], keep_ids)
+    _write_games(
+        [_game_write_row(row, quotes.get(row["game_id"]) or {}, saved.get(row["game_id"])) for row in enriched],
+        keep_ids,
+    )
     return {"status": "ok", "live_games": len(live), "alerts_created": alerts_created}
 
 
@@ -411,6 +429,9 @@ def load_board(now: datetime) -> RadarBoard:
                 kalshi_home_ask=_optional_int(game.get("kalshi_home_ask")),
                 kalshi_away_bid=_optional_int(game.get("kalshi_away_bid")),
                 kalshi_away_ask=_optional_int(game.get("kalshi_away_ask")),
+                kalshi_open_interest=_optional_int(game.get("kalshi_open_interest")),
+                kalshi_open_home_ask=_optional_int(game.get("kalshi_open_home_ask")),
+                kalshi_open_away_ask=_optional_int(game.get("kalshi_open_away_ask")),
                 away_state=_state_out(states, game.get("away_team")),
                 home_state=_state_out(states, game.get("home_team")),
                 alerts=[
@@ -498,6 +519,11 @@ def _event_game(event: Any) -> dict[str, Any] | None:
         if side not in {"home", "away"} or not abbreviation:
             continue
         teams[side] = {"teamTricode": abbreviation, "score": _int_score(competitor.get("score"))}
+        fg, ft = _shooting_from_block(competitor)
+        if fg:
+            teams[side]["fg"] = fg
+        if ft:
+            teams[side]["ft"] = ft
     if "home" not in teams or "away" not in teams:
         return None
     odds_list = competition.get("odds") or []
@@ -514,6 +540,10 @@ def _event_game(event: Any) -> dict[str, Any] | None:
         "gameDate": _slate_date(event.get("date") or competition.get("date")),
         "awayTeam": teams["away"],
         "homeTeam": teams["home"],
+        "awayFg": str(teams["away"].get("fg") or ""),
+        "homeFg": str(teams["home"].get("fg") or ""),
+        "awayFt": str(teams["away"].get("ft") or ""),
+        "homeFt": str(teams["home"].get("ft") or ""),
         "spreadLine": _spread_from_odds(odds),
     }
 
@@ -604,10 +634,15 @@ def _summary_stats(teams: list[Any]) -> dict[str, Any] | None:
         }
         three = _three_from_stat(statistics.get(THREE_STAT), statistics.get(THREE_PCT_STAT))
         turnovers = _turnover_from_stat(statistics.get(TURNOVER_STAT))
+        fg, ft = _shooting_pair(statistics)
         if three:
             parsed[f"{side}_3pt"] = three
         if turnovers is not None:
             parsed[f"{side}_to"] = turnovers
+        if fg:
+            parsed[f"{side}_fg"] = fg
+        if ft:
+            parsed[f"{side}_ft"] = ft
     if not parsed:
         return None
     return parsed
@@ -637,6 +672,10 @@ def _basic_row(
         "pregame_spread": spread,
         "away_3pt": str(prior_3.get("away_3pt") or ""),
         "home_3pt": str(prior_3.get("home_3pt") or ""),
+        "away_fg": _kept_shooting(prior_3, game, "away_fg", "awayFg"),
+        "home_fg": _kept_shooting(prior_3, game, "home_fg", "homeFg"),
+        "away_ft": _kept_shooting(prior_3, game, "away_ft", "awayFt"),
+        "home_ft": _kept_shooting(prior_3, game, "home_ft", "homeFt"),
         "away_to": int(prior_3.get("away_to") or 0),
         "home_to": int(prior_3.get("home_to") or 0),
         "current_run_text": "" if status != 2 else str(prior_3.get("current_run_text") or ""),
@@ -681,6 +720,9 @@ def _apply_summary(row: dict[str, Any], summary: dict[str, Any]) -> dict[str, An
         updated["away_to"] = int(summary["away_to"])
     if summary.get("home_to") is not None:
         updated["home_to"] = int(summary["home_to"])
+    for key in SHOOTING_KEYS:
+        if summary.get(key):
+            updated[key] = summary[key]
     return updated
 
 
@@ -718,19 +760,13 @@ def _int_score(value: Any) -> int:
         return 0
 
 
-def _insert_snapshot(row: dict[str, Any], moment: datetime, quote: dict[str, Any]) -> None:
-    _insert_tolerant(
-        "radar_snapshots",
-        {
-            "game_id": row["game_id"],
-            "away_score": row["away_score"],
-            "home_score": row["home_score"],
-            "period": row["period"],
-            "clock": row["clock"],
-            "captured_at": moment.isoformat(),
-            **quote,
-        },
-    )
+def _insert_snapshot(
+    row: dict[str, Any],
+    moment: datetime,
+    quote: dict[str, Any],
+    previous: dict[str, Any] | None,
+) -> None:
+    _insert_tolerant("radar_snapshots", _snapshot_row(row, moment, quote, previous))
 
 
 def _recent_snapshots(game_id: str) -> list[ScoreSnapshot]:
@@ -993,7 +1029,102 @@ def _kalshi_result(pending: Any) -> dict[tuple[Any, frozenset[str]], GameBook]:
 def _with_quote(row: dict[str, Any], quote: dict[str, Any]) -> dict[str, Any]:
     if not quote:
         return row
-    return {**row, **quote}
+    usable = {key: value for key, value in quote.items() if key != "kalshi_open_interest" or value is not None}
+    return {**row, **usable}
+
+
+def _alert_quote(quote: dict[str, Any]) -> dict[str, Any]:
+    """Alerts keep the live book. Opening asks and open interest stay on the game and the snapshot."""
+
+    return {key: quote[key] for key in KALSHI_KEYS if key in quote}
+
+
+def _game_write_row(row: dict[str, Any], quote: dict[str, Any], previous: dict[str, Any] | None) -> dict[str, Any]:
+    """Live book plus a pre-game ask that, once written, stays on the game row."""
+
+    priced = _with_quote(row, quote)
+    body = {key: value for key, value in priced.items() if key not in SHOOTING_KEYS}
+    body.update(_shooting_fields(priced))
+    body.update(_locked_open_asks(previous, quote, int(priced.get("game_status") or 0)))
+    return body
+
+
+def _snapshot_row(
+    row: dict[str, Any],
+    moment: datetime,
+    quote: dict[str, Any],
+    previous: dict[str, Any] | None,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "game_id": row["game_id"],
+        "away_score": row["away_score"],
+        "home_score": row["home_score"],
+        "period": row["period"],
+        "clock": row["clock"],
+        "captured_at": moment.isoformat(),
+        **_alert_quote(quote),
+    }
+    if quote.get("kalshi_open_interest") is not None:
+        payload["kalshi_open_interest"] = quote["kalshi_open_interest"]
+    payload.update(_locked_open_asks(previous, quote, int(row.get("game_status") or 0)))
+    payload.update(_shooting_fields(row))
+    return payload
+
+
+def _locked_open_asks(previous: dict[str, Any] | None, quote: dict[str, Any], status: int) -> dict[str, int]:
+    """Keep a saved pre-game ask. Fill one only while the game is still scheduled."""
+
+    locked: dict[str, int] = {}
+    saved = previous or {}
+    for side in ("home", "away"):
+        key = f"kalshi_open_{side}_ask"
+        already = _optional_int(saved.get(key))
+        if already is not None:
+            locked[key] = already
+            continue
+        if status != 1:
+            continue
+        ask = _optional_int(quote.get(f"kalshi_{side}_ask"))
+        if ask is not None:
+            locked[key] = ask
+    return locked
+
+
+def _shooting_fields(row: dict[str, Any]) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for key in SHOOTING_KEYS:
+        value = str(row.get(key) or "").strip()
+        if value:
+            found[key] = value
+    return found
+
+
+def _kept_shooting(previous: dict[str, Any], game: dict[str, Any], stored: str, slate: str) -> str:
+    saved = str(previous.get(stored) or "").strip()
+    if saved:
+        return saved
+    return str(game.get(slate) or "").strip()
+
+
+def _shooting_from_block(block: dict[str, Any]) -> tuple[str, str]:
+    statistics = {
+        str(item.get("name")): item
+        for item in (block.get("statistics") or [])
+        if isinstance(item, dict) and item.get("name")
+    }
+    return _shooting_pair(statistics)
+
+
+def _shooting_pair(statistics: dict[str, Any]) -> tuple[str, str]:
+    return _made_attempted(statistics.get(FG_STAT)), _made_attempted(statistics.get(FT_STAT))
+
+
+def _made_attempted(stat: Any) -> str:
+    display = str(stat.get("displayValue") or "") if isinstance(stat, dict) else ""
+    made, separator, attempted = display.partition("-")
+    if not separator or not made.isdigit() or not attempted.isdigit():
+        return ""
+    return display
 
 
 def _live_alerts(client: Any, now: datetime) -> list[dict[str, Any]]:
@@ -1009,7 +1140,7 @@ def _live_alerts(client: Any, now: datetime) -> list[dict[str, Any]]:
 
 
 def _insert_tolerant(table: str, row: dict[str, Any]) -> None:
-    """Write the row. Drop Kalshi columns, then receipt columns, if the migration is not applied yet."""
+    """Write the row. Drop new columns, then Kalshi columns, then receipt columns, if a migration is pending."""
 
     attempt = dict(row)
     dropped: list[str] = []
@@ -1020,7 +1151,12 @@ def _insert_tolerant(table: str, row: dict[str, Any]) -> None:
         except RadarStoreError as exc:
             if not _missing_receipt_columns(exc):
                 raise
-            if not dropped:
+            if "enrichment" not in dropped and any(key in attempt for key in ENRICHMENT_KEYS):
+                attempt = {key: value for key, value in attempt.items() if key not in ENRICHMENT_KEYS}
+                dropped.append("enrichment")
+                logger.warning("%s enrichment columns missing; wrote the row without them", table)
+                continue
+            if "kalshi" not in dropped and any(key in attempt for key in KALSHI_KEYS):
                 attempt = {key: value for key, value in attempt.items() if key not in KALSHI_KEYS}
                 dropped.append("kalshi")
                 logger.warning("%s kalshi columns missing; wrote the row without them", table)
@@ -1034,14 +1170,30 @@ def _insert_tolerant(table: str, row: dict[str, Any]) -> None:
 
 
 def _upsert_tolerant(client: Any, rows: list[dict[str, Any]]) -> None:
-    try:
-        _execute(client.table("radar_games").upsert(rows, on_conflict="game_id"))
-    except RadarStoreError as exc:
-        if not _missing_receipt_columns(exc):
+    attempt = rows
+    dropped: list[str] = []
+    while True:
+        try:
+            _execute(client.table("radar_games").upsert(attempt, on_conflict="game_id"))
+            return
+        except RadarStoreError as exc:
+            if not _missing_receipt_columns(exc):
+                raise
+            if "enrichment" not in dropped:
+                attempt = [_without(row, ENRICHMENT_KEYS) for row in rows]
+                dropped.append("enrichment")
+                logger.warning("radar game enrichment columns missing; wrote the slate without them")
+                continue
+            if "kalshi" not in dropped:
+                attempt = [_without(row, KALSHI_KEYS) for row in attempt]
+                dropped.append("kalshi")
+                logger.warning("radar game kalshi columns missing; wrote the slate without them")
+                continue
             raise
-        logger.warning("radar game kalshi columns missing; wrote the slate without them")
-        plain = [{key: value for key, value in row.items() if key not in KALSHI_KEYS} for row in rows]
-        _execute(client.table("radar_games").upsert(plain, on_conflict="game_id"))
+
+
+def _without(row: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
+    return {key: value for key, value in row.items() if key not in keys}
 
 
 def _slate_date(value: Any) -> str | None:
