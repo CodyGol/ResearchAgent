@@ -128,7 +128,7 @@ def signal_view(
         "pregame_spread": spread,
         "trigger_score": _trigger_score(rule, headline, team, away, home, trigger_away, trigger_home),
         "trigger_clock": format_trigger_clock(period, clock),
-        "current_score": "" if team_score is None or opp_score is None else f"{team} {team_score} – {opp_score}",
+        "current_score": None if team_score is None or opp_score is None else f"{team} {team_score} – {opp_score}",
         "game_status": status,
         "state_tag": None if not state else str(state.get("state_tag") or "") or None,
         "ats_roi_pct": None if not state else _float(state.get("ats_roi_pct")),

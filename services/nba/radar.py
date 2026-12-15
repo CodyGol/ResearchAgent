@@ -24,7 +24,7 @@ from services.nba.radar_rules import (
     pick_run_baseline,
     scoring_run,
 )
-from services.nba.radar_signals import receipt_stamp, signal_team, signal_view
+from services.nba.radar_signals import receipt_stamp, signal_view
 from services.nba.team_state import TeamStateFeedError, fetch_team_states, leaderboard_row, lookup_state, public_state
 from services.nfl.team_state import NflStateFeedError
 from services.nfl.team_state import fetch_team_states as fetch_nfl_team_states
@@ -168,7 +168,7 @@ class SignalOut(BaseModel):
     pregame_spread: float | None
     trigger_score: str
     trigger_clock: str
-    current_score: str
+    current_score: str | None
     game_status: int | None
     state_tag: str | None
     ats_roi_pct: float | None
@@ -775,41 +775,39 @@ def _insert_alert(
 
 
 def load_recent_signals(now: datetime) -> list[SignalOut]:
-    """Alerts from the last 48 hours, newest first. A final score stays after the live card expires."""
+    """Alerts from the last 48 hours, newest first. A missing game does not drop the receipt."""
 
     cutoff = (now - timedelta(hours=48)).isoformat()
     alerts = _alert_rows(cutoff)
     game_ids = [str(alert.get("game_id") or "") for alert in alerts if alert.get("game_id")]
-    games = _games_by_id(game_ids)
+    games = _optional_games(game_ids)
     states = _team_states()
     receipts: list[SignalOut] = []
     for alert in alerts:
+        team = str(alert.get("team_abbr") or "").strip()
+        if not team:
+            continue
         game_id = str(alert.get("game_id") or "")
         game = games.get(game_id)
-        latest = None if game is not None and int(game.get("game_status") or 0) == 3 else _latest_snapshot(game_id)
-        if alert.get("trigger_away_score") is None:
-            fired = _snapshot_at(game_id, str(alert.get("created_at") or ""))
-            if fired is not None:
-                alert = {**alert, "trigger_away_score": fired.get("away_score"), "trigger_home_score": fired.get("home_score"), "trigger_period": fired.get("period"), "trigger_clock": fired.get("clock")}
-        team = alert.get("team_abbr") or signal_team(str(alert.get("rule_type") or ""), str(alert.get("headline") or ""), alert.get("pregame_favorite"))
+        latest = None if game is not None and int(game.get("game_status") or 0) == 3 else _optional_snapshot(game_id)
         view = signal_view(alert, game, latest, lookup_state(states, team))
         receipts.append(SignalOut(**view))
     return receipts
 
 
 def _alert_rows(cutoff: str) -> list[dict[str, Any]]:
-    base = "id,game_id,rule_type,headline,context_line,created_at"
-    stamped = (
-        f"{base},team_abbr,opponent_abbr,pregame_favorite,pregame_spread,away_team,home_team,"
-        "trigger_away_score,trigger_home_score,trigger_period,trigger_clock"
+    """Last 48 hours by created_at. expires_at is the live-card cooldown, not this filter."""
+
+    columns = (
+        "id,game_id,rule_type,headline,context_line,created_at,team_abbr,opponent_abbr,"
+        "pregame_favorite,pregame_spread,away_team,home_team,trigger_away_score,trigger_home_score,"
+        "trigger_period,trigger_clock"
     )
     try:
-        return _rows(_alert_query(stamped, cutoff))
-    except RadarStoreError as exc:
-        if not _missing_receipt_columns(exc):
-            raise
-        logger.warning("radar alert receipt columns missing; reading the original alert rows")
-        return _rows(_alert_query(base, cutoff))
+        return _rows(_execute(_alert_query(columns, cutoff)))
+    except RadarStoreError:
+        logger.exception("radar alerts query failed for created_at >= %s", cutoff)
+        raise
 
 
 def _alert_query(columns: str, cutoff: str) -> Any:
@@ -821,6 +819,22 @@ def _alert_query(columns: str, cutoff: str) -> Any:
         .order("created_at", desc=True)
         .limit(25)
     )
+
+
+def _optional_games(game_ids: list[str]) -> dict[str, dict[str, Any]]:
+    try:
+        return _games_by_id(game_ids)
+    except RadarStoreError:
+        logger.exception("radar games enrich failed for %s", game_ids)
+        return {}
+
+
+def _optional_snapshot(game_id: str) -> dict[str, Any] | None:
+    try:
+        return _latest_snapshot(game_id)
+    except RadarStoreError:
+        logger.exception("radar snapshot enrich failed for game %s", game_id)
+        return None
 
 
 def _games_by_id(game_ids: list[str]) -> dict[str, dict[str, Any]]:
@@ -839,23 +853,6 @@ def _latest_snapshot(game_id: str) -> dict[str, Any] | None:
             .table("radar_snapshots")
             .select("away_score,home_score,period,clock,captured_at")
             .eq("game_id", game_id)
-            .order("captured_at", desc=True)
-            .limit(1)
-        )
-    )
-    return rows[0] if rows else None
-
-
-def _snapshot_at(game_id: str, created_at: str) -> dict[str, Any] | None:
-    if not game_id or not created_at:
-        return None
-    rows = _rows(
-        _execute(
-            _client()
-            .table("radar_snapshots")
-            .select("away_score,home_score,period,clock,captured_at")
-            .eq("game_id", game_id)
-            .lte("captured_at", created_at)
             .order("captured_at", desc=True)
             .limit(1)
         )

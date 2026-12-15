@@ -9,7 +9,7 @@ export type RadarSignal = {
   pregame_spread: number | null;
   trigger_score: string;
   trigger_clock: string;
-  current_score: string;
+  current_score: string | null;
   game_status: number | null;
   state_tag: string | null;
   ats_roi_pct: number | null;

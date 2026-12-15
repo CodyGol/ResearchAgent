@@ -78,6 +78,12 @@ def test_underdog_run_uses_the_flipped_number_and_the_last_snapshot() -> None:
     assert view["trigger_score"] == "12-2"
     assert view["trigger_clock"] == "Q2 5:42"
     assert view["current_score"] == "BOS 106 – 100"
+    alone = signal_view(alert, None, None, None)
+    assert alone["team_abbr"] == "BOS"
+    assert alone["pregame_spread"] == 7.5
+    assert alone["current_score"] is None
+    assert alone["game_status"] is None
+    assert alone["outcome"] is None
     assert view["game_status"] == 3
     assert view["outcome"] == "COVERED"
     assert outcome(100, 110, 7.5, 3) == "LOST"
