@@ -2,7 +2,17 @@
 
 from datetime import datetime, timedelta, timezone
 
-from services.nba.radar import RadarAlertOut, RadarGameOut, _board_sort, _frozen_line, _spread_line, secret_matches
+from services.nba.radar import (
+    RadarAlertOut,
+    RadarGameOut,
+    _apply_summary,
+    _board_sort,
+    _event_game,
+    _frozen_line,
+    _spread_from_odds,
+    _summary_stats,
+    secret_matches,
+)
 from services.nba.radar_rules import (
     BUY_LOW_FAV,
     SCORING_RUN,
@@ -111,33 +121,112 @@ def test_a_saved_pregame_line_is_not_replaced_once_the_game_is_live() -> None:
     assert _frozen_line(None, ("BOS", -7.5), status=2) == (None, None)
 
 
-def test_spread_line_reads_the_negative_side_of_the_regular_market() -> None:
-    board = {
-        "homeTeam": {"teamId": 1, "teamTricode": "BOS"},
-        "awayTeam": {"teamId": 2, "teamTricode": "TOR"},
+def test_spread_from_odds_uses_the_favorite_and_stores_a_negative_number() -> None:
+    home_fav = {
+        "spread": -7.5,
+        "details": "BOS -7.5",
+        "homeTeamOdds": {"favorite": True, "team": {"abbreviation": "BOS"}},
+        "awayTeamOdds": {"favorite": False, "team": {"abbreviation": "WSH"}},
     }
-    odds = {
-        "homeTeamId": "1",
-        "awayTeamId": "2",
-        "markets": [
+    away_fav = {
+        "spread": 8.5,
+        "details": "MIA -8.5",
+        "homeTeamOdds": {"favorite": False, "team": {"abbreviation": "CHI"}},
+        "awayTeamOdds": {"favorite": True, "team": {"abbreviation": "MIA"}},
+    }
+
+    assert _spread_from_odds(home_fav) == ("BOS", -7.5)
+    assert _spread_from_odds(away_fav) == ("MIA", -8.5)
+    assert _spread_from_odds({"spread": 0, "homeTeamOdds": {"favorite": True, "team": {"abbreviation": "BOS"}}}) is None
+    assert _spread_from_odds(None) is None
+
+
+def test_event_game_maps_espn_status_teams_clock_and_spread() -> None:
+    event = {
+        "id": "401910107",
+        "status": {"displayClock": "0:00", "period": 0, "type": {"state": "pre"}},
+        "competitions": [
             {
-                "name": "spread",
-                "group_name": "regular",
-                "books": [
+                "competitors": [
+                    {"homeAway": "home", "score": "0", "team": {"abbreviation": "bos"}},
+                    {"homeAway": "away", "score": "", "team": {"abbreviation": "wsh"}},
+                ],
+                "odds": [
                     {
-                        "name": "Caliente",
-                        "outcomes": [
-                            {"type": "home", "spread": "-7.5"},
-                            {"type": "away", "spread": "7.5"},
-                        ],
+                        "spread": -7.5,
+                        "homeTeamOdds": {"favorite": True, "team": {"abbreviation": "BOS"}},
+                        "awayTeamOdds": {"favorite": False, "team": {"abbreviation": "WSH"}},
                     }
                 ],
             }
         ],
     }
+    live = {
+        "id": "401910104",
+        "status": {"displayClock": "7:51", "period": 1, "type": {"state": "in"}},
+        "competitions": [
+            {
+                "competitors": [
+                    {"homeAway": "away", "score": "8", "team": {"abbreviation": "TOR"}},
+                    {"homeAway": "home", "score": "7", "team": {"abbreviation": "CHA"}},
+                ]
+            }
+        ],
+    }
 
-    assert _spread_line(odds, board) == ("BOS", -7.5)
-    assert _spread_line(odds, {**board, "homeTeam": {"teamId": 9, "teamTricode": "BOS"}}) is None
+    scheduled = _event_game(event)
+    assert scheduled is not None
+    assert scheduled["gameStatus"] == 1
+    assert scheduled["awayTeam"]["teamTricode"] == "WSH"
+    assert scheduled["homeTeam"]["score"] == 0
+    assert scheduled["spreadLine"] == ("BOS", -7.5)
+    assert _event_game(live)["gameStatus"] == 2
+    assert _event_game(live)["gameClock"] == "7:51"
+    assert _event_game(live)["period"] == 1
+    assert _event_game({**live, "status": {"type": {"state": "post"}, "period": 4, "displayClock": "0:00"}})["gameStatus"] == 3
+    assert _event_game({"id": "1", "status": {"type": {"state": "delayed"}}}) is None
+
+
+def test_summary_stats_and_a_failed_summary_keep_the_scoreboard_clock() -> None:
+    teams = [
+        {
+            "homeAway": "away",
+            "statistics": [
+                {"name": "threePointFieldGoalsMade-threePointFieldGoalsAttempted", "displayValue": "8-14"},
+                {"name": "threePointFieldGoalPct", "displayValue": "57.1"},
+                {"name": "turnovers", "displayValue": "6"},
+            ],
+        },
+        {
+            "homeAway": "home",
+            "statistics": [
+                {"name": "threePointFieldGoalsMade-threePointFieldGoalsAttempted", "displayValue": "3-17"},
+                {"name": "threePointFieldGoalPct", "displayValue": "17.6"},
+                {"name": "turnovers", "displayValue": "4"},
+            ],
+        },
+    ]
+    row = {
+        "away_score": 40,
+        "home_score": 28,
+        "period": 2,
+        "clock": "5:42",
+        "game_status": 2,
+        "away_3pt": "",
+        "home_3pt": "",
+        "away_to": 0,
+        "home_to": 0,
+    }
+
+    summary = _summary_stats(teams)
+    assert summary is not None
+    applied = _apply_summary(row, summary)
+    assert applied["away_3pt"] == "8/14 (57%)"
+    assert applied["home_3pt"] == "3/17 (18%)"
+    assert applied["away_to"] == 6
+    assert applied["clock"] == "5:42"
+    assert applied["away_score"] == 40
+    assert _summary_stats([]) is None
 
 
 def _game(game_id: str, status: int, alert: bool) -> RadarGameOut:

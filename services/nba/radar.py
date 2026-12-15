@@ -1,4 +1,7 @@
-"""NBA Live Radar. One tick writes today's slate; the board read never calls a provider."""
+"""NBA Live Radar. One tick writes today's slate; the board read never calls a provider.
+
+Live data comes from ESPN's public site API. The NBA CDN blocks Cloud Run with an Akamai 403.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict
 
@@ -31,6 +35,12 @@ FEED_TIMEOUT_SECONDS = 8
 BOX_WORKERS = 6
 SNAPSHOT_LOOKBACK = 40
 ALERT_TTL = timedelta(minutes=10)
+SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
+SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary"
+ESPN_STATUS = {"pre": 1, "in": 2, "post": 3}
+THREE_STAT = "threePointFieldGoalsMade-threePointFieldGoalsAttempted"
+THREE_PCT_STAT = "threePointFieldGoalPct"
+TURNOVER_STAT = "turnovers"
 
 
 class RadarFeedError(Exception):
@@ -146,11 +156,12 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
             enriched.append(row)
             continue
         game_id = str(game["gameId"])
-        box = boxes.get(game_id)
-        if box is None:
-            enriched.append(_keep_prior_live_stats(row, saved.get(game_id)))
+        summary = boxes.get(game_id)
+        if summary is None:
+            # Score and clock stay on the scoreboard values already written into the row.
+            enriched.append(row)
             continue
-        current = _apply_box(row, box)
+        current = _apply_summary(row, summary)
         if int(current["game_status"]) != 2:
             current["current_run_text"] = ""
             enriched.append(current)
@@ -253,95 +264,121 @@ def _board_sort(game: RadarGameOut) -> tuple[int, int, str]:
     return (alert_rank, status_rank, game.game_id)
 
 
+def _espn_client() -> httpx.Client:
+    return httpx.Client(timeout=httpx.Timeout(FEED_TIMEOUT_SECONDS))
+
+
+def _get_json(client: httpx.Client, url: str, params: dict[str, str] | None = None) -> dict[str, Any]:
+    try:
+        response = client.get(url, params=params)
+        response.raise_for_status()
+        payload = response.json()
+    except Exception as exc:
+        raise RadarFeedError("espn request failed") from exc
+    if not isinstance(payload, dict):
+        raise RadarFeedError("espn payload was not an object")
+    return payload
+
+
 def _scoreboard() -> list[dict[str, Any]]:
     try:
-        from nba_api.live.nba.endpoints.scoreboard import ScoreBoard
-
-        board = ScoreBoard(timeout=FEED_TIMEOUT_SECONDS)
-        games = board.games.get_dict() if board.games is not None else []
-    except ImportError as exc:
-        raise RadarStoreError("nba_api is not installed") from exc
+        with _espn_client() as client:
+            payload = _get_json(client, SCOREBOARD_URL)
+    except RadarFeedError:
+        raise
     except Exception as exc:
         raise RadarFeedError("scoreboard request failed") from exc
-    if not isinstance(games, list):
-        raise RadarFeedError("scoreboard payload has no games list")
-    slate = []
-    for game in games:
-        if isinstance(game, dict) and game.get("gameId") and game.get("gameStatus") in (1, 2, 3):
+    events = payload.get("events")
+    if not isinstance(events, list):
+        raise RadarFeedError("scoreboard payload has no events list")
+    slate: list[dict[str, Any]] = []
+    for event in events:
+        game = _event_game(event)
+        if game is not None:
             slate.append(game)
     return slate
 
 
-def _lines_for_missing(slate: list[dict[str, Any]], saved: dict[str, dict[str, Any]]) -> dict[str, tuple[str, float]]:
-    """One odds request, only when a scheduled game has no saved pregame line."""
+def _event_game(event: Any) -> dict[str, Any] | None:
+    """One ESPN event, normalized to the slate row the tick already understands."""
 
-    needed = []
+    if not isinstance(event, dict) or not event.get("id"):
+        return None
+    competitions = event.get("competitions") or []
+    competition = competitions[0] if competitions and isinstance(competitions[0], dict) else {}
+    status = event.get("status") if isinstance(event.get("status"), dict) else {}
+    if not status and isinstance(competition.get("status"), dict):
+        status = competition["status"]
+    state = str(((status.get("type") or {}) if isinstance(status.get("type"), dict) else {}).get("state") or "").lower()
+    game_status = ESPN_STATUS.get(state)
+    if game_status is None:
+        return None
+    teams: dict[str, dict[str, Any]] = {}
+    for competitor in competition.get("competitors") or []:
+        if not isinstance(competitor, dict):
+            continue
+        side = str(competitor.get("homeAway") or "").lower()
+        abbreviation = str(((competitor.get("team") or {}) if isinstance(competitor.get("team"), dict) else {}).get("abbreviation") or "").upper()
+        if side not in {"home", "away"} or not abbreviation:
+            continue
+        teams[side] = {"teamTricode": abbreviation, "score": _int_score(competitor.get("score"))}
+    if "home" not in teams or "away" not in teams:
+        return None
+    odds_list = competition.get("odds") or []
+    odds = odds_list[0] if odds_list and isinstance(odds_list[0], dict) else None
+    try:
+        period = int(status.get("period") or 0)
+    except (TypeError, ValueError):
+        period = 0
+    return {
+        "gameId": str(event["id"]),
+        "gameStatus": game_status,
+        "period": period,
+        "gameClock": str(status.get("displayClock") or ""),
+        "awayTeam": teams["away"],
+        "homeTeam": teams["home"],
+        "spreadLine": _spread_from_odds(odds),
+    }
+
+
+def _lines_for_missing(slate: list[dict[str, Any]], saved: dict[str, dict[str, Any]]) -> dict[str, tuple[str, float]]:
+    """Pregame lines ride on the scoreboard. Only a scheduled game with no saved line is filled."""
+
+    lines: dict[str, tuple[str, float]] = {}
     for game in slate:
         if int(game.get("gameStatus") or 0) != 1:
             continue
-        if _saved_line(saved.get(str(game["gameId"]))) is None:
-            needed.append(game)
-    if not needed:
-        return {}
-    try:
-        from nba_api.live.nba.endpoints.odds import Odds
-
-        payload = Odds(timeout=FEED_TIMEOUT_SECONDS)
-        raw = payload.games.get_dict() if payload.games is not None else []
-    except Exception as exc:
-        logger.warning("radar odds request failed: %s", exc)
-        return {}
-    if not isinstance(raw, list):
-        return {}
-    by_id = {str(game.get("gameId")): game for game in raw if isinstance(game, dict)}
-    lines: dict[str, tuple[str, float]] = {}
-    for game in needed:
         game_id = str(game["gameId"])
-        line = _spread_line(by_id.get(game_id), game)
-        if line is not None:
-            lines[game_id] = line
+        if _saved_line(saved.get(game_id)) is not None:
+            continue
+        line = game.get("spreadLine")
+        if isinstance(line, tuple) and len(line) == 2:
+            lines[game_id] = (str(line[0]), float(line[1]))
     return lines
 
 
-def _spread_line(odds_game: dict[str, Any] | None, scoreboard_game: dict[str, Any]) -> tuple[str, float] | None:
-    if not odds_game:
+def _spread_from_odds(odds: dict[str, Any] | None) -> tuple[str, float] | None:
+    """Favorite tricode and a negative spread from ``competitions[0].odds[0]``.
+
+    ESPN's ``spread`` is the home number: negative when the home team is favored.
+    """
+
+    if not isinstance(odds, dict):
         return None
-    home = scoreboard_game.get("homeTeam") or {}
-    away = scoreboard_game.get("awayTeam") or {}
-    if str(odds_game.get("homeTeamId")) != str(home.get("teamId")):
+    home = odds.get("homeTeamOdds") if isinstance(odds.get("homeTeamOdds"), dict) else {}
+    away = odds.get("awayTeamOdds") if isinstance(odds.get("awayTeamOdds"), dict) else {}
+    home_code = str(((home.get("team") or {}) if isinstance(home.get("team"), dict) else {}).get("abbreviation") or "").upper()
+    away_code = str(((away.get("team") or {}) if isinstance(away.get("team"), dict) else {}).get("abbreviation") or "").upper()
+    try:
+        home_spread = float(odds["spread"])
+    except (KeyError, TypeError, ValueError):
         return None
-    if str(odds_game.get("awayTeamId")) != str(away.get("teamId")):
+    if home_spread == 0:
         return None
-    home_code = str(home.get("teamTricode") or "").upper()
-    away_code = str(away.get("teamTricode") or "").upper()
-    markets = [
-        market
-        for market in (odds_game.get("markets") or [])
-        if isinstance(market, dict) and str(market.get("name") or "").lower() == "spread"
-    ]
-    regular = [market for market in markets if str(market.get("group_name") or "").lower() == "regular"]
-    chosen = (regular or markets)[:1]
-    if not chosen:
-        return None
-    books = sorted((chosen[0].get("books") or []), key=lambda book: str(book.get("name") or ""))
-    for book in books:
-        outcomes = book.get("outcomes") or []
-        spreads = {}
-        for outcome in outcomes:
-            if not isinstance(outcome, dict) or outcome.get("spread") in (None, ""):
-                continue
-            try:
-                spreads[str(outcome.get("type"))] = float(outcome["spread"])
-            except (TypeError, ValueError):
-                continue
-        home_spread = spreads.get("home")
-        away_spread = spreads.get("away")
-        if home_spread is not None and home_spread < 0 and home_code:
-            return home_code, home_spread
-        if away_spread is not None and away_spread < 0 and away_code:
-            return away_code, away_spread
-        if home_spread == 0 or away_spread == 0:
-            return None
+    if home.get("favorite") is True and home_spread < 0 and home_code:
+        return home_code, home_spread
+    if away.get("favorite") is True and home_spread > 0 and away_code:
+        return away_code, -abs(home_spread)
     return None
 
 
@@ -351,15 +388,15 @@ def _box_scores(game_ids: list[str]) -> dict[str, dict[str, Any] | None]:
 
     def load(game_id: str) -> dict[str, Any] | None:
         try:
-            from nba_api.live.nba.endpoints.boxscore import BoxScore
-
-            box = BoxScore(game_id, timeout=FEED_TIMEOUT_SECONDS)
-            data = box.nba_response.get_dict()
+            with _espn_client() as client:
+                payload = _get_json(client, SUMMARY_URL, {"event": game_id})
         except Exception as exc:
-            logger.warning("radar box score failed game_id=%s: %s", game_id, exc)
+            logger.warning("radar summary failed game_id=%s: %s", game_id, exc)
             return None
-        game = data.get("game") if isinstance(data, dict) else None
-        return game if isinstance(game, dict) else None
+        teams = (payload.get("boxscore") or {}).get("teams") if isinstance(payload.get("boxscore"), dict) else None
+        if not isinstance(teams, list):
+            return None
+        return _summary_stats(teams)
 
     found: dict[str, dict[str, Any] | None] = {}
     with ThreadPoolExecutor(max_workers=BOX_WORKERS) as pool:
@@ -368,9 +405,35 @@ def _box_scores(game_ids: list[str]) -> dict[str, dict[str, Any] | None]:
             try:
                 found[game_id] = future.result()
             except Exception as exc:
-                logger.warning("radar box score worker failed game_id=%s: %s", game_id, exc)
+                logger.warning("radar summary worker failed game_id=%s: %s", game_id, exc)
                 found[game_id] = None
     return found
+
+
+def _summary_stats(teams: list[Any]) -> dict[str, Any] | None:
+    """3PT line and turnovers keyed by homeAway. None when the summary has neither side."""
+
+    parsed: dict[str, Any] = {}
+    for block in teams:
+        if not isinstance(block, dict):
+            continue
+        side = str(block.get("homeAway") or "").lower()
+        if side not in {"home", "away"}:
+            continue
+        statistics = {
+            str(item.get("name")): item
+            for item in (block.get("statistics") or [])
+            if isinstance(item, dict) and item.get("name")
+        }
+        three = _three_from_stat(statistics.get(THREE_STAT), statistics.get(THREE_PCT_STAT))
+        turnovers = _turnover_from_stat(statistics.get(TURNOVER_STAT))
+        if three:
+            parsed[f"{side}_3pt"] = three
+        if turnovers is not None:
+            parsed[f"{side}_to"] = turnovers
+    if not parsed:
+        return None
+    return parsed
 
 
 def _basic_row(
@@ -429,66 +492,53 @@ def _saved_line(previous: dict[str, Any] | None) -> tuple[str, float] | None:
     return str(favorite), float(spread)
 
 
-def _keep_prior_live_stats(row: dict[str, Any], previous: dict[str, Any] | None) -> dict[str, Any]:
-    """A failed box score must not replace a good live score with the slower scoreboard."""
-
-    if not previous or int(previous.get("game_status") or 0) != 2:
-        return row
-    kept = dict(row)
-    for key in ("away_score", "home_score", "period", "clock", "away_3pt", "home_3pt", "away_to", "home_to", "current_run_text"):
-        if previous.get(key) not in (None, ""):
-            kept[key] = previous[key]
-    return kept
-
-
-def _apply_box(row: dict[str, Any], box: dict[str, Any]) -> dict[str, Any]:
-    """Live score, clock, threes, and turnovers come from the box score.
-
-    The scoreboard document lags the box score by enough to mis-state the quarter.
-    """
+def _apply_summary(row: dict[str, Any], summary: dict[str, Any]) -> dict[str, Any]:
+    """Threes and turnovers come from the summary. Score, period, and clock stay on the scoreboard row."""
 
     updated = dict(row)
-    away = box.get("awayTeam") or {}
-    home = box.get("homeTeam") or {}
-    if away.get("score") is not None:
-        updated["away_score"] = int(away["score"])
-    if home.get("score") is not None:
-        updated["home_score"] = int(home["score"])
-    if box.get("period") is not None:
-        updated["period"] = int(box["period"])
-    if box.get("gameClock") is not None:
-        updated["clock"] = str(box["gameClock"])
-    if box.get("gameStatus") in (1, 2, 3):
-        updated["game_status"] = int(box["gameStatus"])
-    updated["away_3pt"] = _three_text(away.get("statistics") or {})
-    updated["home_3pt"] = _three_text(home.get("statistics") or {})
-    updated["away_to"] = _turnovers(away.get("statistics") or {})
-    updated["home_to"] = _turnovers(home.get("statistics") or {})
+    if summary.get("away_3pt"):
+        updated["away_3pt"] = summary["away_3pt"]
+    if summary.get("home_3pt"):
+        updated["home_3pt"] = summary["home_3pt"]
+    if summary.get("away_to") is not None:
+        updated["away_to"] = int(summary["away_to"])
+    if summary.get("home_to") is not None:
+        updated["home_to"] = int(summary["home_to"])
     return updated
 
 
-def _three_text(stats: dict[str, Any]) -> str:
-    made = stats.get("threePointersMade")
-    attempted = stats.get("threePointersAttempted")
-    if made is None or attempted is None:
+def _three_from_stat(made_attempted: Any, percentage: Any) -> str:
+    display = str((made_attempted or {}).get("displayValue") or "") if isinstance(made_attempted, dict) else ""
+    if "-" not in display:
         return ""
-    made_i = int(made)
-    attempted_i = int(attempted)
-    raw = stats.get("threePointersPercentage")
-    if raw is None:
-        ratio = (made_i / attempted_i) if attempted_i else 0.0
-    else:
-        ratio = float(raw)
-        if ratio > 1:
-            ratio = ratio / 100.0
-    return f"{made_i}/{attempted_i} ({round(ratio * 100)}%)"
+    made_text, attempted_text = display.split("-", 1)
+    try:
+        made = int(made_text)
+        attempted = int(attempted_text)
+    except ValueError:
+        return ""
+    raw = (percentage or {}).get("displayValue") if isinstance(percentage, dict) else None
+    try:
+        pct = float(raw) if raw not in (None, "") else (100.0 * made / attempted if attempted else 0.0)
+    except (TypeError, ValueError):
+        pct = 100.0 * made / attempted if attempted else 0.0
+    return f"{made}/{attempted} ({round(pct)}%)"
 
 
-def _turnovers(stats: dict[str, Any]) -> int:
-    total = stats.get("turnoversTotal")
-    if total is None:
-        total = stats.get("turnovers")
-    return 0 if total is None else int(total)
+def _turnover_from_stat(stat: Any) -> int | None:
+    if not isinstance(stat, dict):
+        return None
+    try:
+        return int(float(stat.get("displayValue")))
+    except (TypeError, ValueError):
+        return None
+
+
+def _int_score(value: Any) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _insert_snapshot(row: dict[str, Any], moment: datetime) -> None:

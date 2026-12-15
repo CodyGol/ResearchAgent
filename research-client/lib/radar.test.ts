@@ -31,6 +31,7 @@ describe("radar display", () => {
     expect(formatStatus(game({ game_status: 3, clock: "" }))).toBe("Final");
     expect(formatGameClock("PT00M36.50S")).toBe("0:36");
     expect(formatGameClock("PT10M003.00S")).toBe("10:03");
+    expect(formatStatus(game({ clock: "7:51", period: 1 }))).toBe("Q1 7:51");
   });
 
   it("formats the pregame spread badge", () => {

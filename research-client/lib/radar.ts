@@ -36,6 +36,7 @@ export type RadarPayload = {
 export type RadarFilter = "all" | "live" | "alerts";
 
 const CLOCK = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/i;
+const DISPLAY_CLOCK = /^(\d{1,3}):(\d{2})(?:\.\d+)?$/;
 
 export function isRadarPayload(value: unknown): value is RadarPayload {
   if (!value || typeof value !== "object") return false;
@@ -43,15 +44,20 @@ export function isRadarPayload(value: unknown): value is RadarPayload {
   return Array.isArray(games);
 }
 
-/** `PT05M42.00S` becomes `5:42`. Returns null when the feed clock is blank or not a duration. */
+/** `PT05M42.00S` and ESPN's `5:42` both become `5:42`. Blank or unknown clocks return null. */
 export function formatGameClock(clock: string): string | null {
-  const match = CLOCK.exec(clock.trim());
-  if (!match) return null;
-  const hours = Number(match[1] ?? 0);
-  const minutes = Number(match[2] ?? 0) + hours * 60;
-  const seconds = Math.floor(Number(match[3] ?? 0));
-  if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) return null;
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  const trimmed = clock.trim();
+  const match = CLOCK.exec(trimmed);
+  if (match) {
+    const hours = Number(match[1] ?? 0);
+    const minutes = Number(match[2] ?? 0) + hours * 60;
+    const seconds = Math.floor(Number(match[3] ?? 0));
+    if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) return null;
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  }
+  const display = DISPLAY_CLOCK.exec(trimmed);
+  if (!display) return null;
+  return `${Number(display[1])}:${display[2]}`;
 }
 
 export function formatStatus(game: Pick<RadarGame, "game_status" | "period" | "clock">): string {
