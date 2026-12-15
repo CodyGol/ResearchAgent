@@ -17,12 +17,32 @@ import {
   type RadarPayload,
   type TeamMeta,
 } from "@/lib/radar";
+import {
+  formatSignalRoi,
+  formatSignalTime,
+  formatTeamSpread,
+  isRadarSignalList,
+  resultLine,
+  signalTag,
+  triggerLine,
+  type RadarSignal,
+} from "@/lib/signals";
 
 const FILTERS: { id: RadarFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "live", label: "Live" },
   { id: "alerts", label: "Alerts" },
 ];
+
+async function loadRecentSignals(): Promise<RadarSignal[]> {
+  const response = await fetch("/api/radar/alerts", { cache: "no-store" });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok || !isRadarSignalList(body)) {
+    const message = body && typeof body === "object" && "error" in body ? String((body as { error: unknown }).error) : `Signal request failed (${response.status})`;
+    throw new Error(message);
+  }
+  return body;
+}
 
 async function loadBoard(): Promise<RadarPayload> {
   const response = await fetch("/api/radar", { cache: "no-store" });
@@ -37,13 +57,17 @@ async function loadBoard(): Promise<RadarPayload> {
 /** Polls the radar board every 15 seconds. `load` and `intervalMs` exist so tests can drive it. */
 export function RadarScreen({
   load = loadBoard,
+  loadSignals = loadRecentSignals,
   intervalMs = 15_000,
 }: {
   load?: () => Promise<RadarPayload>;
+  loadSignals?: () => Promise<RadarSignal[]>;
   intervalMs?: number;
 }) {
   const [board, setBoard] = useState<RadarPayload | null>(null);
+  const [signals, setSignals] = useState<RadarSignal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [signalsError, setSignalsError] = useState<string | null>(null);
   const [filter, setFilter] = useState<RadarFilter>("all");
   const [fetchedAt, setFetchedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -63,15 +87,31 @@ export function RadarScreen({
           setError(reason instanceof Error ? reason.message : "Radar request failed");
         });
     };
+    const pullSignals = () => {
+      loadSignals()
+        .then((rows) => {
+          if (cancelled) return;
+          setSignals(rows);
+          setSignalsError(null);
+        })
+        .catch((reason: unknown) => {
+          if (cancelled) return;
+          setSignalsError(reason instanceof Error ? reason.message : "Signal request failed");
+        });
+    };
     pull();
-    const poll = window.setInterval(pull, intervalMs);
+    pullSignals();
+    const poll = window.setInterval(() => {
+      pull();
+      pullSignals();
+    }, intervalMs);
     const beat = window.setInterval(() => setNow(Date.now()), 1000);
     return () => {
       cancelled = true;
       window.clearInterval(poll);
       window.clearInterval(beat);
     };
-  }, [load, intervalMs]);
+  }, [load, loadSignals, intervalMs]);
 
   const seconds = fetchedAt === null ? null : Math.max(0, Math.floor((now - fetchedAt) / 1000));
   const games = board?.games ?? [];
@@ -125,6 +165,7 @@ export function RadarScreen({
             {error}
           </p>
         ) : null}
+        <RecentSignals signals={signals} error={signalsError} />
         {board && visible.length === 0 ? (
           <p className="text-sm text-ink-3" data-testid="radar-empty">
             {board.games.length === 0 ? "No games on today's slate yet. The board fills in on the next tick." : "Nothing matches this filter."}
@@ -146,6 +187,71 @@ export function RadarScreen({
         </div>
       </main>
     </div>
+  );
+}
+
+function RecentSignals({ signals, error }: { signals: RadarSignal[] | null; error: string | null }) {
+  const rows = signals ?? [];
+  return (
+    <section className="mb-6" aria-label="Recent signals">
+      <div className="mb-2 flex items-center gap-2">
+        <h2 className="text-[10px] font-medium tracking-[0.16em] text-zinc-500">RECENT SIGNALS (48H)</h2>
+        <span className="rounded-full bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-zinc-300">{rows.length}</span>
+      </div>
+      {error ? <p className="text-xs text-rose-200">{error}</p> : null}
+      {signals && rows.length === 0 ? <p className="text-sm text-zinc-500">No signals in the last 48 hours.</p> : null}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {rows.map((signal) => (
+          <SignalCard key={signal.id} signal={signal} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SignalCard({ signal }: { signal: RadarSignal }) {
+  const tag = signalTag(signal.state_tag);
+  const roi = formatSignalRoi(signal.ats_roi_pct);
+  const roiClass = signal.ats_roi_pct !== null && signal.ats_roi_pct > 0 ? "text-emerald-400" : signal.ats_roi_pct !== null && signal.ats_roi_pct < 0 ? "text-rose-400" : "text-zinc-400";
+  const tagClass =
+    signal.state_tag === "SURGING" ? "bg-emerald-400/15 text-emerald-300" : signal.state_tag === "PAPER_TIGER" ? "bg-amber-400/15 text-amber-200" : signal.state_tag === "SLUMPING" ? "bg-rose-400/15 text-rose-200" : "bg-zinc-800 text-zinc-300";
+  const won = signal.outcome === "COVERED" || signal.outcome === "WON";
+  return (
+    <article className="min-w-0 overflow-hidden rounded-xl border border-zinc-600 bg-zinc-950 px-3 py-3" data-testid={`signal-${signal.id}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={`shrink-0 rounded px-2 py-1 text-[11px] font-bold tracking-wide ${signal.alert_type === "BUY_LOW_FAV" ? "bg-amber-400 text-black" : "bg-rose-500 text-white"}`}
+        >
+          {alertBadge(signal.alert_type)}
+        </span>
+        <time className="whitespace-nowrap text-[11px] tabular-nums text-zinc-300" dateTime={signal.created_at}>
+          {formatSignalTime(signal.created_at)}
+        </time>
+      </div>
+      <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-white">
+        <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(signal.team_abbr) }} aria-hidden="true" />
+        <span className="tabular-nums">{formatTeamSpread(signal.team_abbr, signal.pregame_spread)}</span>
+        {tag ? <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium tracking-wide ${tagClass}`}>{tag}</span> : null}
+        {roi ? <span className={`tabular-nums ${roiClass}`}>{roi}</span> : null}
+      </p>
+      <dl className="mt-3 space-y-1.5 text-xs tabular-nums">
+        <div className="flex flex-wrap gap-x-2">
+          <dt className="text-zinc-500">Triggered:</dt>
+          <dd className="text-zinc-100">{triggerLine(signal) || "—"}</dd>
+        </div>
+        <div className="flex flex-wrap gap-x-2">
+          <dt className="text-zinc-500">Now / Final:</dt>
+          <dd className="text-zinc-100">{resultLine(signal)}</dd>
+        </div>
+      </dl>
+      {signal.game_status === 3 && signal.outcome ? (
+        <p
+          className={`mt-3 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold tracking-wide ${won ? "bg-emerald-400 text-zinc-950" : signal.outcome === "LOST" ? "bg-rose-500/20 text-rose-200" : "bg-zinc-800 text-zinc-300"}`}
+        >
+          {signal.outcome}
+        </p>
+      ) : null}
+    </article>
   );
 }
 

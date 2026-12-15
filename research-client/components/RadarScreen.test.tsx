@@ -89,7 +89,7 @@ const board: RadarPayload = {
 
 describe("RadarScreen", () => {
   it("shows the live card, the alert, and filters the slate", async () => {
-    render(<RadarScreen load={() => Promise.resolve(board)} intervalMs={60_000} />);
+    render(<RadarScreen load={() => Promise.resolve(board)} loadSignals={() => Promise.resolve([])} intervalMs={60_000} />);
 
     expect(await screen.findByText("Q2 5:42")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "All (2)" })).toBeInTheDocument();
@@ -126,5 +126,48 @@ describe("RadarScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Live (1)" }));
     expect(screen.queryByText("Scheduled")).not.toBeInTheDocument();
     expect(screen.getByText("TOR 12-2 run")).toBeInTheDocument();
+  });
+
+  it("keeps a finished signal as a receipt above the live grid", async () => {
+    render(
+      <RadarScreen
+        load={() => Promise.resolve(board)}
+        loadSignals={() =>
+          Promise.resolve([
+            {
+              id: 7,
+              game_id: "401",
+              alert_type: "BUY_LOW_FAV",
+              team_abbr: "DAL",
+              opponent_abbr: "BOS",
+              pregame_spread: -7.5,
+              trigger_score: "Down 10",
+              trigger_clock: "Q1 4:12",
+              current_score: "DAL 118 – 109",
+              game_status: 3,
+              state_tag: "SURGING",
+              ats_roi_pct: 11.4,
+              outcome: "COVERED",
+              created_at: "2026-12-15T02:18:00+00:00",
+            },
+          ])
+        }
+        intervalMs={60_000}
+      />,
+    );
+
+    const card = await screen.findByTestId("signal-7");
+    expect(screen.getByRole("region", { name: "Recent signals" })).toBeInTheDocument();
+    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(card).toHaveTextContent("BUY-LOW FAV");
+    expect(card).toHaveTextContent("DAL -7.5");
+    expect(card).toHaveTextContent("SURGING");
+    expect(card).toHaveTextContent("+11.4% ROI");
+    expect(card).toHaveTextContent("Triggered:");
+    expect(card).toHaveTextContent("Down 10 · Q1 4:12");
+    expect(card).toHaveTextContent("Now / Final:");
+    expect(card).toHaveTextContent("Final: DAL 118 – 109");
+    expect(card).toHaveTextContent("COVERED");
+    expect(card).toHaveClass("min-w-0");
   });
 });

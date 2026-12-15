@@ -16,7 +16,7 @@ On 2026-12-03 the odds `commence_time` was exactly 10 minutes after NBA.com `gam
 
 Kalshi bids, executable asks, sizes, and the last trade are stored on a separate row. The last trade is not an executable price. No expected value is calculated.
 
-This run's mode before the odds call: `no_eligible_games`. Odds request planned: False.
+This run's mode before the odds call: `before_window`. Odds request planned: False.
 
 | Official id | League date | Matchup | Tipoff | Window |
 | --- | --- | --- | --- | --- |
