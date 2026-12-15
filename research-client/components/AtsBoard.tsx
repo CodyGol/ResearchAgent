@@ -25,14 +25,14 @@ import {
   type TeamStatePayload,
 } from "@/lib/ats";
 
-const COLUMNS: { key: SortKey; label: string; featured?: boolean }[] = [
+const COLUMNS: { key: SortKey; label: string; wideLabel?: string; featured?: boolean; desktopOnly?: boolean }[] = [
   { key: "team", label: "Team" },
-  { key: "wl", label: "W–L" },
-  { key: "form", label: "L10 / Streak" },
-  { key: "ats", label: "ATS Record" },
-  { key: "cover", label: "Cover %" },
-  { key: "margin", label: "ATS +/-" },
-  { key: "units", label: "Net Units", featured: true },
+  { key: "wl", label: "W–L", desktopOnly: true },
+  { key: "form", label: "L10 / Streak", desktopOnly: true },
+  { key: "ats", label: "ATS", wideLabel: "ATS Record" },
+  { key: "cover", label: "Cover %", desktopOnly: true },
+  { key: "margin", label: "ATS +/-", desktopOnly: true },
+  { key: "units", label: "Units", wideLabel: "Net Units", featured: true },
   { key: "roi", label: "ROI %", featured: true },
 ];
 
@@ -59,6 +59,7 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
   const [mode, setMode] = useState<BoardMode>("back");
   const [sortKey, setSortKey] = useState<SortKey>("roi");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [openTeam, setOpenTeam] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,37 +99,37 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
   }
 
   return (
-    <div className="min-h-screen text-ink">
-      <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-start justify-between gap-4 px-4 py-3.5">
-          <div>
-            <h1 className="text-base font-semibold tracking-tight">NBA ATS Profitability · 2026–27</h1>
-            <p className="mt-1 text-xs text-zinc-500">Flat -110 unit ROI — who to back and who to fade this season</p>
-            <div className="mt-3">
+    <div className="min-h-screen overflow-x-hidden text-ink">
+      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
+          <div className="min-w-0">
+            <h1 className="text-sm font-semibold tracking-tight sm:text-base">NBA ATS Profitability · 2026–27</h1>
+            <p className="mt-1 text-[11px] leading-snug text-zinc-500 sm:text-xs">Flat -110 unit ROI — who to back and who to fade this season</p>
+            <div className="mt-2.5">
               <ProductNav current="ats" />
             </div>
           </div>
-          <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-1" role="group" aria-label="Profit mode">
-              <ModeButton pressed={mode === "back"} onClick={() => chooseMode("back")}>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+            <div className="grid w-full grid-cols-2 overflow-hidden rounded-full border border-zinc-800 sm:inline-flex sm:w-auto sm:gap-1 sm:overflow-visible sm:rounded-none sm:border-0" role="group" aria-label="Profit mode">
+              <ModeButton pressed={mode === "back"} onClick={() => chooseMode("back")} edge="left">
                 Best to Back
               </ModeButton>
-              <ModeButton pressed={mode === "fade"} onClick={() => chooseMode("fade")}>
+              <ModeButton pressed={mode === "fade"} onClick={() => chooseMode("fade")} edge="right">
                 Best to Fade
               </ModeButton>
             </div>
-            <p className="text-xs tabular-nums text-zinc-500" data-testid="ats-updated">
+            <p className="text-right text-[11px] tabular-nums text-zinc-500 sm:text-xs" data-testid="ats-updated">
               {board ? formatUpdated(board.updated_at) : error ? "Update failed" : "Loading"}
             </p>
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto min-w-0 max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
         {error ? <p className="mb-4 text-sm text-rose-300">{error}</p> : null}
-        <section className="grid gap-3 sm:grid-cols-3" aria-label="Season summary">
+        <section className="flex snap-x gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible" aria-label="Season summary">
           <SummaryCard label="#1 Most Profitable to Back" team={back} mode="back" />
           <SummaryCard label="#1 Most Profitable to Fade" team={fade} mode="fade" />
-          <article className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3">
+          <article className="min-w-[220px] shrink-0 snap-start rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 sm:min-w-0">
             <p className="text-[10px] font-medium tracking-[0.14em] text-zinc-500">ACTIVE OUTLIERS</p>
             <p className="mt-2 font-mono text-3xl tabular-nums text-white" data-testid="outlier-count">
               {outlierCount(teams)}
@@ -136,19 +137,24 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
             <p className="mt-1 text-xs text-zinc-500">Surging and paper tiger</p>
           </article>
         </section>
-        <div className="mt-4 overflow-x-auto rounded-xl border border-zinc-800">
-          <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+        <div className="mt-4 overflow-hidden rounded-xl border border-zinc-800">
+          <table className="w-full border-collapse text-left text-sm">
             <thead className="bg-zinc-950 text-[10px] tracking-[0.12em] text-zinc-500">
               <tr>
-                <th className="px-3 py-2 font-medium">Rank</th>
+                <th className="px-2 py-2.5 font-medium sm:px-4 sm:py-3">Rank</th>
                 {COLUMNS.map((column) => (
-                  <th key={column.key} className={`px-3 py-2 font-medium ${column.key === "team" ? "text-left" : "text-right"}`} aria-sort={sortKey === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                  <th
+                    key={column.key}
+                    className={`${cellPad} font-medium ${column.key === "team" ? "text-left" : "text-right"} ${column.desktopOnly ? "hidden md:table-cell" : ""}`}
+                    aria-sort={sortKey === column.key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+                  >
                     <button
                       type="button"
                       onClick={() => chooseSort(column.key)}
                       className={`tabular-nums ${column.featured ? "font-semibold text-zinc-200" : "text-zinc-500 hover:text-zinc-300"}`}
                     >
-                      {column.label}
+                      <span className="md:hidden">{column.label}</span>
+                      <span className="hidden md:inline">{column.wideLabel ?? column.label}</span>
                       {sortKey === column.key ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
                     </button>
                   </th>
@@ -157,7 +163,14 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
             </thead>
             <tbody>
               {ranked.map((team, index) => (
-                <TeamTableRow key={team.team_abbr} team={team} rank={index + 1} mode={mode} />
+                <TeamTableRow
+                  key={team.team_abbr}
+                  team={team}
+                  rank={index + 1}
+                  mode={mode}
+                  open={openTeam === team.team_abbr}
+                  onToggle={() => setOpenTeam((current) => (current === team.team_abbr ? null : team.team_abbr))}
+                />
               ))}
               {board && ranked.length === 0 ? (
                 <tr>
@@ -174,17 +187,18 @@ export function AtsBoard({ load = loadBoard }: { load?: () => Promise<TeamStateP
   );
 }
 
-function ModeButton({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: string }) {
+const cellPad = "px-2 py-2.5 sm:px-4 sm:py-3";
+
+function ModeButton({ pressed, onClick, edge, children }: { pressed: boolean; onClick: () => void; edge: "left" | "right"; children: string }) {
+  const shape = edge === "left" ? "rounded-l-full sm:rounded-full" : "rounded-r-full sm:rounded-full";
   return (
     <button
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={
-        pressed
-          ? "rounded-full bg-white px-3 py-1 text-xs font-medium text-zinc-950"
-          : "rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs text-zinc-400 hover:text-zinc-200"
-      }
+      className={`min-h-[44px] px-3 text-xs font-medium ${shape} ${
+        pressed ? "bg-white text-zinc-950" : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 sm:border sm:border-zinc-700"
+      }`}
     >
       {children}
     </button>
@@ -194,7 +208,7 @@ function ModeButton({ pressed, onClick, children }: { pressed: boolean; onClick:
 function SummaryCard({ label, team, mode }: { label: string; team: TeamRow | null; mode: BoardMode }) {
   const roi = team ? roiOf(team, mode) : null;
   return (
-    <article className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3">
+    <article className="min-w-[220px] shrink-0 snap-start rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 sm:min-w-0">
       <p className="text-[10px] font-medium tracking-[0.14em] text-zinc-500">{label.toUpperCase()}</p>
       {team ? (
         <>
@@ -213,29 +227,78 @@ function SummaryCard({ label, team, mode }: { label: string; team: TeamRow | nul
   );
 }
 
-function TeamTableRow({ team, rank, mode }: { team: TeamRow; rank: number; mode: BoardMode }) {
+function TeamTableRow({
+  team,
+  rank,
+  mode,
+  open,
+  onToggle,
+}: {
+  team: TeamRow;
+  rank: number;
+  mode: BoardMode;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const tag = TAG[team.state_tag];
   const roi = roiOf(team, mode);
   const tone = roiTone(roi);
   const roiClass = tone === "hot" ? "font-semibold text-emerald-400" : tone === "cold" ? "font-semibold text-rose-400" : "font-semibold text-zinc-400";
   return (
-    <tr className="border-t border-zinc-800/80 odd:bg-zinc-950 even:bg-zinc-900/40">
-      <td className="px-3 py-2.5 tabular-nums text-zinc-500">{rank}</td>
-      <td className="px-3 py-2.5">
-        <span className="flex items-center gap-2">
-          <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(team.team_abbr) }} aria-hidden="true" />
-          <span className="font-medium text-white">{team.team_abbr}</span>
-          {tag ? <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium tracking-wide ${tag.className}`}>{tag.label}</span> : null}
-        </span>
-      </td>
-      <td className="px-3 py-2.5 text-right tabular-nums text-zinc-300">{formatWinLoss(team)}</td>
-      <td className="px-3 py-2.5 text-right tabular-nums text-zinc-400">{formatForm(team)}</td>
-      <td className="px-3 py-2.5 text-right tabular-nums text-zinc-300">{formatRecord(team)}</td>
-      <td className="px-3 py-2.5 text-right tabular-nums text-zinc-400">{formatCover(team.ats_win_pct)}</td>
-      <td className="px-3 py-2.5 text-right tabular-nums text-zinc-300">{formatSigned(team.ats_margin, 1)}</td>
-      <td className="px-3 py-2.5 text-right tabular-nums text-zinc-200">{formatSigned(unitsOf(team, mode), 2)}</td>
-      <td className={`px-3 py-2.5 text-right tabular-nums ${roiClass}`}>{formatRoi(roi)}</td>
-    </tr>
+    <>
+      <tr
+        className="cursor-pointer border-t border-zinc-800/80 odd:bg-zinc-950 even:bg-zinc-900/40"
+        onClick={onToggle}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onToggle();
+          }
+        }}
+        tabIndex={0}
+        aria-expanded={open}
+      >
+        <td className={`${cellPad} tabular-nums text-zinc-500`}>{rank}</td>
+        <td className={cellPad}>
+          <span className="flex items-center gap-1.5 sm:gap-2">
+            <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(team.team_abbr) }} aria-hidden="true" />
+            <span className="font-medium text-white">{team.team_abbr}</span>
+            {tag ? <span className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-medium tracking-wide sm:px-1.5 sm:text-[10px] ${tag.className}`}>{tag.label}</span> : null}
+          </span>
+        </td>
+        <td className={`${cellPad} hidden text-right tabular-nums text-zinc-300 md:table-cell`}>{formatWinLoss(team)}</td>
+        <td className={`${cellPad} hidden text-right tabular-nums text-zinc-400 md:table-cell`}>{formatForm(team)}</td>
+        <td className={`${cellPad} text-right tabular-nums text-zinc-300`}>{formatRecord(team)}</td>
+        <td className={`${cellPad} hidden text-right tabular-nums text-zinc-400 md:table-cell`}>{formatCover(team.ats_win_pct)}</td>
+        <td className={`${cellPad} hidden text-right tabular-nums text-zinc-300 md:table-cell`}>{formatSigned(team.ats_margin, 1)}</td>
+        <td className={`${cellPad} text-right tabular-nums text-zinc-200`}>{formatSigned(unitsOf(team, mode), 2)}</td>
+        <td className={`${cellPad} text-right tabular-nums ${roiClass}`}>{formatRoi(roi)}</td>
+      </tr>
+      {open ? (
+        <tr className="border-t border-zinc-800/80 bg-zinc-900/70">
+          <td colSpan={9} className="px-3 py-3 sm:px-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4" data-testid={`team-detail-${team.team_abbr}`}>
+              <Detail label="Team" value={team.team_name} />
+              <Detail label="W–L" value={formatWinLoss(team)} />
+              <Detail label="L10" value={team.l10_wins === null || team.l10_losses === null ? "—" : `${team.l10_wins}-${team.l10_losses}`} />
+              <Detail label="Streak" value={team.streak || "—"} />
+              <Detail label="Point diff" value={formatSigned(team.point_diff, 1)} />
+              <Detail label="Cover %" value={formatCover(team.ats_win_pct)} />
+              <Detail label="ATS +/-" value={formatSigned(team.ats_margin, 1)} />
+            </dl>
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-[10px] tracking-[0.12em] text-zinc-500">{label.toUpperCase()}</dt>
+      <dd className="mt-0.5 tabular-nums text-zinc-200">{value}</dd>
+    </div>
   );
 }
 

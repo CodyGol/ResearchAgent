@@ -83,38 +83,43 @@ export function RadarScreen({
   const visible = games.filter((game) => matchesFilter(game, filter));
   const sections = groupSections(visible, filter);
 
+  const heartbeat = seconds === null ? (error ? "Update failed" : "Connecting") : `Updated ${seconds}s ago`;
+
   return (
-    <div className="min-h-screen text-ink">
-      <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-base font-semibold tracking-tight">NBA Live Radar</h1>
+    <div className="min-h-screen overflow-x-hidden text-ink">
+      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-3 py-2.5 sm:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">NBA Live Radar</h1>
+            <p className="flex shrink-0 items-center gap-1.5 text-[11px] text-zinc-500" data-testid="radar-heartbeat">
+              <span className={`h-2 w-2 rounded-full ${error && !board ? "bg-rose-400" : "animate-pulse bg-emerald-400"}`} aria-hidden="true" />
+              <span className="whitespace-nowrap tabular-nums sm:hidden">{seconds === null ? (error ? "Failed" : "Live") : `${seconds}s`}</span>
+              <span className="hidden whitespace-nowrap tabular-nums sm:inline">{heartbeat}</span>
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <ProductNav current="radar" />
+            <div className="grid grid-cols-3 gap-1 sm:flex sm:items-center" role="group" aria-label="Filter games">
+              {FILTERS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={filter === item.id}
+                  onClick={() => setFilter(item.id)}
+                  className={
+                    filter === item.id
+                      ? "min-h-[40px] rounded-full bg-white px-2 text-[11px] font-medium tabular-nums text-zinc-950 sm:px-3 sm:text-xs"
+                      : "min-h-[40px] rounded-full border border-zinc-700 bg-zinc-900 px-2 text-[11px] tabular-nums text-zinc-400 hover:text-zinc-200 sm:px-3 sm:text-xs"
+                  }
+                >
+                  {item.label} ({counts[item.id]})
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex items-center gap-1" role="group" aria-label="Filter games">
-            {FILTERS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={filter === item.id}
-                onClick={() => setFilter(item.id)}
-                className={
-                  filter === item.id
-                    ? "rounded-full bg-white px-3 py-1 text-xs font-medium tabular-nums text-zinc-950"
-                    : "rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-xs tabular-nums text-zinc-400 hover:text-zinc-200"
-                }
-              >
-                {item.label} ({counts[item.id]})
-              </button>
-            ))}
-          </div>
-          <p className="flex items-center gap-2 text-xs text-ink-3" data-testid="radar-heartbeat">
-            <span className={`h-2.5 w-2.5 rounded-full ${error && !board ? "bg-rose-400" : "animate-pulse bg-emerald-400"}`} aria-hidden="true" />
-            {seconds === null ? (error ? "Update failed" : "Connecting") : `Updated ${seconds}s ago`}
-          </p>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
         {error ? (
           <p role="alert" className="mb-4 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">
             {error}
@@ -131,7 +136,7 @@ export function RadarScreen({
               {section.label ? (
                 <h2 className="mb-2 text-[10px] font-medium tracking-[0.16em] text-zinc-500">{section.label}</h2>
               ) : null}
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {section.games.map((game) => (
                   <RadarCard key={game.game_id} game={game} />
                 ))}
@@ -169,28 +174,28 @@ function RadarCard({ game }: { game: RadarGame }) {
 
   return (
     <article
-      className={`rounded-xl border bg-zinc-950 px-4 py-3 ${border} ${scheduled ? "opacity-65" : "opacity-100"}`}
+      className={`overflow-hidden rounded-xl border bg-zinc-950 px-3 py-3 sm:px-4 ${border} ${scheduled ? "opacity-65" : "opacity-100"}`}
       data-testid={`radar-card-${game.game_id}`}
     >
-      <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
-        <p className="flex items-center gap-2 tabular-nums">
-          {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" /> : null}
-          {formatStatus(game)}
-        </p>
-        {spread ? <p className={`rounded-full border bg-zinc-900 px-2 py-0.5 ${spreadClass}`}>{spread}</p> : <span />}
-      </div>
       {hot ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mb-2 flex flex-col gap-1.5">
           {game.alerts.map((alert) => (
             <span
               key={`${alert.rule_type}-${alert.created_at}`}
-              className={`rounded px-1.5 py-0.5 text-[11px] font-bold tracking-wide ${alert.rule_type === "BUY_LOW_FAV" ? "bg-amber-400 text-black" : "bg-rose-500 text-white"}`}
+              className={`block w-full rounded px-2 py-1.5 text-center text-[11px] font-bold tracking-wide sm:inline-block sm:w-auto sm:px-1.5 sm:py-0.5 sm:text-left ${alert.rule_type === "BUY_LOW_FAV" ? "bg-amber-400 text-black" : "bg-rose-500 text-white"}`}
             >
               {alertBadge(alert.rule_type)}
             </span>
           ))}
         </div>
       ) : null}
+      <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
+        <p className="flex items-center gap-2 tabular-nums">
+          {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" /> : null}
+          {formatStatus(game)}
+        </p>
+        {spread ? <p className={`whitespace-nowrap rounded-full border bg-zinc-900 px-2 py-0.5 ${spreadClass}`}>{spread}</p> : <span />}
+      </div>
       <div className={`mt-3 grid items-center gap-y-2 ${scheduled ? "grid-cols-1" : "grid-cols-[1fr_4.5rem]"}`}>
         <TeamLine game={game} side="away" />
         <TeamLine game={game} side="home" />
@@ -221,13 +226,13 @@ function TeamLine({ game, side }: { game: RadarGame; side: "away" | "home" }) {
   return (
     <>
       <div className="min-w-0">
-        <p className={`flex items-center gap-2 text-sm tracking-wide ${tone}`}>
+        <p className={`flex items-center gap-2 whitespace-nowrap text-sm tracking-wide ${tone}`}>
           <span className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: teamColor(tricode) }} aria-hidden="true" />
           {tricode}
         </p>
         {meta ? <TeamMetaLine meta={meta} /> : null}
       </div>
-      {scheduled ? null : <p className={`text-right font-mono text-3xl tabular-nums leading-none ${tone}`}>{score}</p>}
+      {scheduled ? null : <p className={`text-right font-mono text-2xl tabular-nums leading-none sm:text-3xl ${tone}`}>{score}</p>}
     </>
   );
 }
@@ -238,7 +243,7 @@ function TeamMetaLine({ meta }: { meta: TeamMeta }) {
   const roiClass = meta.roiTone === "hot" ? "text-emerald-400" : meta.roiTone === "cold" ? "text-rose-400" : "text-zinc-500";
 
   return (
-    <p className="mt-0.5 pl-[11px] text-[10px] leading-tight tracking-wide text-zinc-500 tabular-nums">
+    <p className="mt-0.5 whitespace-nowrap pl-[11px] text-[11px] leading-tight tracking-wide text-zinc-500 tabular-nums sm:text-xs">
       {meta.tag ? <span className={tagClass}>{meta.tag}</span> : null}
       {meta.tag && (meta.ats || meta.roi) ? <span> · </span> : null}
       {meta.ats ? <span>{meta.ats}</span> : null}

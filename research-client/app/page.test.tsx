@@ -58,13 +58,20 @@ describe("ATS leaderboard", () => {
     expect(rows[1]).toHaveTextContent("18-8-0");
     expect(rows[4]).toHaveTextContent("CLE");
 
+    fireEvent.click(rows[1]);
+    expect(screen.getByTestId("team-detail-MIN")).toHaveTextContent("POINT DIFF");
+    expect(screen.getByTestId("team-detail-MIN")).toHaveTextContent("8-2");
+    expect(screen.getByTestId("team-detail-MIN")).toHaveTextContent("W4");
+    fireEvent.click(rows[1]);
+    expect(screen.queryByTestId("team-detail-MIN")).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Best to Fade" }));
     const faded = screen.getAllByRole("row");
     expect(faded[1]).toHaveTextContent("CLE");
     expect(faded[1]).toHaveTextContent("+10.6%");
     expect(faded[4]).toHaveTextContent("MIN");
 
-    fireEvent.click(screen.getByRole("button", { name: "Team" }));
+    fireEvent.click(screen.getByRole("button", { name: /Team/ }));
     const alpha = screen.getAllByRole("row");
     expect(alpha[1]).toHaveTextContent("CLE");
     expect(alpha[2]).toHaveTextContent("MIN");
