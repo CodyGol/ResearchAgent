@@ -1466,14 +1466,30 @@ def _refresh_nba_ats_if_final(slate: list[dict[str, Any]], saved: dict[str, dict
 
 
 def radar_freshness(now: datetime) -> dict[str, Any]:
-    """Dead-man's switch. A tick older than five minutes, or no tick at all, is stale."""
+    """Dead-man's switch. A quiet slate with an old timestamp is idle, not stale."""
 
     try:
         last = _latest_tick_at()
     except RadarStoreError as exc:
         logger.warning("radar health read failed: %s", exc)
         return {"status": "stale", "last_tick_at": None, "age_seconds": None}
-    return freshness_report(last, now)
+    report = freshness_report(last, now)
+    if report["status"] != "stale" or last is None:
+        return report
+    if _slate_has_active(now) is False:
+        return {**report, "status": "idle"}
+    return report
+
+
+def _slate_has_active(now: datetime) -> bool | None:
+    """True when a game is live or within an hour of tip. None when the scoreboard cannot be read."""
+
+    try:
+        slate = _scoreboard()
+    except RadarFeedError as exc:
+        logger.warning("radar health scoreboard failed: %s", exc)
+        return None
+    return any(_tape_game(game, now) for game in slate)
 
 
 def freshness_report(last: datetime | None, now: datetime) -> dict[str, Any]:

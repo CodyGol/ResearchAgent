@@ -8,9 +8,11 @@ import api
 from services.nba.ats_log import _CACHE
 from services.nba.radar import (
     AtsSyncResult,
+    RadarFeedError,
     _refresh_nba_ats_if_final,
     freshness_report,
     just_turned_final,
+    radar_freshness,
     sync_ats,
 )
 
@@ -95,13 +97,60 @@ def test_sync_routes_fail_closed_and_return_the_summary(monkeypatch) -> None:
     }
 
 
-def test_health_radar_is_public_and_500_when_stale(monkeypatch) -> None:
+def test_health_radar_is_public_idle_when_quiet_and_500_when_stale(monkeypatch) -> None:
     client = TestClient(api.app)
     monkeypatch.setattr(api, "radar_freshness", lambda now: {"status": "ok", "last_tick_at": "t", "age_seconds": 12})
     ok = client.get("/health/radar")
     assert ok.status_code == 200
     assert ok.json()["status"] == "ok"
-    monkeypatch.setattr(api, "radar_freshness", lambda now: {"status": "stale", "last_tick_at": None, "age_seconds": None})
+
+    last = "2026-12-16T02:00:00+00:00"
+    monkeypatch.setattr(api, "radar_freshness", lambda now: {"status": "idle", "last_tick_at": last, "age_seconds": 21600})
+    quiet = client.get("/health/radar")
+    assert quiet.status_code == 200
+    assert quiet.json() == {"status": "idle", "last_tick_at": last, "age_seconds": 21600}
+
+    monkeypatch.setattr(api, "radar_freshness", lambda now: {"status": "stale", "last_tick_at": last, "age_seconds": 301})
     stale = client.get("/health/radar")
     assert stale.status_code == 500
     assert stale.json()["status"] == "stale"
+
+
+def test_stale_tick_is_idle_only_when_no_game_is_active(monkeypatch) -> None:
+    now = datetime(2026, 12, 16, 8, 0, tzinfo=timezone.utc)
+    last = now - timedelta(hours=6)
+    monkeypatch.setattr("services.nba.radar._latest_tick_at", lambda: last)
+    monkeypatch.setattr("services.nba.radar._scoreboard", lambda: [{"espnState": "post", "tipoff": None}])
+    quiet = radar_freshness(now)
+    assert quiet["status"] == "idle"
+    assert quiet["last_tick_at"] == last.isoformat()
+    assert quiet["age_seconds"] == 21600
+
+    monkeypatch.setattr("services.nba.radar._scoreboard", lambda: [{"espnState": "in", "tipoff": None}])
+    live = radar_freshness(now)
+    assert live["status"] == "stale"
+    assert live["age_seconds"] == 21600
+
+    monkeypatch.setattr(
+        "services.nba.radar._scoreboard",
+        lambda: [{"espnState": "pre", "tipoff": now + timedelta(minutes=20)}],
+    )
+    assert radar_freshness(now)["status"] == "stale"
+
+    def down() -> list[dict]:
+        raise RadarFeedError("scoreboard request failed")
+
+    monkeypatch.setattr("services.nba.radar._scoreboard", down)
+    assert radar_freshness(now)["status"] == "stale"
+
+    fresh_at = now - timedelta(seconds=30)
+    called = {"scoreboard": 0}
+
+    def unused() -> list[dict]:
+        called["scoreboard"] += 1
+        return [{"espnState": "in", "tipoff": None}]
+
+    monkeypatch.setattr("services.nba.radar._latest_tick_at", lambda: fresh_at)
+    monkeypatch.setattr("services.nba.radar._scoreboard", unused)
+    assert radar_freshness(now)["status"] == "ok"
+    assert called["scoreboard"] == 0

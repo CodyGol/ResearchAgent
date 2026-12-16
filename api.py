@@ -139,10 +139,10 @@ def sync_nfl_ats(x_radar_secret: str | None = Header(default=None, alias="X-Rada
 
 @app.get("/health/radar")
 def health_radar() -> JSONResponse:
-    """Public dead-man's switch. 200 while a tick landed in the last five minutes."""
+    """Public dead-man's switch. 200 when the tape is fresh or the slate is idle."""
 
     report = radar_freshness(datetime.now(timezone.utc))
-    return JSONResponse(status_code=200 if report["status"] == "ok" else 500, content=report)
+    return JSONResponse(status_code=200 if report["status"] in {"ok", "idle"} else 500, content=report)
 
 
 async def event_generator(query: str):

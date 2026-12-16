@@ -62,6 +62,6 @@ gcloud run deploy research-agent-v2 \
   --region us-central1
 ```
 
-A push to `main` runs tests and a Docker build that is not deployed. Set `RADAR_SECRET` on the service. Point `pg_cron` at `POST /internal/radar/tick`, `POST /internal/sync/nba-ats`, and `POST /internal/sync/nfl-ats` with header `X-Radar-Secret`. Point the uptime monitor at `GET /health/radar`: `200` means a tick landed within five minutes, `500` with `"status": "stale"` means it did not.
+A push to `main` runs tests and a Docker build that is not deployed. Set `RADAR_SECRET` on the service. Point `pg_cron` at `POST /internal/radar/tick`, `POST /internal/sync/nba-ats`, and `POST /internal/sync/nfl-ats` with header `X-Radar-Secret`. Point the uptime monitor at `GET /health/radar`: `200` with `"status": "ok"` means a tick landed within five minutes. `200` with `"status": "idle"` means the last write is older than that and no game is live or within an hour of tip. `500` with `"status": "stale"` means a game is active and the tape has gone quiet.
 
 The same service still hosts `POST /research` behind `X-Research-Key`. The live radar uses `services/nba/kalshi_client.py`. The older order-book collector in `services/kalshi/client.py` is a separate library and is not on the tick path.
