@@ -5,7 +5,9 @@ Live data comes from ESPN's public site API. The NBA CDN blocks Cloud Run with a
 
 from __future__ import annotations
 
+import base64
 import hmac
+import json
 import logging
 import os
 import time
@@ -19,14 +21,23 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from services.nba.ats_log import clear_log_cache
-from services.nba.kalshi_client import GameBook, fetch_nba_books, quote_for
-from services.nba.radar_rules import (
-    ScoreSnapshot,
-    buy_low_favorite,
-    cooldown_blocks,
-    pick_run_baseline,
-    scoring_run,
+from services.nba.deadball import (
+    ENTRY_WINDOWS,
+    EntrySignal,
+    SentMark,
+    clock_seconds,
+    deadball_window,
+    format_entry,
+    format_final,
+    near_tip,
+    needs_final_grade,
+    next_entry_key,
+    parse_summary_sides,
+    qualify_side,
+    settlement,
 )
+from services.nba.kalshi_client import GameBook, fetch_nba_books, quote_for
+from services.nba.radar_rules import ScoreSnapshot
 from services.nba.radar_signals import receipt_stamp, signal_view
 from services.nba.team_state import fetch_team_states, leaderboard_row, lookup_state, public_state
 from services.nfl.team_state import NflStateFeedError
@@ -47,6 +58,8 @@ ALERT_TTL = timedelta(minutes=10)
 ALERT_BASE = frozenset({"game_id", "rule_type", "headline", "context_line", "created_at", "expires_at"})
 SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
 SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary"
+ALERT_SUMMARY_URL = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary"
+REQUEST_TIMEOUT_SECONDS = 4.0
 ESPN_STATUS = {"pre": 1, "in": 2, "post": 3}
 EASTERN = ZoneInfo("America/New_York")
 KALSHI_KEYS = (
@@ -66,6 +79,7 @@ ENRICHMENT_KEYS = (
     "home_fg",
     "away_ft",
     "home_ft",
+    "espn_state",
 )
 SHOOTING_KEYS = ("away_fg", "home_fg", "away_ft", "home_ft")
 THREE_STAT = "threePointFieldGoalsMade-threePointFieldGoalsAttempted"
@@ -87,9 +101,14 @@ class TickResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: str
-    live_games: int
+    games: int = 0
+    live_games: int = 0
     alerts_created: int = 0
-    tick_ms: int
+    alerts_sent: int = 0
+    snapshots_written: int = 0
+    games_processed: int = 0
+    errors: int = 0
+    tick_ms: int = 0
 
 
 class AtsSyncResult(BaseModel):
@@ -243,6 +262,14 @@ def radar_tick(x_radar_secret: str | None = Header(default=None, alias=SECRET_HE
         logger.error("radar store failed: %s", exc)
         raise HTTPException(status_code=503, detail="radar store unavailable") from exc
     summary["tick_ms"] = int((time.perf_counter() - started) * 1000)
+    logger.info(
+        "radar tick tick_ms=%s games_processed=%s snapshots_written=%s alerts_sent=%s errors=%s",
+        summary["tick_ms"],
+        summary.get("games_processed", 0),
+        summary.get("snapshots_written", 0),
+        summary.get("alerts_sent", 0),
+        summary.get("errors", 0),
+    )
     return TickResult(**summary)
 
 
@@ -298,94 +325,480 @@ def read_radar() -> RadarBoard:
 
 
 def run_tick(now: datetime | None = None) -> dict[str, Any]:
-    """Pull today's slate, enrich live games, and write games, snapshots, and alerts."""
+    """Scoreboard first. Snapshots only for live and near-tip games. Alerts after the write."""
 
     moment = now or datetime.now(timezone.utc)
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        pending_books = pool.submit(_safe_kalshi_books)
-        slate = _scoreboard()
-        if not slate:
-            # An empty document is not proof the day is empty. Leave the last good slate in place.
-            return {"status": "idle", "live_games": 0, "alerts_created": 0}
-        saved = _saved_lines()
-        lines = _lines_for_missing(slate, saved)
-        rows = [_basic_row(game, saved.get(str(game["gameId"])), lines.get(str(game["gameId"])), moment) for game in slate]
-        keep_ids = [row["game_id"] for row in rows]
-        live = [game for game in slate if int(game.get("gameStatus") or 0) == 2]
-        boxes = _box_scores([str(game["gameId"]) for game in live]) if live else {}
-        books = _kalshi_result(pending_books)
-    quotes = {
-        row["game_id"]: quote_for(books, row["away_team"], row["home_team"], game.get("gameDate"))
-        for game, row in zip(slate, rows, strict=True)
-    }
-    if not live:
-        _write_games([_game_write_row(row, quotes.get(row["game_id"]) or {}, saved.get(row["game_id"])) for row in rows], keep_ids)
-        _refresh_nba_ats_if_final(slate, saved)
-        return {"status": "idle", "live_games": 0, "alerts_created": 0}
+    errors = 0
+    slate = _scoreboard()
+    active = [game for game in slate if _tape_game(game, moment)]
+    post = [game for game in slate if game.get("espnState") == "post"]
+    if not active:
+        pending = _finals_pending([str(game["gameId"]) for game in post]) if post else []
+        if not pending:
+            return _tick_body("idle", games=0, errors=errors)
+        sent, grade_errors = _grade_finals(pending, {str(game["gameId"]): game for game in post})
+        return _tick_body("ok", games=len(pending), games_processed=len(pending), alerts_sent=sent, errors=errors + grade_errors)
 
-    _write_games(rows, keep_ids)
-    states = _team_states()
-    alerts_created = 0
-    enriched: list[dict[str, Any]] = []
-    for game, row in zip(slate, rows, strict=True):
-        if int(game.get("gameStatus") or 0) != 2:
-            enriched.append(row)
+    errors = 0
+    game_ids = [str(game["gameId"]) for game in active]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        books_job = pool.submit(_safe_kalshi_books)
+        baseline_job = pool.submit(_load_baselines, game_ids)
+        books = _kalshi_result(books_job)
+        baselines = _baseline_result(baseline_job)
+    try:
+        saved = _saved_lines()
+    except RadarStoreError as exc:
+        logger.exception("radar saved slate unavailable: %s", exc)
+        saved = {}
+        errors += 1
+    lines = _lines_for_missing(slate, saved)
+    built: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for game in slate:
+        try:
+            built.append((_basic_row(game, saved.get(str(game["gameId"])), lines.get(str(game["gameId"])), moment), game))
+        except Exception as exc:
+            logger.exception("radar game skipped game_id=%s: %s", game.get("gameId"), exc)
+            errors += 1
+    rows = [row for row, _game in built]
+    quotes: dict[str, dict[str, Any]] = {}
+    snapshots: list[dict[str, Any]] = []
+    taped: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for row, game in built:
+        if not _tape_game(game, moment):
             continue
         game_id = str(game["gameId"])
-        summary = boxes.get(game_id)
-        if summary is None:
-            # Score and clock stay on the scoreboard values already written into the row.
-            enriched.append(row)
-            continue
-        current = _apply_summary(row, summary)
-        if int(current["game_status"]) != 2:
-            current["current_run_text"] = ""
-            enriched.append(current)
-            continue
-        _insert_snapshot(current, moment, quotes.get(game_id) or {}, saved.get(game_id))
-        baseline = pick_run_baseline(_recent_snapshots(game_id), moment)
-        assessment = (
-            scoring_run(
-                away_team=current["away_team"],
-                home_team=current["home_team"],
-                away_score=current["away_score"],
-                home_score=current["home_score"],
-                then_away=baseline.away_score,
-                then_home=baseline.home_score,
-            )
-            if baseline is not None
-            else None
+        try:
+            quote = quote_for(books, row["away_team"], row["home_team"], game.get("gameDate"))
+            quotes[game_id] = quote
+            current = _game_write_row(row, quote, saved.get(game_id))
+            snapshot = _snapshot_row(current, moment, quote, saved.get(game_id))
+            snapshot["espn_state"] = str(game.get("espnState") or "") or None
+            snapshots.append(snapshot)
+            taped.append((game, current))
+        except Exception as exc:
+            logger.exception("radar snapshot skipped game_id=%s: %s", game_id, exc)
+            errors += 1
+    written = _insert_snapshots(snapshots)
+    sent = 0
+    try:
+        sent += _send_entries(taped, baselines, moment)
+        post_ids = [str(game["gameId"]) for game in post]
+        graded, grade_errors = _grade_finals(_finals_pending(post_ids), {str(game["gameId"]): game for game in post})
+        sent += graded
+        errors += grade_errors
+    except Exception as exc:
+        logger.exception("radar alerts failed after snapshots: %s", exc)
+        errors += 1
+    try:
+        keep_ids = [row["game_id"] for row in rows]
+        _write_games(
+            [_game_write_row(row, quotes.get(row["game_id"]) or {}, saved.get(row["game_id"])) for row in rows],
+            keep_ids,
         )
-        current["current_run_text"] = assessment.current_run_text if assessment is not None else ""
-        pending = [
-            buy_low_favorite(
-                period=current["period"],
-                pregame_spread=current["pregame_spread"],
-                pregame_favorite=current["pregame_favorite"],
-                away_team=current["away_team"],
-                home_team=current["home_team"],
-                away_score=current["away_score"],
-                home_score=current["home_score"],
-                favorite_state=_favorite_tag(states, current.get("pregame_favorite")),
-            )
-        ]
-        if assessment is not None and assessment.alert is not None:
-            pending.append(assessment.alert)
-        for alert in pending:
-            if alert is None:
-                continue
-            if cooldown_blocks(_active_expiry(game_id, alert.rule_type, moment), moment):
-                continue
-            _insert_alert(game_id, alert.rule_type, alert.headline, alert.context_line, moment, current, _alert_quote(quotes.get(game_id) or {}))
-            alerts_created += 1
-        enriched.append(current)
-
-    _write_games(
-        [_game_write_row(row, quotes.get(row["game_id"]) or {}, saved.get(row["game_id"])) for row in enriched],
-        keep_ids,
+        _refresh_nba_ats_if_final(slate, saved)
+    except Exception as exc:
+        logger.exception("radar slate write failed: %s", exc)
+        errors += 1
+    return _tick_body(
+        "ok",
+        games=len(active),
+        live_games=sum(1 for game in active if game.get("espnState") == "in"),
+        games_processed=len(taped),
+        snapshots_written=written,
+        alerts_sent=sent,
+        errors=errors,
     )
-    _refresh_nba_ats_if_final(slate, saved)
-    return {"status": "ok", "live_games": len(live), "alerts_created": alerts_created}
+
+
+def _tick_body(
+    status: str,
+    *,
+    games: int,
+    errors: int,
+    live_games: int = 0,
+    games_processed: int = 0,
+    snapshots_written: int = 0,
+    alerts_sent: int = 0,
+) -> dict[str, Any]:
+    return {
+        "status": status,
+        "games": games,
+        "live_games": live_games,
+        "games_processed": games_processed,
+        "snapshots_written": snapshots_written,
+        "alerts_sent": alerts_sent,
+        "alerts_created": alerts_sent,
+        "errors": errors,
+    }
+
+
+def _tape_game(game: dict[str, Any], moment: datetime) -> bool:
+    state = str(game.get("espnState") or "")
+    if state == "post":
+        return False
+    if state == "in":
+        return True
+    return near_tip(state, game.get("tipoff"), moment)
+
+
+def _last_play(competition: dict[str, Any]) -> str:
+    situation = competition.get("situation") if isinstance(competition.get("situation"), dict) else {}
+    play = situation.get("lastPlay")
+    if isinstance(play, dict):
+        return str(play.get("text") or "")
+    return str(play or "")
+
+
+def _insert_snapshots(rows: list[dict[str, Any]]) -> int:
+    if not rows:
+        return 0
+    try:
+        _insert_many("radar_snapshots", rows)
+    except RadarStoreError as exc:
+        logger.exception("radar snapshots failed: %s", exc)
+        return 0
+    return len(rows)
+
+
+def _insert_many(table: str, rows: list[dict[str, Any]]) -> None:
+    attempt = rows
+    dropped: list[str] = []
+    while True:
+        try:
+            _execute(_client().table(table).insert(attempt))
+            return
+        except RadarStoreError as exc:
+            if not _missing_receipt_columns(exc):
+                raise
+            if "enrichment" not in dropped:
+                attempt = [_without(row, ENRICHMENT_KEYS) for row in rows]
+                dropped.append("enrichment")
+                logger.warning("%s enrichment columns missing; wrote the rows without them", table)
+                continue
+            if "kalshi" not in dropped:
+                attempt = [_without(row, KALSHI_KEYS) for row in attempt]
+                dropped.append("kalshi")
+                logger.warning("%s kalshi columns missing; wrote the rows without them", table)
+                continue
+            raise
+
+
+def _load_baselines(game_ids: list[str]) -> dict[str, dict[str, dict[str, Any]]]:
+    if not game_ids:
+        return {}
+    try:
+        rows = _rpc("get_radar_baselines", {"p_game_ids": game_ids})
+    except RadarStoreError as exc:
+        logger.warning("radar baselines unavailable: %s", exc)
+        return {}
+    found: dict[str, dict[str, dict[str, Any]]] = {}
+    for row in rows:
+        found.setdefault(str(row.get("game_id") or ""), {})[str(row.get("row_kind") or "")] = row
+    return found
+
+
+def _baseline_result(pending: Any) -> dict[str, dict[str, dict[str, Any]]]:
+    try:
+        loaded = pending.result()
+    except Exception as exc:
+        logger.warning("radar baselines failed: %s", exc)
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _sent_marks(game_ids: list[str]) -> list[SentMark]:
+    if not game_ids:
+        return []
+    rows = _rows(
+        _execute(
+            _client()
+            .table("radar_alerts_sent")
+            .select("alert_key,game_id,window_type,team,entry_ask")
+            .in_("game_id", game_ids)
+        )
+    )
+    return [
+        SentMark(
+            alert_key=str(row.get("alert_key") or ""),
+            game_id=str(row.get("game_id") or ""),
+            team=str(row.get("team") or ""),
+            entry_ask=_optional_int(row.get("entry_ask")),
+            window_type=str(row.get("window_type") or ""),
+        )
+        for row in rows
+    ]
+
+
+def _finals_pending(game_ids: list[str]) -> list[str]:
+    if not game_ids:
+        return []
+    try:
+        marks = _sent_marks(game_ids)
+    except RadarStoreError as exc:
+        logger.warning("radar dedupe read failed: %s", exc)
+        return []
+    return [game_id for game_id in dict.fromkeys(game_ids) if needs_final_grade(marks, game_id)]
+
+
+def _send_entries(
+    taped: list[tuple[dict[str, Any], dict[str, Any]]],
+    baselines: dict[str, dict[str, dict[str, Any]]],
+    moment: datetime,
+) -> int:
+    game_ids = [str(game["gameId"]) for game, _row in taped]
+    try:
+        marks = _sent_marks(game_ids)
+    except RadarStoreError as exc:
+        logger.warning("radar dedupe read failed: %s", exc)
+        return 0
+    ready: list[tuple[dict[str, Any], dict[str, Any], str, EntrySignal, str, str, str]] = []
+    for game, row in taped:
+        game_id = str(game["gameId"])
+        latest = (baselines.get(game_id) or {}).get("latest") or {}
+        window = deadball_window(
+            status_name=str(game.get("statusName") or ""),
+            period=int(game.get("period") or 0),
+            clock_seconds_value=float(game.get("clockSeconds") or 0),
+            espn_state=str(game.get("espnState") or ""),
+            completed=bool(game.get("completed")),
+            last_play=str(game.get("lastPlay") or ""),
+            previous_period=_optional_int(latest.get("period")),
+            previous_clock=None if latest.get("clock") is None else str(latest.get("clock")),
+            clock_text=str(game.get("gameClock") or ""),
+        )
+        if window not in ENTRY_WINDOWS:
+            continue
+        close = (baselines.get(game_id) or {}).get("close") or {}
+        for side in ("away", "home"):
+            signal = _entry_signal(side, row, close)
+            if signal is None:
+                continue
+            team = str(row[f"{side}_team"])
+            opponent = str(row["home_team" if side == "away" else "away_team"])
+            alert_key = next_entry_key(marks, game_id, team, signal.entry_ask)
+            if alert_key is None:
+                continue
+            ready.append((game, row, window, signal, alert_key, team, opponent))
+    summaries = _alert_summaries(ready)
+    sent = 0
+    for game, row, window, signal, alert_key, team, opponent in ready:
+        parsed = summaries.get(str(game["gameId"]))
+        text = format_entry(
+            window=window,
+            away=str(row["away_team"]),
+            away_score=int(row["away_score"]),
+            home=str(row["home_team"]),
+            home_score=int(row["home_score"]),
+            team=team,
+            opponent=opponent,
+            signal=signal,
+            team_line=None if parsed is None else parsed.get(team),
+            opp_line=None if parsed is None else parsed.get(opponent),
+        )
+        if not _send_telegram(text):
+            continue
+        _record_sent(
+            game_id=str(game["gameId"]),
+            alert_key=alert_key,
+            window_type=window,
+            team=team,
+            close_ask=signal.close_ask,
+            entry_ask=signal.entry_ask,
+            maker_bid=signal.maker_bid,
+            moment=moment,
+        )
+        marks.append(SentMark(alert_key, str(game["gameId"]), team, signal.entry_ask, window))
+        sent += 1
+    return sent
+
+
+def _entry_signal(side: str, row: dict[str, Any], close: dict[str, Any]) -> EntrySignal | None:
+    entry_ask = _optional_int(row.get(f"kalshi_{side}_ask"))
+    entry_bid = _optional_int(row.get(f"kalshi_{side}_bid"))
+    close_ask = _optional_int(close.get(f"kalshi_{side}_ask"))
+    qualified = qualify_side(
+        close_ask=close_ask,
+        entry_ask=entry_ask,
+        entry_bid=entry_bid,
+        open_interest=_optional_int(row.get("kalshi_open_interest")),
+    )
+    if qualified is None or entry_ask is None or entry_bid is None or close_ask is None:
+        return None
+    maker, spread, drop, interest = qualified
+    return EntrySignal(
+        team=str(row[f"{side}_team"]),
+        close_ask=close_ask,
+        entry_ask=entry_ask,
+        entry_bid=entry_bid,
+        maker_bid=maker,
+        spread=spread,
+        drop=drop,
+        open_interest=interest,
+    )
+
+
+def _alert_summaries(
+    ready: list[tuple[dict[str, Any], dict[str, Any], str, EntrySignal, str, str, str]],
+) -> dict[str, dict[str, Any] | None]:
+    periods = {str(game["gameId"]): int(game.get("period") or 0) for game, *_rest in ready}
+
+    def load(game_id: str) -> tuple[str, dict[str, Any] | None]:
+        try:
+            with httpx.Client(timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS)) as client:
+                payload = _get_json(client, ALERT_SUMMARY_URL, {"event": game_id}, retry=True)
+        except Exception as exc:
+            logger.warning("radar alert summary failed game_id=%s: %s", game_id, exc)
+            return game_id, None
+        return game_id, parse_summary_sides(payload, periods.get(game_id, 0))
+
+    found: dict[str, dict[str, Any] | None] = {}
+    if not periods:
+        return found
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for game_id, parsed in pool.map(load, list(periods)):
+            found[game_id] = parsed
+    return found
+
+
+def _grade_finals(game_ids: list[str], games: dict[str, dict[str, Any]]) -> tuple[int, int]:
+    if not game_ids:
+        return 0, 0
+    try:
+        marks = _sent_marks(game_ids)
+        baselines = _load_baselines(game_ids)
+    except RadarStoreError as exc:
+        logger.warning("radar grade read failed: %s", exc)
+        return 0, 1
+    sent = 0
+    errors = 0
+    for game_id in game_ids:
+        if not needs_final_grade(marks, game_id):
+            continue
+        game = games.get(game_id)
+        if game is None:
+            continue
+        try:
+            text = _final_text(game, marks, baselines.get(game_id) or {})
+        except Exception as exc:
+            logger.exception("radar final grade failed game_id=%s: %s", game_id, exc)
+            errors += 1
+            continue
+        if not _send_telegram(text):
+            errors += 1
+            continue
+        _record_sent(game_id, f"{game_id}:FINAL", "FINAL", "FINAL", None, None, None, datetime.now(timezone.utc))
+        sent += 1
+    return sent, errors
+
+
+def _final_text(game: dict[str, Any], marks: list[SentMark], baseline: dict[str, dict[str, Any]]) -> str:
+    away = str((game.get("awayTeam") or {}).get("teamTricode") or "")
+    home = str((game.get("homeTeam") or {}).get("teamTricode") or "")
+    away_score = int((game.get("awayTeam") or {}).get("score") or 0)
+    home_score = int((game.get("homeTeam") or {}).get("score") or 0)
+    peak = baseline.get("peak") or {}
+    game_id = str(game.get("gameId") or "")
+    grades: list[tuple[str, int | None, int | None, str]] = []
+    seen: set[str] = set()
+    for mark in marks:
+        if mark.game_id != game_id or mark.window_type == "FINAL" or mark.team in seen:
+            continue
+        seen.add(mark.team)
+        bid_key = "kalshi_away_bid" if mark.team == away else "kalshi_home_bid"
+        grades.append((mark.team, mark.entry_ask, _optional_int(peak.get(bid_key)), settlement(mark.team, away, away_score, home, home_score)))
+    return format_final(away=away, away_score=away_score, home=home, home_score=home_score, grades=grades)
+
+
+def _record_sent(
+    game_id: str,
+    alert_key: str,
+    window_type: str,
+    team: str,
+    close_ask: int | None,
+    entry_ask: int | None,
+    maker_bid: int | None,
+    moment: datetime,
+) -> None:
+    try:
+        _execute(
+            _client().table("radar_alerts_sent").insert(
+                {
+                    "alert_key": alert_key,
+                    "game_id": game_id,
+                    "window_type": window_type,
+                    "team": team,
+                    "close_ask": close_ask,
+                    "entry_ask": entry_ask,
+                    "maker_bid": maker_bid,
+                    "sent_at": moment.isoformat(),
+                }
+            )
+        )
+    except RadarStoreError as exc:
+        logger.warning("radar alert receipt failed key=%s: %s", alert_key, exc)
+
+
+def _send_telegram(text: str) -> bool:
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if not token or not chat:
+        logger.warning("telegram credentials missing; alert kept off the wire")
+        return False
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    try:
+        with httpx.Client(timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS)) as client:
+            for attempt in range(2):
+                response = client.post(url, json={"chat_id": chat, "text": text})
+                if response.status_code == 429 or response.status_code >= 500:
+                    if attempt == 0:
+                        time.sleep(0.25)
+                        continue
+                if response.status_code >= 400:
+                    logger.warning("telegram send failed status=%s", response.status_code)
+                    return False
+                return True
+    except Exception as exc:
+        logger.warning("telegram send failed: %s", exc)
+        return False
+    return False
+
+
+def _rpc(name: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+    from config import settings
+
+    key = settings.supabase_key or ""
+    if not key_is_service_role(key):
+        raise RadarStoreError("SUPABASE_KEY must be the service_role key")
+    base = str(settings.supabase_url or "").rstrip("/")
+    if not base:
+        raise RadarStoreError("supabase client is not configured")
+    response = httpx.post(
+        f"{base}/rest/v1/rpc/{name}",
+        json=params,
+        headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS),
+    )
+    if response.status_code >= 400:
+        raise RadarStoreError(response.text)
+    payload = response.json()
+    if not isinstance(payload, list):
+        raise RadarStoreError("rpc payload was not a list")
+    return [row for row in payload if isinstance(row, dict)]
+
+
+def key_is_service_role(key: str) -> bool:
+    """True when the Supabase key's JWT role claim is service_role."""
+
+    parts = (key or "").split(".")
+    if len(parts) < 2:
+        return False
+    try:
+        padded = parts[1] + "=" * (-len(parts[1]) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded))
+    except Exception:
+        return False
+    return isinstance(payload, dict) and payload.get("role") == "service_role"
 
 
 def load_board(now: datetime) -> RadarBoard:
@@ -457,10 +870,15 @@ def _espn_client() -> httpx.Client:
     return httpx.Client(timeout=httpx.Timeout(FEED_TIMEOUT_SECONDS))
 
 
-def _get_json(client: httpx.Client, url: str, params: dict[str, str] | None = None) -> dict[str, Any]:
+def _get_json(
+    client: httpx.Client,
+    url: str,
+    params: dict[str, str] | None = None,
+    *,
+    retry: bool = False,
+) -> dict[str, Any]:
     try:
-        response = client.get(url, params=params)
-        response.raise_for_status()
+        response = _get_with_retry(client, url, params, retry=retry)
         payload = response.json()
     except Exception as exc:
         raise RadarFeedError("espn request failed") from exc
@@ -469,10 +887,25 @@ def _get_json(client: httpx.Client, url: str, params: dict[str, str] | None = No
     return payload
 
 
+def _get_with_retry(
+    client: httpx.Client,
+    url: str,
+    params: dict[str, str] | None,
+    *,
+    retry: bool,
+) -> httpx.Response:
+    response = client.get(url, params=params)
+    if retry and (response.status_code == 429 or response.status_code >= 500):
+        time.sleep(0.25)
+        response = client.get(url, params=params)
+    response.raise_for_status()
+    return response
+
+
 def _scoreboard() -> list[dict[str, Any]]:
     try:
-        with _espn_client() as client:
-            payload = _get_json(client, SCOREBOARD_URL)
+        with httpx.Client(timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS)) as client:
+            payload = _get_json(client, SCOREBOARD_URL, retry=True)
     except RadarFeedError:
         raise
     except Exception as exc:
@@ -482,7 +915,11 @@ def _scoreboard() -> list[dict[str, Any]]:
         raise RadarFeedError("scoreboard payload has no events list")
     slate: list[dict[str, Any]] = []
     for event in events:
-        game = _event_game(event)
+        try:
+            game = _event_game(event)
+        except Exception as exc:
+            logger.exception("radar event skipped: %s", exc)
+            continue
         if game is not None:
             slate.append(game)
     return slate
@@ -498,7 +935,8 @@ def _event_game(event: Any) -> dict[str, Any] | None:
     status = event.get("status") if isinstance(event.get("status"), dict) else {}
     if not status and isinstance(competition.get("status"), dict):
         status = competition["status"]
-    state = str(((status.get("type") or {}) if isinstance(status.get("type"), dict) else {}).get("state") or "").lower()
+    kind = status.get("type") if isinstance(status.get("type"), dict) else {}
+    state = str(kind.get("state") or "").lower()
     game_status = ESPN_STATUS.get(state)
     if game_status is None:
         return None
@@ -537,6 +975,12 @@ def _event_game(event: Any) -> dict[str, Any] | None:
         "awayFt": str(teams["away"].get("ft") or ""),
         "homeFt": str(teams["home"].get("ft") or ""),
         "spreadLine": _spread_from_odds(odds),
+        "espnState": state,
+        "statusName": str(kind.get("name") or ""),
+        "completed": bool(kind.get("completed")),
+        "clockSeconds": clock_seconds(str(status.get("displayClock") or "")),
+        "lastPlay": _last_play(competition),
+        "tipoff": _parse_ts(event.get("date") or competition.get("date")),
     }
 
 
@@ -1135,6 +1579,7 @@ def _snapshot_row(
         "period": row["period"],
         "clock": row["clock"],
         "captured_at": moment.isoformat(),
+        "espn_state": str(row.get("espn_state") or "") or None,
         **_alert_quote(quote),
     }
     if quote.get("kalshi_open_interest") is not None:
@@ -1288,6 +1733,10 @@ def _optional_int(value: Any) -> int | None:
 
 
 def _client() -> Any:
+    from config import settings
+
+    if not key_is_service_role(settings.supabase_key or ""):
+        raise RadarStoreError("SUPABASE_KEY must be the service_role key")
     try:
         from db.client import get_client
 

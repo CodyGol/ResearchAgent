@@ -1,0 +1,222 @@
+"""Dead-ball windows, entry gates, and the overnight tick."""
+
+from __future__ import annotations
+
+import base64
+import json
+from datetime import datetime, timedelta, timezone
+
+from services.nba import radar
+from services.nba.deadball import (
+    EntrySignal,
+    SentMark,
+    SideLine,
+    clock_seconds,
+    deadball_window,
+    format_entry,
+    format_final,
+    near_tip,
+    needs_final_grade,
+    next_entry_key,
+    qualify_side,
+    settlement,
+)
+from services.nba.radar import key_is_service_role
+
+NOW = datetime(2026, 12, 16, 2, 0, tzinfo=timezone.utc)
+
+
+def _jwt(payload: dict) -> str:
+    body = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip("=")
+    return f"header.{body}.sig"
+
+
+def test_service_role_claim() -> None:
+    assert key_is_service_role(_jwt({"role": "service_role"}))
+    assert not key_is_service_role(_jwt({"role": "anon"}))
+    assert not key_is_service_role("not-a-jwt")
+
+
+def test_clock_and_near_tip() -> None:
+    assert clock_seconds("7:51") == 471
+    assert clock_seconds("") == 0
+    assert near_tip("pre", NOW + timedelta(minutes=30), NOW)
+    assert not near_tip("pre", NOW + timedelta(hours=2), NOW)
+    assert not near_tip("in", NOW, NOW)
+    assert not near_tip("pre", None, NOW)
+
+
+def test_windows_prefer_final_then_period_end_over_timeout() -> None:
+    common = dict(
+        espn_state="in",
+        completed=False,
+        last_play="Official timeout",
+        previous_period=1,
+        previous_clock="0:00",
+        clock_text="0:00",
+    )
+    assert deadball_window(status_name="STATUS_FINAL", period=4, clock_seconds_value=0, **common) == "FINAL"
+    assert deadball_window(status_name="STATUS_HALFTIME", period=2, clock_seconds_value=0, **common) == "HALFTIME"
+    assert deadball_window(status_name="STATUS_END_PERIOD", period=3, clock_seconds_value=0, **common) == "END_Q3"
+    assert deadball_window(status_name="STATUS_END_PERIOD", period=1, clock_seconds_value=0, **common) == "END_Q1"
+    assert (
+        deadball_window(
+            status_name="STATUS_IN_PROGRESS",
+            period=2,
+            clock_seconds_value=400,
+            espn_state="in",
+            completed=False,
+            last_play="Official timeout",
+            previous_period=2,
+            previous_clock="6:40",
+            clock_text="6:40",
+        )
+        == "TIMEOUT"
+    )
+    assert (
+        deadball_window(
+            status_name="STATUS_IN_PROGRESS",
+            period=4,
+            clock_seconds_value=30,
+            espn_state="in",
+            completed=False,
+            last_play="Official timeout",
+            previous_period=4,
+            previous_clock="0:30",
+            clock_text="0:30",
+        )
+        is None
+    )
+
+
+def test_entry_gates_and_dedupe() -> None:
+    assert qualify_side(close_ask=70, entry_ask=55, entry_bid=53, open_interest=5000) == (54, 2, 15, 5000)
+    assert qualify_side(close_ask=70, entry_ask=54, entry_bid=52, open_interest=5000) == (53, 2, 16, 5000)
+    assert qualify_side(close_ask=70, entry_ask=24, entry_bid=22, open_interest=9000) is None
+    assert qualify_side(close_ask=70, entry_ask=56, entry_bid=54, open_interest=9000) is None
+    assert qualify_side(close_ask=68, entry_ask=54, entry_bid=52, open_interest=9000) is None
+    assert qualify_side(close_ask=70, entry_ask=54, entry_bid=50, open_interest=9000) is None
+    assert qualify_side(close_ask=70, entry_ask=54, entry_bid=52, open_interest=4999) is None
+    assert qualify_side(close_ask=None, entry_ask=54, entry_bid=52, open_interest=9000) is None
+
+    sent: list[SentMark] = []
+    assert next_entry_key(sent, "g", "BOS", 40) == "g:BOS:1"
+    sent.append(SentMark("g:BOS:1", "g", "BOS", 48, "TIMEOUT"))
+    assert next_entry_key(sent, "g", "BOS", 41) is None
+    assert next_entry_key(sent, "g", "BOS", 40) == "g:BOS:2"
+    sent.append(SentMark("g:NYK:1", "g", "NYK", 50, "END_Q1"))
+    assert next_entry_key(sent, "g", "BOS", 30) is None
+    assert needs_final_grade(sent, "g")
+    sent.append(SentMark("g:FINAL", "g", "FINAL", None, "FINAL"))
+    assert not needs_final_grade(sent, "g")
+    assert not needs_final_grade([], "g")
+
+
+def test_messages_stay_factual() -> None:
+    signal = EntrySignal("BOS", 70, 40, 38, 39, 2, 30, 12500)
+    text = format_entry(
+        window="HALFTIME",
+        away="BOS",
+        away_score=48,
+        home="NYK",
+        home_score=55,
+        team="BOS",
+        opponent="NYK",
+        signal=signal,
+        team_line=None,
+        opp_line=None,
+    )
+    assert "3PT:" not in text
+    assert "surging" not in text.lower()
+    assert "paper" not in text.lower()
+    assert "Close 70¢ → Live 40¢" in text
+    assert "OI $12.5k" in text
+    with_stats = format_entry(
+        window="END_Q1",
+        away="BOS",
+        away_score=20,
+        home="NYK",
+        home_score=22,
+        team="BOS",
+        opponent="NYK",
+        signal=signal,
+        team_line=SideLine(4, 10, 40, 3, 2, 6, ("Tatum 3",)),
+        opp_line=SideLine(2, 8, 25, 1, 1, 4, ()),
+    )
+    assert "3PT:" in with_stats
+    assert "Fouls: Tatum 3" in with_stats
+    grade = format_final(away="BOS", away_score=110, home="NYK", home_score=102, grades=[("BOS", 40, 61, settlement("BOS", "BOS", 110, "NYK", 102))])
+    assert grade.startswith("FINAL GRADE")
+    assert "WON" in grade
+
+
+def _game(game_id: str, state: str, tipoff: datetime | None = None) -> dict:
+    return {
+        "gameId": game_id,
+        "espnState": state,
+        "gameStatus": {"pre": 1, "in": 2, "post": 3}[state],
+        "period": 2,
+        "gameClock": "6:40",
+        "clockSeconds": 400,
+        "statusName": "STATUS_IN_PROGRESS",
+        "completed": False,
+        "lastPlay": "",
+        "gameDate": "2026-12-16",
+        "tipoff": tipoff,
+        "awayTeam": {"teamTricode": "BOS", "score": 48},
+        "homeTeam": {"teamTricode": "NYK", "score": 55},
+    }
+
+
+def test_overnight_post_slate_stays_idle(monkeypatch) -> None:
+    calls = {"kalshi": 0, "snapshots": 0, "pending": 0}
+    monkeypatch.setattr(radar, "_scoreboard", lambda: [_game("post-1", "post")])
+    monkeypatch.setattr(radar, "fetch_nba_books", lambda: calls.__setitem__("kalshi", calls["kalshi"] + 1) or {})
+    monkeypatch.setattr(radar, "_insert_snapshots", lambda rows: calls.__setitem__("snapshots", len(rows)) or 0)
+    monkeypatch.setattr(radar, "_finals_pending", lambda ids: calls.__setitem__("pending", 1) or [])
+
+    body = radar.run_tick(NOW)
+
+    assert body == {
+        "status": "idle",
+        "games": 0,
+        "live_games": 0,
+        "games_processed": 0,
+        "snapshots_written": 0,
+        "alerts_sent": 0,
+        "alerts_created": 0,
+        "errors": 0,
+    }
+    assert calls == {"kalshi": 0, "snapshots": 0, "pending": 1}
+
+
+def test_far_pregame_slate_does_not_touch_dedupe(monkeypatch) -> None:
+    calls = {"pending": 0}
+    monkeypatch.setattr(radar, "_scoreboard", lambda: [_game("pre-1", "pre", NOW + timedelta(hours=5))])
+    monkeypatch.setattr(radar, "_finals_pending", lambda ids: calls.__setitem__("pending", 1) or [])
+
+    body = radar.run_tick(NOW)
+
+    assert body["status"] == "idle"
+    assert body["games"] == 0
+    assert calls["pending"] == 0
+
+
+def test_live_tick_skips_post_snapshots(monkeypatch) -> None:
+    written: list[dict] = []
+    monkeypatch.setattr(radar, "_scoreboard", lambda: [_game("live-1", "in"), _game("post-1", "post")])
+    monkeypatch.setattr(radar, "fetch_nba_books", lambda: {})
+    monkeypatch.setattr(radar, "_load_baselines", lambda game_ids: {})
+    monkeypatch.setattr(radar, "_saved_lines", lambda: {})
+    monkeypatch.setattr(radar, "_write_games", lambda rows, keep_ids: None)
+    monkeypatch.setattr(radar, "_refresh_nba_ats_if_final", lambda slate, saved: None)
+    monkeypatch.setattr(radar, "_send_entries", lambda taped, baselines, moment: 0)
+    monkeypatch.setattr(radar, "_finals_pending", lambda ids: [])
+    monkeypatch.setattr(radar, "_insert_snapshots", lambda rows: written.extend(rows) or len(rows))
+
+    body = radar.run_tick(NOW)
+
+    assert [row["game_id"] for row in written] == ["live-1"]
+    assert written[0]["espn_state"] == "in"
+    assert body["snapshots_written"] == 1
+    assert body["games"] == 1

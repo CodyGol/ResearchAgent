@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -81,13 +82,7 @@ def fetch_nba_books() -> dict[BookKey, GameBook]:
 
     try:
         with httpx.Client(timeout=httpx.Timeout(TIMEOUT_SECONDS)) as client:
-            response = client.get(
-                MARKETS_URL,
-                params={"series_ticker": "KXNBAGAME", "status": "open", "limit": 200},
-                headers={"Accept": "application/json"},
-            )
-            response.raise_for_status()
-            payload = response.json()
+            payload = _get_markets(client)
     except Exception as exc:
         logger.warning("kalshi nba markets unavailable: %s", exc)
         return {}
@@ -98,6 +93,32 @@ def fetch_nba_books() -> dict[BookKey, GameBook]:
     if isinstance(payload, dict) and payload.get("cursor"):
         logger.warning("kalshi nba markets page was truncated at %s rows", len(markets))
     return parse_nba_books(markets)
+
+
+def _get_markets(client: httpx.Client) -> dict:
+    """One markets page. A fast 429 or 5xx is retried once. A timeout is not."""
+
+    params = {"series_ticker": "KXNBAGAME", "status": "open", "limit": 200}
+    headers = {"Accept": "application/json"}
+    response: httpx.Response | None = None
+    for attempt in range(2):
+        response = client.get(MARKETS_URL, params=params, headers=headers)
+        if response.status_code == 429 or response.status_code >= 500:
+            if attempt == 0:
+                time.sleep(0.25)
+                continue
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError("kalshi markets payload was not an object")
+        return payload
+    if response is None:
+        raise RuntimeError("kalshi markets request did not run")
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict):
+        raise ValueError("kalshi markets payload was not an object")
+    return payload
 
 
 def parse_nba_books(markets: list[object]) -> dict[BookKey, GameBook]:

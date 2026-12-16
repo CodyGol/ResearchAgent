@@ -50,7 +50,7 @@ uv run pytest
 cd research-client && npm test && npm run build
 ```
 
-Supabase: run the files in `db/migrations/` in the SQL editor, in numeric order. `010_team_state_migration.sql` and `010b_kalshi_radar.sql` are both required. The API does not apply SQL. Radar prices stay empty until `010b_kalshi_radar.sql` and `014_radar_snapshot_enrichment.sql` have been applied.
+Supabase: run the files in `db/migrations/` in the SQL editor, in numeric order. `010_team_state_migration.sql` and `010b_kalshi_radar.sql` are both required. The API does not apply SQL. Radar prices stay empty until `010b_kalshi_radar.sql` and `014_radar_snapshot_enrichment.sql` have been applied. Dead-ball alerts need `015_radar_deadball.sql`, a service-role `SUPABASE_KEY`, and `TELEGRAM_BOT_TOKEN` plus `TELEGRAM_CHAT_ID`. Overnight ticks stay idle when nothing is live or within an hour of tip and no final grade is waiting.
 
 Cloud Run, from a built image:
 
