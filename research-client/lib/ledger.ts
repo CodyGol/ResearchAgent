@@ -61,11 +61,12 @@ export function formatCents(value: number | null | undefined, signed = true): st
   return `${rounded > 0 ? "+" : "-"}${body}¢`;
 }
 
-export function formatPnlCents(value: number | null | undefined): string {
+/** `net_pnl` is cents per contract. One hundred contracts is that same number in dollars. */
+export function formatPnlDollars(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
   const rounded = Math.round(value * 100) / 100;
-  if (rounded === 0) return "0.00¢";
-  return `${rounded > 0 ? "+" : "-"}${Math.abs(rounded).toFixed(2)}¢`;
+  if (rounded === 0) return "$0.00";
+  return `${rounded > 0 ? "+" : "-"}$${Math.abs(rounded).toFixed(2)}`;
 }
 
 export function sumNetPnl(receipts: LedgerReceipt[]): number {

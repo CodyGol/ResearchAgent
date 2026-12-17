@@ -5,7 +5,7 @@ import {
   formatAge,
   formatCents,
   formatLedgerDate,
-  formatPnlCents,
+  formatPnlDollars,
   formatRecord,
   formatRoi,
   isLedgerPayload,
@@ -128,11 +128,7 @@ export function RadarScreen({
             />
             <Metric label="Fee-Adjusted ROI" value={summary ? formatRoi(summary.fee_adjusted_roi) : "—"} />
             <Metric label="Avg Entry vs. Close" value={summary ? formatCents(summary.avg_entry_vs_close) : "—"} />
-            <Metric
-              label="Net P&L"
-              value={ledger ? formatPnlCents(sumNetPnl(receipts)) : "—"}
-              detail={ledger ? "per contract" : undefined}
-            />
+            <Metric label="Overall Net P&L" value={ledger ? formatPnlDollars(sumNetPnl(receipts)) : "—"} />
           </div>
           {ledgerFailed ? <p className="mt-3 text-xs text-zinc-500">Settled receipts are unavailable.</p> : null}
         </section>
@@ -168,7 +164,7 @@ export function RadarScreen({
                         <td className={`px-4 py-3 ${outcome === "WIN" ? "text-emerald-400/80" : outcome === "LOSS" ? "text-rose-400/80" : "text-zinc-400"}`}>
                           {outcome ?? "—"}
                         </td>
-                        <td className={pnlClass(receipt.net_pnl)}>{formatPnlCents(receipt.net_pnl)}</td>
+                        <td className={pnlClass(receipt.net_pnl)}>{formatPnlDollars(receipt.net_pnl)}</td>
                       </tr>
                     );
                   })}
@@ -182,8 +178,9 @@ export function RadarScreen({
           <p className="max-w-3xl text-sm leading-6 text-zinc-500">
             Signals are generated automatically by an unattended deterministic pipeline. A dead-ball window, an orderbook
             liquidity check, and a fee-adjusted spread decide whether a receipt is recorded. This page publishes a receipt
-            only after the game is settled. Nothing here is edited by hand. P&amp;L is graded conservatively at the
-            taker ask minus Kalshi&apos;s taker fee, and resting limit orders reduce that fee drag further.
+            only after the game is settled. Nothing here is edited by hand. Overall dollar P&amp;L is the sum of settled
+            signals, each filled at 100 contracts and graded conservatively at the taker ask minus Kalshi&apos;s taker fee.
+            Resting limit orders reduce that fee drag further.
           </p>
         </footer>
       </main>
