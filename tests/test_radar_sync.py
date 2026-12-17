@@ -13,6 +13,7 @@ from services.nba.radar import (
     freshness_report,
     just_turned_final,
     radar_freshness,
+    run_tick,
     sync_ats,
 )
 
@@ -154,3 +155,69 @@ def test_stale_tick_is_idle_only_when_no_game_is_active(monkeypatch) -> None:
     monkeypatch.setattr("services.nba.radar._scoreboard", unused)
     assert radar_freshness(now)["status"] == "ok"
     assert called["scoreboard"] == 0
+
+
+def test_second_tick_claims_once_and_does_not_resend(monkeypatch) -> None:
+    now = datetime(2026, 12, 17, 2, 0, tzinfo=timezone.utc)
+    sent: list[str] = []
+    claimed: list[dict[str, object]] = []
+    seen: set[str] = set()
+    slate = [
+        {
+            "gameId": "g1",
+            "espnState": "in",
+            "gameStatus": 2,
+            "period": 2,
+            "gameClock": "0:00",
+            "clockSeconds": 0.0,
+            "statusName": "STATUS_HALFTIME",
+            "completed": False,
+            "lastPlay": "",
+            "gameDate": "2026-12-17",
+            "tipoff": now,
+            "awayTeam": {"teamTricode": "BOS", "score": 48},
+            "homeTeam": {"teamTricode": "NYK", "score": 55},
+        }
+    ]
+
+    def claim(**kwargs: object) -> bool:
+        key = str(kwargs["alert_key"])
+        if key in seen:
+            return False
+        seen.add(key)
+        claimed.append(kwargs)
+        return True
+
+    monkeypatch.setattr("services.nba.radar._scoreboard", lambda: slate)
+    monkeypatch.setattr("services.nba.radar.fetch_nba_books", lambda: {})
+    monkeypatch.setattr("services.nba.radar._load_baselines", lambda game_ids: {
+        "g1": {"close": {"kalshi_away_ask": 70, "kalshi_home_ask": 50}, "latest": {"period": 2, "clock": "12:00"}}
+    })
+    monkeypatch.setattr("services.nba.radar._saved_lines", lambda: {})
+    monkeypatch.setattr("services.nba.radar._insert_snapshots", lambda rows: len(rows))
+    monkeypatch.setattr("services.nba.radar._write_games", lambda rows, keep_ids: None)
+    monkeypatch.setattr("services.nba.radar._refresh_nba_ats_if_final", lambda board, saved: None)
+    monkeypatch.setattr("services.nba.radar._sent_marks", lambda game_ids: [])
+    monkeypatch.setattr("services.nba.radar._alert_summaries", lambda ready: {})
+    monkeypatch.setattr("services.nba.radar.get_kalshi_orderbook", lambda ticker: None)
+    monkeypatch.setattr("services.nba.radar._send_telegram", lambda text: sent.append(text) or True)
+    monkeypatch.setattr("services.nba.radar._record_sent", claim)
+    monkeypatch.setattr(
+        "services.nba.radar.quote_for",
+        lambda books, away, home, game_date: {
+            "kalshi_away_bid": 38,
+            "kalshi_away_ask": 40,
+            "kalshi_away_ticker": "KX-BOS",
+            "kalshi_home_bid": 33,
+            "kalshi_home_ask": 35,
+            "kalshi_home_ticker": "KX-NYK",
+            "kalshi_open_interest": 10000,
+        },
+    )
+
+    run_tick(now)
+    run_tick(now)
+
+    assert len(sent) == 1
+    assert sum(1 for row in claimed if row["tier"] == "SUB_60") == 1
+    assert sum(1 for row in claimed if row["tier"] == "TIER_1") == 1

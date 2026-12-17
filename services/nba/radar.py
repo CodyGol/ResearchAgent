@@ -13,6 +13,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -23,6 +24,7 @@ from pydantic import BaseModel, ConfigDict
 from services.nba.ats_log import clear_log_cache
 from services.nba.deadball import (
     ENTRY_WINDOWS,
+    MAKER_FEE_MULTIPLIER,
     SUB_60,
     TIER_1,
     EntrySignal,
@@ -42,6 +44,7 @@ from services.nba.deadball import (
     settlement,
 )
 from services.nba.kalshi_client import GameBook, fetch_nba_books, get_kalshi_orderbook, quote_for
+from services.nba.kalshi_fees import FeeInputError, kalshi_fee
 from services.nba.radar_rules import ScoreSnapshot
 from services.nba.radar_signals import receipt_stamp, signal_view
 from services.nba.team_state import fetch_team_states, leaderboard_row, lookup_state, public_state
@@ -330,6 +333,17 @@ def read_radar() -> RadarBoard:
         raise HTTPException(status_code=503, detail="radar store unavailable") from exc
 
 
+@router.get("/api/ledger")
+def read_ledger() -> dict[str, Any]:
+    """Settled TIER_1 receipts. Open alerts stay off this response."""
+
+    try:
+        return load_ledger()
+    except RadarStoreError as exc:
+        logger.error("radar ledger read failed: %s", exc)
+        raise HTTPException(status_code=503, detail="radar store unavailable") from exc
+
+
 def run_tick(now: datetime | None = None) -> dict[str, Any]:
     """Scoreboard first. Snapshots only for live and near-tip games. Alerts after the write."""
 
@@ -611,25 +625,26 @@ def _dispatch_entry(
     parsed: dict[str, Any] | None,
     moment: datetime,
 ) -> str:
-    """Log every trigger. Telegram only for TIER_1, and only after the send succeeds."""
+    """Claim the receipt first. Telegram for TIER_1 happens only after that insert succeeds."""
 
     tier = alert_tier(signal.close_ask)
     game_id = str(row["game_id"])
+    logged = _record_sent(
+        game_id=game_id,
+        alert_key=alert_key,
+        window_type=window,
+        team=team,
+        close_ask=signal.close_ask,
+        entry_ask=signal.entry_ask,
+        maker_bid=signal.maker_bid,
+        moment=moment,
+        tier=tier,
+    )
+    if not logged:
+        return "skipped"
     if tier == SUB_60:
-        logged = _record_sent(
-            game_id=game_id,
-            alert_key=alert_key,
-            window_type=window,
-            team=team,
-            close_ask=signal.close_ask,
-            entry_ask=signal.entry_ask,
-            maker_bid=signal.maker_bid,
-            moment=moment,
-            tier=tier,
-        )
-        if logged:
-            logger.info("radar sub_60 logged key=%s", alert_key)
-        return "logged" if logged else "skipped"
+        logger.info("radar sub_60 logged key=%s", alert_key)
+        return "logged"
     side = "away" if team == str(row.get("away_team") or "") else "home"
     ticker = str(row.get(f"kalshi_{side}_ticker") or "")
     depth = _orderbook_depth(ticker, signal.maker_bid)
@@ -648,19 +663,9 @@ def _dispatch_entry(
         wave=2 if alert_key.endswith(":2") else None,
     )
     if not _send_telegram(text):
+        logger.warning("radar telegram failed after claim key=%s", alert_key)
         return "skipped"
-    logged = _record_sent(
-        game_id=game_id,
-        alert_key=alert_key,
-        window_type=window,
-        team=team,
-        close_ask=signal.close_ask,
-        entry_ask=signal.entry_ask,
-        maker_bid=signal.maker_bid,
-        moment=moment,
-        tier=tier,
-    )
-    return "sent" if logged else "skipped"
+    return "sent"
 
 
 def _orderbook_depth(ticker: str, maker_bid: int) -> tuple[int, int] | None:
@@ -744,13 +749,14 @@ def _grade_finals(game_ids: list[str], games: dict[str, dict[str, Any]]) -> tupl
             logger.exception("radar final grade failed game_id=%s: %s", game_id, exc)
             errors += 1
             continue
-        if audible and not _send_telegram(text):
-            errors += 1
-            continue
         if not _write_entry_grades(game, entries):
             errors += 1
             continue
         if not _record_sent(game_id, f"{game_id}:FINAL", "FINAL", "FINAL", None, None, None, datetime.now(timezone.utc)):
+            errors += 1
+            continue
+        if audible and not _send_telegram(text):
+            logger.warning("radar final telegram failed after claim game_id=%s", game_id)
             errors += 1
             continue
         if audible:
@@ -791,9 +797,6 @@ def _write_entry_grades(game: dict[str, Any], entries: list[SentMark]) -> bool:
         try:
             _execute(_client().table("radar_alerts_sent").update(payload).eq("alert_key", mark.alert_key))
         except RadarStoreError as exc:
-            if _missing_receipt_columns(exc):
-                logger.warning("radar grade columns missing; outcome left unset key=%s", mark.alert_key)
-                return True
             logger.warning("radar grade write failed key=%s: %s", mark.alert_key, exc)
             return False
     return True
@@ -925,6 +928,122 @@ def key_is_service_role(key: str) -> bool:
     except Exception:
         return False
     return isinstance(payload, dict) and payload.get("role") == "service_role"
+
+
+def load_ledger() -> dict[str, Any]:
+    """Settled TIER_1 rows only. radar_alerts_sent has no matchup column, so that field is null."""
+
+    rows = _rows(
+        _execute(
+            _client()
+            .table("radar_alerts_sent")
+            .select("sent_at,game_id,team,entry_ask,close_ask,maker_bid,max_bid_after,outcome")
+            .eq("tier", TIER_1)
+            .not_.is_("outcome", "null")
+            .order("sent_at", desc=True)
+        )
+    )
+    receipts: list[dict[str, Any]] = []
+    nets: list[Decimal | None] = []
+    fills: list[Decimal] = []
+    gaps: list[Decimal] = []
+    for row in rows:
+        if row.get("outcome") is None:
+            continue
+        fill = _ledger_fill(row)
+        net = _ledger_net_pnl(str(row.get("outcome") or ""), fill)
+        entry = _optional_int(row.get("entry_ask"))
+        close = _optional_int(row.get("close_ask"))
+        if entry is not None and close is not None:
+            gaps.append(Decimal(close - entry))
+        if net is not None and fill is not None:
+            nets.append(net)
+            fills.append(Decimal(fill))
+        else:
+            nets.append(None)
+        receipts.append(
+            {
+                "timestamp": _ledger_timestamp(row.get("sent_at")),
+                "game_id": str(row.get("game_id") or ""),
+                "matchup": None,
+                "team": str(row.get("team") or ""),
+                "entry_ask": entry,
+                "close_ask": close,
+                "max_bid_after": _optional_int(row.get("max_bid_after")),
+                "outcome": str(row.get("outcome") or ""),
+                "net_pnl": None if net is None else float(net),
+            }
+        )
+    return {"summary": _ledger_summary(receipts, nets, fills, gaps), "receipts": receipts}
+
+
+def _ledger_summary(
+    receipts: list[dict[str, Any]],
+    nets: list[Decimal | None],
+    fills: list[Decimal],
+    gaps: list[Decimal],
+) -> dict[str, Any]:
+    priced = [net for net in nets if net is not None]
+    capital = sum(fills, Decimal(0))
+    if priced and capital > 0:
+        roi = float((sum(priced, Decimal(0)) / capital).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
+    else:
+        roi = None
+    if gaps:
+        average = float((sum(gaps, Decimal(0)) / Decimal(len(gaps))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    else:
+        average = None
+    return {
+        "settled_count": len(receipts),
+        "fee_adjusted_roi": roi,
+        "avg_entry_vs_close": average,
+        "max_drawdown": _max_drawdown(priced),
+    }
+
+
+def _max_drawdown(chronological_newest_first: list[Decimal]) -> float:
+    equity = Decimal(0)
+    peak = Decimal(0)
+    drawdown = Decimal(0)
+    for net in reversed(chronological_newest_first):
+        equity += net
+        if equity > peak:
+            peak = equity
+        drop = peak - equity
+        if drop > drawdown:
+            drawdown = drop
+    return float(drawdown.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def _ledger_fill(row: dict[str, Any]) -> int | None:
+    fill = _optional_int(row.get("maker_bid"))
+    if fill is None:
+        return _optional_int(row.get("entry_ask"))
+    return fill
+
+
+def _ledger_net_pnl(outcome: str, fill: int | None) -> Decimal | None:
+    """Cents of profit on one maker contract after the Kalshi maker fee. A loss settles at 0."""
+
+    if fill is None or not 0 < fill < 100:
+        return None
+    try:
+        fee_cents = kalshi_fee(Decimal(fill) / Decimal(100), 1, MAKER_FEE_MULTIPLIER) * Decimal(100)
+    except FeeInputError:
+        return None
+    payout = Decimal(100) if outcome == "WON" else Decimal(0)
+    return (payout - Decimal(fill) - fee_cents).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _ledger_timestamp(value: Any) -> str | None:
+    if isinstance(value, datetime):
+        return value.isoformat()
+    parsed = _parse_ts(value)
+    if parsed is not None:
+        return parsed.isoformat()
+    if isinstance(value, str) and value:
+        return value
+    return None
 
 
 def load_board(now: datetime) -> RadarBoard:
