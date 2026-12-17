@@ -61,10 +61,30 @@ export function formatCents(value: number | null | undefined, signed = true): st
   return `${rounded > 0 ? "+" : "-"}${body}¢`;
 }
 
-export function formatDrawdown(value: number | null | undefined): string {
+export function formatPnlCents(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
-  if (value === 0) return "0¢";
-  return formatCents(-Math.abs(value));
+  const rounded = Math.round(value * 100) / 100;
+  if (rounded === 0) return "0.00¢";
+  return `${rounded > 0 ? "+" : "-"}${Math.abs(rounded).toFixed(2)}¢`;
+}
+
+export function sumNetPnl(receipts: LedgerReceipt[]): number {
+  return receipts.reduce((total, receipt) => {
+    if (typeof receipt.net_pnl !== "number" || !Number.isFinite(receipt.net_pnl)) return total;
+    return total + receipt.net_pnl;
+  }, 0);
+}
+
+export function formatRecord(receipts: LedgerReceipt[]): string {
+  if (receipts.length === 0) return "0";
+  let wins = 0;
+  let losses = 0;
+  for (const receipt of receipts) {
+    const label = outcomeLabel(receipt.outcome);
+    if (label === "WIN") wins += 1;
+    else if (label === "LOSS") losses += 1;
+  }
+  return `${wins}–${losses}`;
 }
 
 export function formatRoi(fraction: number | null | undefined): string {
@@ -91,15 +111,16 @@ export function formatLedgerDate(iso: string | null): string {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: "UTC",
+    timeZone: "America/Los_Angeles",
+    timeZoneName: "short",
   }).format(date);
 }
 
 export function outcomeLabel(outcome: string): "WIN" | "LOSS" | null {
-  if (outcome === "WON") return "WIN";
-  if (outcome === "LOST") return "LOSS";
+  const normalized = outcome.trim().toUpperCase();
+  if (normalized === "WON" || normalized === "WIN") return "WIN";
+  if (normalized === "LOST" || normalized === "LOSS") return "LOSS";
   return null;
 }

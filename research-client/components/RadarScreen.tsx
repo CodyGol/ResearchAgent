@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import {
   formatAge,
   formatCents,
-  formatDrawdown,
   formatLedgerDate,
+  formatPnlCents,
+  formatRecord,
   formatRoi,
   isLedgerPayload,
   outcomeLabel,
   parseHealth,
+  sumNetPnl,
   type HealthReport,
   type LedgerPayload,
 } from "@/lib/ledger";
@@ -119,10 +121,18 @@ export function RadarScreen({
       <main className="mx-auto max-w-5xl px-6 py-10">
         <section aria-label="Scoreboard">
           <div className="grid gap-px border border-zinc-800 bg-zinc-800 sm:grid-cols-2 lg:grid-cols-4">
-            <Metric label="Settled Receipts" value={summary ? String(summary.settled_count) : "—"} />
+            <Metric
+              label="Record"
+              value={ledger ? formatRecord(receipts) : "—"}
+              detail={ledger ? `${summary?.settled_count ?? 0} settled` : undefined}
+            />
             <Metric label="Fee-Adjusted ROI" value={summary ? formatRoi(summary.fee_adjusted_roi) : "—"} />
             <Metric label="Avg Entry vs. Close" value={summary ? formatCents(summary.avg_entry_vs_close) : "—"} />
-            <Metric label="Max Drawdown" value={summary ? formatDrawdown(summary.max_drawdown) : "—"} />
+            <Metric
+              label="Net P&L"
+              value={ledger ? formatPnlCents(sumNetPnl(receipts)) : "—"}
+              detail={ledger ? "per contract" : undefined}
+            />
           </div>
           {ledgerFailed ? <p className="mt-3 text-xs text-zinc-500">Settled receipts are unavailable.</p> : null}
         </section>
@@ -138,11 +148,10 @@ export function RadarScreen({
                 <caption className="sr-only">Settled TIER_1 receipts, newest first</caption>
                 <thead>
                   <tr className="border-b border-zinc-800 text-left text-xs tracking-wide text-zinc-500">
-                    <th scope="col" className="px-4 py-3 font-normal">Date</th>
+                    <th scope="col" className="px-4 py-3 font-normal">Alert Time</th>
                     <th scope="col" className="px-4 py-3 font-normal">Team</th>
-                    <th scope="col" className="px-4 py-3 font-normal">Entry Ask</th>
-                    <th scope="col" className="px-4 py-3 font-normal">Close Fair</th>
-                    <th scope="col" className="px-4 py-3 font-normal">Max Bid After</th>
+                    <th scope="col" className="px-4 py-3 font-normal">Entry</th>
+                    <th scope="col" className="px-4 py-3 font-normal">Close</th>
                     <th scope="col" className="px-4 py-3 font-normal">Outcome</th>
                     <th scope="col" className="px-4 py-3 font-normal">Net P&amp;L</th>
                   </tr>
@@ -156,11 +165,10 @@ export function RadarScreen({
                         <td className="px-4 py-3 text-zinc-100">{receipt.team}</td>
                         <td className="px-4 py-3">{formatCents(receipt.entry_ask, false)}</td>
                         <td className="px-4 py-3">{formatCents(receipt.close_ask, false)}</td>
-                        <td className="px-4 py-3">{formatCents(receipt.max_bid_after, false)}</td>
                         <td className={`px-4 py-3 ${outcome === "WIN" ? "text-emerald-400/80" : outcome === "LOSS" ? "text-rose-400/80" : "text-zinc-400"}`}>
                           {outcome ?? "—"}
                         </td>
-                        <td className={pnlClass(receipt.net_pnl)}>{formatCents(receipt.net_pnl)}</td>
+                        <td className={pnlClass(receipt.net_pnl)}>{formatPnlCents(receipt.net_pnl)}</td>
                       </tr>
                     );
                   })}
@@ -174,7 +182,8 @@ export function RadarScreen({
           <p className="max-w-3xl text-sm leading-6 text-zinc-500">
             Signals are generated automatically by an unattended deterministic pipeline. A dead-ball window, an orderbook
             liquidity check, and a fee-adjusted spread decide whether a receipt is recorded. This page publishes a receipt
-            only after the game is settled. Nothing here is edited by hand.
+            only after the game is settled. Nothing here is edited by hand. P&amp;L is graded conservatively at the
+            taker ask minus Kalshi&apos;s taker fee, and resting limit orders reduce that fee drag further.
           </p>
         </footer>
       </main>
@@ -182,11 +191,12 @@ export function RadarScreen({
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <article className="bg-zinc-950 px-4 py-5">
       <h2 className="text-xs tracking-wide text-zinc-500">{label}</h2>
       <p className="mt-3 text-2xl tabular-nums text-zinc-100">{value}</p>
+      {detail ? <p className="mt-1 text-xs tabular-nums text-zinc-500">{detail}</p> : null}
     </article>
   );
 }
