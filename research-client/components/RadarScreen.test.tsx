@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { RadarScreen } from "@/components/RadarScreen";
 import type { HealthReport, LedgerPayload } from "@/lib/ledger";
@@ -60,7 +60,8 @@ describe("RadarScreen", () => {
     expect(screen.getByRole("cell", { name: "+38¢" })).toHaveClass("text-emerald-400/80");
     expect(screen.getByText("40¢")).toBeInTheDocument();
     expect(screen.getByText("70¢")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Recent signals" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Historical Backtest" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "ATS ROI" })).not.toBeInTheDocument();
   });
 
   it("renders an em dash for null live metrics and an empty tape", async () => {
@@ -77,22 +78,6 @@ describe("RadarScreen", () => {
     expect(screen.getByText("Awaiting first settled TIER_1 receipt")).toBeInTheDocument();
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     expect(screen.queryByText("NaN")).not.toBeInTheDocument();
-  });
-
-  it("shows the static historical baseline without inventing a tape", async () => {
-    render(
-      <RadarScreen
-        loadHealthReport={() => Promise.resolve(health)}
-        loadSettled={() => Promise.resolve(emptyLedger)}
-        intervalMs={60_000}
-      />,
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: "Historical Backtest" }));
-    expect(screen.getByText(/9,143 snapshots \/ 30 games/)).toBeInTheDocument();
-    expect(screen.getByText("Wave 1 +42.9%")).toBeInTheDocument();
-    expect(screen.getByText("Wave 2 +73.2%")).toBeInTheDocument();
-    expect(screen.getByText("Awaiting first settled TIER_1 receipt")).toBeInTheDocument();
   });
 
   it("marks the heartbeat ERROR when health cannot be read", async () => {

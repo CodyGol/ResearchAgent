@@ -8,8 +8,8 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "NBA ATS Profitability · 2026–27",
-  description: "Flat -110 unit ROI for the 2026–27 NBA regular season.",
+  title: "NBA Dead-Ball Ledger",
+  description: "Settled NBA dead-ball receipts from an unattended pipeline.",
 };
 
 export const viewport: Viewport = {

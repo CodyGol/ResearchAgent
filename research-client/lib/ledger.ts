@@ -29,13 +29,6 @@ export type HealthReport = {
   age_seconds: number | null;
 };
 
-export const HISTORICAL_BACKTEST = {
-  snapshots: 9143,
-  games: 30,
-  wave1Roi: 42.9,
-  wave2Roi: 73.2,
-} as const;
-
 export function isLedgerPayload(value: unknown): value is LedgerPayload {
   if (!value || typeof value !== "object") return false;
   const summary = (value as { summary?: unknown }).summary;
@@ -79,10 +72,6 @@ export function formatRoi(fraction: number | null | undefined): string {
   const percent = Math.round(fraction * 1000) / 10;
   if (percent === 0) return "0%";
   return `${percent > 0 ? "+" : ""}${percent.toFixed(1)}%`;
-}
-
-export function formatPercentPoints(value: number): string {
-  return `+${value.toFixed(1)}%`;
 }
 
 export function formatAge(ageSeconds: number | null, lastTickAt: string | null): string {
