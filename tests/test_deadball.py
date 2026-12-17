@@ -5,22 +5,29 @@ from __future__ import annotations
 import base64
 import json
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 from services.nba import radar
 from services.nba.deadball import (
+    SUB_60,
+    TIER_1,
     EntrySignal,
     SentMark,
     SideLine,
+    alert_tier,
     clock_seconds,
     deadball_window,
     format_entry,
     format_final,
+    maker_savings,
     near_tip,
     needs_final_grade,
     next_entry_key,
     qualify_side,
+    queue_depth,
     settlement,
 )
+from services.nba.kalshi_fees import kalshi_fee
 from services.nba.radar import key_is_service_role
 
 NOW = datetime(2026, 12, 16, 2, 0, tzinfo=timezone.utc)
@@ -127,10 +134,13 @@ def test_messages_stay_factual() -> None:
         opp_line=None,
     )
     assert "3PT:" not in text
+    assert "FTA:" not in text
     assert "surging" not in text.lower()
     assert "paper" not in text.lower()
     assert "Close 70¢ → Live 40¢" in text
     assert "OI $12.5k" in text
+    assert "Book: N/A" in text
+    assert "Save $" in text
     with_stats = format_entry(
         window="END_Q1",
         away="BOS",
@@ -144,6 +154,7 @@ def test_messages_stay_factual() -> None:
         opp_line=SideLine(2, 8, 25, 1, 1, 4, ()),
     )
     assert "3PT:" in with_stats
+    assert "FTA:" not in with_stats
     assert "Fouls: Tatum 3" in with_stats
     grade = format_final(away="BOS", away_score=110, home="NYK", home_score=102, grades=[("BOS", 40, 61, settlement("BOS", "BOS", 110, "NYK", 102))])
     assert grade.startswith("FINAL GRADE")
@@ -220,3 +231,135 @@ def test_live_tick_skips_post_snapshots(monkeypatch) -> None:
     assert written[0]["espn_state"] == "in"
     assert body["snapshots_written"] == 1
     assert body["games"] == 1
+
+
+def _signal(close_ask: int) -> EntrySignal:
+    return EntrySignal("BOS", close_ask, 40, 38, 39, 2, close_ask - 40, 12500)
+
+
+def test_tier_splits_at_60_and_wave_two_tags_the_card() -> None:
+    assert alert_tier(60) == TIER_1
+    assert alert_tier(59) == SUB_60
+    assert queue_depth([(38, 100), (39, 1240)], 39) == (39, 1240)
+    assert queue_depth([(38, 800)], 39) == (38, 800)
+    spread, fee, total = maker_savings(40, 39)
+    taker = kalshi_fee(Decimal("0.40"), 100)
+    maker = kalshi_fee(Decimal("0.39"), 100, Decimal("0.25"))
+    assert spread == Decimal(1)
+    assert fee == taker - maker
+    assert total == spread + fee
+    card = format_entry(
+        window="HALFTIME",
+        away="BOS",
+        away_score=48,
+        home="NYK",
+        home_score=55,
+        team="BOS",
+        opponent="NYK",
+        signal=_signal(70),
+        team_line=SideLine(4, 10, 40, 3, 2, 6, ()),
+        opp_line=SideLine(2, 8, 25, 1, 1, 4, ()),
+        depth=(39, 1240),
+        wave=2,
+    )
+    assert card.startswith("🔥 WAVE-2 PRIORITY")
+    assert "Book: 1,240 @ 39¢" in card
+    assert "FTA:" not in card
+
+
+def test_sub_60_is_logged_without_telegram_and_tier_1_wave_2_is_sent(monkeypatch) -> None:
+    recorded: list[dict] = []
+    sent: list[str] = []
+    books = {"calls": 0}
+
+    def record(**kwargs: object) -> bool:
+        recorded.append(kwargs)
+        return True
+
+    def telegram(text: str) -> bool:
+        sent.append(text)
+        return True
+
+    def book(ticker: str) -> list[tuple[int, int]]:
+        books["calls"] += 1
+        return [(39, 1240)]
+
+    monkeypatch.setattr(radar, "_record_sent", record)
+    monkeypatch.setattr(radar, "_send_telegram", telegram)
+    monkeypatch.setattr(radar, "get_kalshi_orderbook", book)
+    row = {
+        "game_id": "g1",
+        "away_team": "BOS",
+        "home_team": "NYK",
+        "away_score": 48,
+        "home_score": 55,
+        "kalshi_away_ticker": "KXNBAGAME-26DEC17BOSNYK-BOS",
+    }
+    quiet = radar._dispatch_entry(row, "HALFTIME", _signal(59), "g1:BOS:2", "BOS", "NYK", None, NOW)
+    assert quiet == "logged"
+    assert recorded[0]["tier"] == SUB_60
+    assert books["calls"] == 0
+    loud = radar._dispatch_entry(row, "HALFTIME", _signal(70), "g1:BOS:2", "BOS", "NYK", None, NOW)
+    assert loud == "sent"
+    assert recorded[1]["tier"] == TIER_1
+    assert sent[0].startswith("🔥 WAVE-2 PRIORITY")
+    assert len(sent) == 1
+
+
+def test_final_grader_writes_outcomes_once(monkeypatch) -> None:
+    updates: list[tuple[object, dict]] = []
+    finals: list[str] = []
+    telegrams: list[str] = []
+
+    class Query:
+        def __init__(self) -> None:
+            self.payload: dict | None = None
+            self.key: object = None
+
+        def update(self, payload: dict) -> "Query":
+            self.payload = payload
+            return self
+
+        def eq(self, column: str, value: str) -> "Query":
+            self.key = (column, value)
+            return self
+
+        def execute(self) -> object:
+            updates.append((self.key, self.payload or {}))
+            return type("Response", (), {"data": []})()
+
+    class Client:
+        def table(self, name: str) -> Query:
+            return Query()
+
+    monkeypatch.setattr(radar, "_client", lambda: Client())
+    monkeypatch.setattr(radar, "_max_bid_after", lambda game_id, team, away, sent_at: 61 if team == "BOS" else 44)
+    monkeypatch.setattr(radar, "_send_telegram", lambda text: telegrams.append(text) or True)
+    monkeypatch.setattr(radar, "_load_baselines", lambda game_ids: {})
+
+    def record(*args: object, **kwargs: object) -> bool:
+        finals.append(str(args[1] if len(args) > 1 else kwargs.get("alert_key")))
+        return True
+
+    monkeypatch.setattr(radar, "_record_sent", record)
+    entry = SentMark("g:BOS:2", "g", "BOS", 40, "HALFTIME", 70, NOW)
+    silent = SentMark("g:NYK:1", "g", "NYK", 48, "END_Q1", 55, NOW)
+    game = {
+        "gameId": "g",
+        "awayTeam": {"teamTricode": "BOS", "score": 110},
+        "homeTeam": {"teamTricode": "NYK", "score": 102},
+    }
+    monkeypatch.setattr(radar, "_sent_marks", lambda game_ids: [entry, silent])
+    sent, errors = radar._grade_finals(["g"], {"g": game})
+    assert errors == 0
+    assert sent == 1
+    assert len(telegrams) == 1
+    assert finals == ["g:FINAL"]
+    assert {key: payload["outcome"] for key, payload in updates} == {("alert_key", "g:BOS:2"): "WON", ("alert_key", "g:NYK:1"): "LOST"}
+    assert updates[0][1]["max_bid_after"] == 61
+
+    monkeypatch.setattr(radar, "_sent_marks", lambda game_ids: [entry, SentMark("g:FINAL", "g", "FINAL", None, "FINAL")])
+    sent_again, errors_again = radar._grade_finals(["g"], {"g": game})
+    assert (sent_again, errors_again) == (0, 0)
+    assert len(telegrams) == 1
+    assert len(updates) == 2

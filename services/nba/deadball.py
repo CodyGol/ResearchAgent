@@ -4,9 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
+
+from services.nba.kalshi_fees import FeeInputError, kalshi_fee
 
 NEAR_TIP_SECONDS = 60 * 60
 ENTRY_WINDOWS = frozenset({"TIMEOUT", "END_Q1", "HALFTIME", "END_Q3"})
+TIER_1 = "TIER_1"
+SUB_60 = "SUB_60"
+MAKER_FEE_MULTIPLIER = Decimal("0.25")
+SAVINGS_CONTRACTS = 100
 
 
 @dataclass(frozen=True)
@@ -16,6 +23,8 @@ class SentMark:
     team: str
     entry_ask: int | None
     window_type: str
+    close_ask: int | None = None
+    sent_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -149,6 +158,50 @@ def needs_final_grade(sent: list[SentMark], game_id: str) -> bool:
     return entered and not graded
 
 
+def alert_tier(close_ask: int) -> str:
+    """TIER_1 goes to Telegram. SUB_60 is logged and stays silent."""
+
+    return TIER_1 if close_ask >= 60 else SUB_60
+
+
+def queue_depth(levels: list[tuple[int, int]] | None, maker_bid: int) -> tuple[int, int] | None:
+    """Contracts at maker_bid, or the highest bid when that price is absent."""
+
+    if not levels:
+        return None
+    exact = [size for price, size in levels if price == maker_bid and size > 0]
+    if exact:
+        return maker_bid, sum(exact)
+    positive = [(price, size) for price, size in levels if size > 0]
+    if not positive:
+        return None
+    return max(positive)
+
+
+def maker_savings(entry_ask_cents: int, maker_bid_cents: int) -> tuple[Decimal, Decimal, Decimal] | None:
+    """Dollars saved per 100 contracts: spread, taker-minus-maker fee, and the sum.
+
+    Taker fee is ``0.07 * C * P * (1-P)``. Maker fee is one quarter of that rate
+    (``0.0175``), the same ceiling to $0.0001 used by ``kalshi_fee``.
+    """
+
+    if maker_bid_cents >= entry_ask_cents:
+        spread = Decimal(0)
+    else:
+        spread = Decimal(entry_ask_cents - maker_bid_cents)
+    try:
+        taker = kalshi_fee(Decimal(entry_ask_cents) / Decimal(100), SAVINGS_CONTRACTS)
+        maker = kalshi_fee(
+            Decimal(maker_bid_cents) / Decimal(100),
+            SAVINGS_CONTRACTS,
+            MAKER_FEE_MULTIPLIER,
+        )
+    except FeeInputError:
+        return None
+    fee = taker - maker
+    return spread, fee, spread + fee
+
+
 def format_entry(
     *,
     window: str,
@@ -161,17 +214,21 @@ def format_entry(
     signal: EntrySignal,
     team_line: SideLine | None,
     opp_line: SideLine | None,
+    depth: tuple[int, int] | None = None,
+    wave: int | None = None,
 ) -> str:
     diff = home_score - away_score
     signed = f"+{diff}" if diff > 0 else str(diff)
     oi = f"${signal.open_interest / 1000:.1f}k"
-    lines = [
-        f"{window} | {away} {away_score} @ {home} {home_score} ({signed})",
-        (
-            f"{team}: Close {signal.close_ask}¢ → Live {signal.entry_ask}¢ (-{signal.drop}¢) | "
-            f"Ref Maker: {signal.maker_bid}¢ (Spread {signal.spread}¢ · OI {oi})"
-        ),
-    ]
+    lines: list[str] = []
+    if wave == 2:
+        lines.append("🔥 WAVE-2 PRIORITY")
+    lines.append(f"{window} | {away} {away_score} @ {home} {home_score} ({signed})")
+    lines.append(
+        f"{team}: Close {signal.close_ask}¢ → Live {signal.entry_ask}¢ (-{signal.drop}¢) | "
+        f"Ref Maker: {signal.maker_bid}¢ (Spread {signal.spread}¢ · OI {oi})"
+    )
+    lines.append(_book_line(signal, depth))
     if team_line is None or opp_line is None:
         return "\n".join(lines)
     lines.append(
@@ -180,8 +237,7 @@ def format_entry(
     )
     lines.append(
         f"Poss: {team} {_num(team_line.turnovers)} TO / {_num(team_line.oreb)} OREB | "
-        f"{opponent} {_num(opp_line.turnovers)} TO / {_num(opp_line.oreb)} OREB | "
-        f"FTA: {_num(team_line.fta)}–{_num(opp_line.fta)}"
+        f"{opponent} {_num(opp_line.turnovers)} TO / {_num(opp_line.oreb)} OREB"
     )
     fouls = ", ".join(team_line.fouls + opp_line.fouls) or "None"
     lines.append(f"Fouls: {fouls}")
@@ -204,6 +260,12 @@ def format_final(
         peak_text = "—" if peak is None else f"{peak}¢"
         lines.append(f"{team}: entry {entry_text} → max bid {peak_text} | {outcome}")
     return "\n".join(lines)
+
+
+def grade_outcome(team: str, away: str, away_score: int, home: str, home_score: int) -> str:
+    """Stored result. A tie is LOST because the column is only WON or LOST."""
+
+    return "WON" if settlement(team, away, away_score, home, home_score) == "WON" else "LOST"
 
 
 def settlement(team: str, away: str, away_score: int, home: str, home_score: int) -> str:
@@ -269,6 +331,23 @@ def parse_summary_sides(payload: dict, period: int) -> dict[str, SideLine]:
         if abbr not in merged:
             merged[abbr] = SideLine(fouls=tuple(names))
     return merged
+
+
+def _book_line(signal: EntrySignal, depth: tuple[int, int] | None) -> str:
+    saved = maker_savings(signal.entry_ask, signal.maker_bid)
+    money = "fee N/A" if saved is None else (
+        f"Save {_dollars(saved[2])}/100 (spread {_dollars(saved[0])} + fee {_dollars(saved[1])})"
+    )
+    if depth is None:
+        return f"Book: N/A | {money}"
+    price, size = depth
+    label = f"{size:,} @ {price}¢" if price == signal.maker_bid else f"{size:,} @ {price}¢ top"
+    return f"Book: {label} | {money}"
+
+
+def _dollars(value: Decimal) -> str:
+    cents = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return f"${cents:.2f}"
 
 
 def _shot(line: SideLine) -> str:

@@ -1,6 +1,6 @@
 """Kalshi moneyline parsing. No network."""
 
-from services.nba.kalshi_client import parse_nba_books, quote_for
+from services.nba.kalshi_client import get_kalshi_orderbook, parse_nba_books, parse_yes_bids, quote_for
 
 MARKETS = [
     {
@@ -66,3 +66,20 @@ def test_fixed_point_volume_and_open_interest_beat_the_legacy_numbers() -> None:
     quote = quote_for(books, "SAS", "CLE", "2026-12-15")
     assert quote["kalshi_volume"] == 33900
     assert quote["kalshi_open_interest"] == 15
+
+
+def test_yes_bids_prefer_fixed_point_and_a_failed_book_returns_none(monkeypatch) -> None:
+    levels = parse_yes_bids(
+        {
+            "orderbook_fp": {"yes_dollars": [["0.3900", "1240.00"], ["0.3800", "10"]]},
+            "orderbook": {"yes": [[1, 5]]},
+        }
+    )
+    assert levels == [(39, 1240), (38, 10)]
+    assert parse_yes_bids({"orderbook": {"yes": [[39, 8]]}}) == [(39, 8)]
+
+    def boom(*args: object, **kwargs: object) -> object:
+        raise RuntimeError("timeout")
+
+    monkeypatch.setattr("services.nba.kalshi_client.httpx.Client", boom)
+    assert get_kalshi_orderbook("KXNBAGAME-26DEC17BOSNYK-BOS") is None

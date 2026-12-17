@@ -23,20 +23,25 @@ from pydantic import BaseModel, ConfigDict
 from services.nba.ats_log import clear_log_cache
 from services.nba.deadball import (
     ENTRY_WINDOWS,
+    SUB_60,
+    TIER_1,
     EntrySignal,
     SentMark,
+    alert_tier,
     clock_seconds,
     deadball_window,
     format_entry,
     format_final,
+    grade_outcome,
     near_tip,
     needs_final_grade,
     next_entry_key,
     parse_summary_sides,
     qualify_side,
+    queue_depth,
     settlement,
 )
-from services.nba.kalshi_client import GameBook, fetch_nba_books, quote_for
+from services.nba.kalshi_client import GameBook, fetch_nba_books, get_kalshi_orderbook, quote_for
 from services.nba.radar_rules import ScoreSnapshot
 from services.nba.radar_signals import receipt_stamp, signal_view
 from services.nba.team_state import fetch_team_states, leaderboard_row, lookup_state, public_state
@@ -71,6 +76,7 @@ KALSHI_KEYS = (
     "kalshi_away_ask",
     "kalshi_volume",
 )
+GRADE_KEYS = ("tier", "outcome", "max_bid_after")
 ENRICHMENT_KEYS = (
     "kalshi_open_interest",
     "kalshi_open_home_ask",
@@ -514,7 +520,7 @@ def _sent_marks(game_ids: list[str]) -> list[SentMark]:
         _execute(
             _client()
             .table("radar_alerts_sent")
-            .select("alert_key,game_id,window_type,team,entry_ask")
+            .select("alert_key,game_id,window_type,team,entry_ask,close_ask,sent_at")
             .in_("game_id", game_ids)
         )
     )
@@ -525,6 +531,8 @@ def _sent_marks(game_ids: list[str]) -> list[SentMark]:
             team=str(row.get("team") or ""),
             entry_ask=_optional_int(row.get("entry_ask")),
             window_type=str(row.get("window_type") or ""),
+            close_ask=_optional_int(row.get("close_ask")),
+            sent_at=_parse_ts(row.get("sent_at")),
         )
         for row in rows
     ]
@@ -584,22 +592,32 @@ def _send_entries(
     sent = 0
     for game, row, window, signal, alert_key, team, opponent in ready:
         parsed = summaries.get(str(game["gameId"]))
-        text = format_entry(
-            window=window,
-            away=str(row["away_team"]),
-            away_score=int(row["away_score"]),
-            home=str(row["home_team"]),
-            home_score=int(row["home_score"]),
-            team=team,
-            opponent=opponent,
-            signal=signal,
-            team_line=None if parsed is None else parsed.get(team),
-            opp_line=None if parsed is None else parsed.get(opponent),
-        )
-        if not _send_telegram(text):
+        result = _dispatch_entry(row, window, signal, alert_key, team, opponent, parsed, moment)
+        if result == "skipped":
             continue
-        _record_sent(
-            game_id=str(game["gameId"]),
+        marks.append(SentMark(alert_key, str(game["gameId"]), team, signal.entry_ask, window, signal.close_ask, moment))
+        if result == "sent":
+            sent += 1
+    return sent
+
+
+def _dispatch_entry(
+    row: dict[str, Any],
+    window: str,
+    signal: EntrySignal,
+    alert_key: str,
+    team: str,
+    opponent: str,
+    parsed: dict[str, Any] | None,
+    moment: datetime,
+) -> str:
+    """Log every trigger. Telegram only for TIER_1, and only after the send succeeds."""
+
+    tier = alert_tier(signal.close_ask)
+    game_id = str(row["game_id"])
+    if tier == SUB_60:
+        logged = _record_sent(
+            game_id=game_id,
             alert_key=alert_key,
             window_type=window,
             team=team,
@@ -607,10 +625,50 @@ def _send_entries(
             entry_ask=signal.entry_ask,
             maker_bid=signal.maker_bid,
             moment=moment,
+            tier=tier,
         )
-        marks.append(SentMark(alert_key, str(game["gameId"]), team, signal.entry_ask, window))
-        sent += 1
-    return sent
+        if logged:
+            logger.info("radar sub_60 logged key=%s", alert_key)
+        return "logged" if logged else "skipped"
+    side = "away" if team == str(row.get("away_team") or "") else "home"
+    ticker = str(row.get(f"kalshi_{side}_ticker") or "")
+    depth = _orderbook_depth(ticker, signal.maker_bid)
+    text = format_entry(
+        window=window,
+        away=str(row["away_team"]),
+        away_score=int(row["away_score"]),
+        home=str(row["home_team"]),
+        home_score=int(row["home_score"]),
+        team=team,
+        opponent=opponent,
+        signal=signal,
+        team_line=None if parsed is None else parsed.get(team),
+        opp_line=None if parsed is None else parsed.get(opponent),
+        depth=depth,
+        wave=2 if alert_key.endswith(":2") else None,
+    )
+    if not _send_telegram(text):
+        return "skipped"
+    logged = _record_sent(
+        game_id=game_id,
+        alert_key=alert_key,
+        window_type=window,
+        team=team,
+        close_ask=signal.close_ask,
+        entry_ask=signal.entry_ask,
+        maker_bid=signal.maker_bid,
+        moment=moment,
+        tier=tier,
+    )
+    return "sent" if logged else "skipped"
+
+
+def _orderbook_depth(ticker: str, maker_bid: int) -> tuple[int, int] | None:
+    try:
+        return queue_depth(get_kalshi_orderbook(ticker), maker_bid)
+    except Exception as exc:
+        logger.warning("radar orderbook skipped ticker=%s: %s", ticker, exc)
+        return None
 
 
 def _entry_signal(side: str, row: dict[str, Any], close: dict[str, Any]) -> EntrySignal | None:
@@ -678,17 +736,25 @@ def _grade_finals(game_ids: list[str], games: dict[str, dict[str, Any]]) -> tupl
         game = games.get(game_id)
         if game is None:
             continue
+        entries = [mark for mark in marks if mark.game_id == game_id and mark.window_type != "FINAL"]
+        audible = any(alert_tier(mark.close_ask) == TIER_1 for mark in entries if mark.close_ask is not None)
         try:
             text = _final_text(game, marks, baselines.get(game_id) or {})
         except Exception as exc:
             logger.exception("radar final grade failed game_id=%s: %s", game_id, exc)
             errors += 1
             continue
-        if not _send_telegram(text):
+        if audible and not _send_telegram(text):
             errors += 1
             continue
-        _record_sent(game_id, f"{game_id}:FINAL", "FINAL", "FINAL", None, None, None, datetime.now(timezone.utc))
-        sent += 1
+        if not _write_entry_grades(game, entries):
+            errors += 1
+            continue
+        if not _record_sent(game_id, f"{game_id}:FINAL", "FINAL", "FINAL", None, None, None, datetime.now(timezone.utc)):
+            errors += 1
+            continue
+        if audible:
+            sent += 1
     return sent, errors
 
 
@@ -710,6 +776,56 @@ def _final_text(game: dict[str, Any], marks: list[SentMark], baseline: dict[str,
     return format_final(away=away, away_score=away_score, home=home, home_score=home_score, grades=grades)
 
 
+def _write_entry_grades(game: dict[str, Any], entries: list[SentMark]) -> bool:
+    """Stamp WON/LOST and the post-alert bid high on every entry row for this game."""
+
+    away = str((game.get("awayTeam") or {}).get("teamTricode") or "")
+    home = str((game.get("homeTeam") or {}).get("teamTricode") or "")
+    away_score = int((game.get("awayTeam") or {}).get("score") or 0)
+    home_score = int((game.get("homeTeam") or {}).get("score") or 0)
+    game_id = str(game.get("gameId") or "")
+    for mark in entries:
+        outcome = grade_outcome(mark.team, away, away_score, home, home_score)
+        max_bid = _max_bid_after(game_id, mark.team, away, mark.sent_at)
+        payload = {"outcome": outcome, "max_bid_after": max_bid}
+        try:
+            _execute(_client().table("radar_alerts_sent").update(payload).eq("alert_key", mark.alert_key))
+        except RadarStoreError as exc:
+            if _missing_receipt_columns(exc):
+                logger.warning("radar grade columns missing; outcome left unset key=%s", mark.alert_key)
+                return True
+            logger.warning("radar grade write failed key=%s: %s", mark.alert_key, exc)
+            return False
+    return True
+
+
+def _max_bid_after(game_id: str, team: str, away: str, sent_at: datetime | None) -> int | None:
+    """Highest live bid on radar_snapshots after this alert. A miss leaves the column null."""
+
+    if sent_at is None or not game_id or not team:
+        return None
+    column = "kalshi_away_bid" if team == away else "kalshi_home_bid"
+    try:
+        rows = _rows(
+            _execute(
+                _client()
+                .table("radar_snapshots")
+                .select(column)
+                .eq("game_id", game_id)
+                .gt("captured_at", sent_at.isoformat())
+                .not_.is_(column, "null")
+                .order(column, desc=True)
+                .limit(1)
+            )
+        )
+    except RadarStoreError as exc:
+        logger.warning("radar max bid read failed game_id=%s: %s", game_id, exc)
+        return None
+    if not rows:
+        return None
+    return _optional_int(rows[0].get(column))
+
+
 def _record_sent(
     game_id: str,
     alert_key: str,
@@ -719,24 +835,34 @@ def _record_sent(
     entry_ask: int | None,
     maker_bid: int | None,
     moment: datetime,
-) -> None:
-    try:
-        _execute(
-            _client().table("radar_alerts_sent").insert(
-                {
-                    "alert_key": alert_key,
-                    "game_id": game_id,
-                    "window_type": window_type,
-                    "team": team,
-                    "close_ask": close_ask,
-                    "entry_ask": entry_ask,
-                    "maker_bid": maker_bid,
-                    "sent_at": moment.isoformat(),
-                }
-            )
-        )
-    except RadarStoreError as exc:
-        logger.warning("radar alert receipt failed key=%s: %s", alert_key, exc)
+    tier: str | None = None,
+) -> bool:
+    payload: dict[str, Any] = {
+        "alert_key": alert_key,
+        "game_id": game_id,
+        "window_type": window_type,
+        "team": team,
+        "close_ask": close_ask,
+        "entry_ask": entry_ask,
+        "maker_bid": maker_bid,
+        "sent_at": moment.isoformat(),
+    }
+    if tier is not None:
+        payload["tier"] = tier
+    attempt = payload
+    dropped = False
+    while True:
+        try:
+            _execute(_client().table("radar_alerts_sent").insert(attempt))
+            return True
+        except RadarStoreError as exc:
+            if not dropped and _missing_receipt_columns(exc) and any(key in attempt for key in GRADE_KEYS):
+                attempt = {key: value for key, value in attempt.items() if key not in GRADE_KEYS}
+                dropped = True
+                logger.warning("radar_alerts_sent grade columns missing; wrote the receipt without them")
+                continue
+            logger.warning("radar alert receipt failed key=%s: %s", alert_key, exc)
+            return False
 
 
 def _send_telegram(text: str) -> bool:

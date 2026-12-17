@@ -16,7 +16,9 @@ from services.nba.team_state import canonical_tricode
 logger = logging.getLogger("radar.kalshi")
 
 MARKETS_URL = "https://api.elections.kalshi.com/trade-api/v2/markets"
+ORDERBOOK_URL = "https://api.elections.kalshi.com/trade-api/v2/markets/{ticker}/orderbook"
 TIMEOUT_SECONDS = 4.0
+ORDERBOOK_TIMEOUT_SECONDS = 2.0
 _TICKER = re.compile(
     r"^KXNBAGAME-(?P<yy>\d{2})(?P<mon>[A-Z]{3})(?P<dd>\d{2})(?P<left>[A-Z]{3})(?P<right>[A-Z]{3})-(?P<yes>[A-Z]{3})$"
 )
@@ -145,6 +147,38 @@ def parse_nba_books(markets: list[object]) -> dict[BookKey, GameBook]:
     }
 
 
+def get_kalshi_orderbook(ticker: str) -> list[tuple[int, int]] | None:
+    """YES bid ladder as ``(price_cents, contracts)``. Any failure returns None."""
+
+    if not ticker:
+        return None
+    url = ORDERBOOK_URL.format(ticker=ticker)
+    try:
+        with httpx.Client(timeout=httpx.Timeout(ORDERBOOK_TIMEOUT_SECONDS)) as client:
+            response = client.get(url, headers={"Accept": "application/json"})
+            response.raise_for_status()
+            payload = response.json()
+    except Exception as exc:
+        logger.warning("kalshi orderbook unavailable ticker=%s: %s", ticker, exc)
+        return None
+    levels = parse_yes_bids(payload)
+    return levels or None
+
+
+def parse_yes_bids(payload: object) -> list[tuple[int, int]]:
+    """YES bids from ``orderbook_fp.yes_dollars``, otherwise the legacy cent ladder."""
+
+    if not isinstance(payload, dict):
+        return []
+    fixed = payload.get("orderbook_fp")
+    if isinstance(fixed, dict) and isinstance(fixed.get("yes_dollars"), list):
+        return _bid_levels(fixed["yes_dollars"], dollars=True)
+    book = payload.get("orderbook")
+    if isinstance(book, dict) and isinstance(book.get("yes"), list):
+        return _bid_levels(book["yes"], dollars=False)
+    return []
+
+
 def quote_for(books: dict[BookKey, GameBook], away: str, home: str, game_date: str | None) -> dict[str, Any]:
     """Home and away cents for one slate game. A missing date or pair returns nothing."""
 
@@ -230,6 +264,29 @@ def _ticker_date(year: str, month: str, day: str) -> date | None:
         return date(2000 + int(year), month_number, int(day))
     except ValueError:
         return None
+
+
+def _bid_levels(rows: list[object], *, dollars: bool) -> list[tuple[int, int]]:
+    levels: list[tuple[int, int]] = []
+    for item in rows:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            continue
+        price = _bid_cents(item[0], dollars=dollars)
+        size = _count(item[1])
+        if price is None or size is None or size <= 0 or not 1 <= price <= 99:
+            continue
+        levels.append((price, size))
+    return levels
+
+
+def _bid_cents(value: object, *, dollars: bool) -> int | None:
+    number = _number(value)
+    if number is None:
+        return None
+    cents = number * 100 if dollars else number
+    if not 0 <= cents <= 100:
+        return None
+    return int(round(cents))
 
 
 def _iso_date(value: str | None) -> date | None:
