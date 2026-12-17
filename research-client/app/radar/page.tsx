@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { RadarScreen } from "@/components/RadarScreen";
 
 export const metadata: Metadata = {
-  title: "NBA Live Radar",
-  description: "Live NBA slate with first-half favorite and scoring-run alerts.",
+  title: "Settled Ledger",
+  description: "Settled NBA dead-ball receipts from an unattended pipeline.",
 };
 
 export default function RadarPage() {

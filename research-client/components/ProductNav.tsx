@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Switches the two NBA surfaces. ATS ROI is home. Live Radar is /radar. */
+/** Switches the two NBA surfaces. ATS ROI is home. The settled ledger is /radar. */
 export function ProductNav({ current }: { current: "ats" | "radar" }) {
   return (
     <nav aria-label="Products" className="flex shrink-0 flex-nowrap items-center gap-1.5">
@@ -8,7 +8,7 @@ export function ProductNav({ current }: { current: "ats" | "radar" }) {
         ATS ROI
       </Link>
       <Link href="/radar" aria-current={current === "radar" ? "page" : undefined} className={current === "radar" ? active : idle}>
-        Live Radar
+        Ledger
       </Link>
     </nav>
   );
