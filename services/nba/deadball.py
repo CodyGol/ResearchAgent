@@ -50,20 +50,22 @@ class SideLine:
     fouls: tuple[str, ...] = ()
 
 
-def clock_seconds(display: str) -> float:
+def clock_seconds(display: str) -> float | None:
+    """Seconds remaining. A blank or unparsable clock is unknown, not zero."""
+
     text = (display or "").strip()
     if not text:
-        return 0.0
+        return None
     if ":" in text:
         minutes, _, seconds = text.partition(":")
         try:
             return int(minutes) * 60 + float(seconds)
         except ValueError:
-            return 0.0
+            return None
     try:
         return float(text)
     except ValueError:
-        return 0.0
+        return None
 
 
 def near_tip(espn_state: str, tipoff: datetime | None, now: datetime) -> bool:
@@ -78,7 +80,7 @@ def deadball_window(
     *,
     status_name: str,
     period: int,
-    clock_seconds_value: float,
+    clock_seconds_value: float | None,
     espn_state: str,
     completed: bool,
     last_play: str,
@@ -93,16 +95,17 @@ def deadball_window(
         return "FINAL"
     if name == "STATUS_HALFTIME" or (period == 2 and name == "STATUS_END_PERIOD"):
         return "HALFTIME"
-    if period == 3 and (name == "STATUS_END_PERIOD" or clock_seconds_value == 0.0):
+    if period == 3 and name == "STATUS_END_PERIOD":
         return "END_Q3"
-    if period == 1 and (name == "STATUS_END_PERIOD" or clock_seconds_value == 0.0):
+    if period == 1 and name == "STATUS_END_PERIOD":
         return "END_Q1"
     frozen = previous_period is not None and previous_period == period and previous_clock == clock_text
     timed_out = "timeout" in (last_play or "").lower()
+    clock_known = clock_seconds_value is not None and clock_seconds_value > 0
     if (
         espn_state == "in"
-        and clock_seconds_value > 0
-        and (period < 4 or clock_seconds_value >= 120.0)
+        and clock_known
+        and (period < 4 or (clock_seconds_value or 0) >= 120.0)
         and (frozen or timed_out)
     ):
         return "TIMEOUT"

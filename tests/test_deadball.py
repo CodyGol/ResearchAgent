@@ -46,7 +46,9 @@ def test_service_role_claim() -> None:
 
 def test_clock_and_near_tip() -> None:
     assert clock_seconds("7:51") == 471
-    assert clock_seconds("") == 0
+    assert clock_seconds("0:00") == 0
+    assert clock_seconds("") is None
+    assert clock_seconds("nope") is None
     assert near_tip("pre", NOW + timedelta(minutes=30), NOW)
     assert not near_tip("pre", NOW + timedelta(hours=2), NOW)
     assert not near_tip("in", NOW, NOW)
@@ -96,7 +98,21 @@ def test_windows_prefer_final_then_period_end_over_timeout() -> None:
     )
 
 
-def test_entry_gates_and_dedupe() -> None:
+def test_blank_clock_does_not_end_the_quarter() -> None:
+    common = dict(
+        espn_state="in",
+        completed=False,
+        last_play="",
+        previous_period=None,
+        previous_clock=None,
+        clock_text="",
+    )
+    assert deadball_window(status_name="STATUS_IN_PROGRESS", period=1, clock_seconds_value=None, **common) is None
+    assert deadball_window(status_name="STATUS_IN_PROGRESS", period=3, clock_seconds_value=None, **common) is None
+    assert deadball_window(status_name="STATUS_IN_PROGRESS", period=1, clock_seconds_value=0, **common) is None
+    assert deadball_window(status_name="STATUS_IN_PROGRESS", period=3, clock_seconds_value=0, **common) is None
+    assert deadball_window(status_name="STATUS_END_PERIOD", period=1, clock_seconds_value=None, **common) == "END_Q1"
+    assert deadball_window(status_name="STATUS_END_PERIOD", period=3, clock_seconds_value=None, **common) == "END_Q3"
     assert qualify_side(close_ask=70, entry_ask=55, entry_bid=53, open_interest=5000) == (54, 2, 15, 5000)
     assert qualify_side(close_ask=70, entry_ask=54, entry_bid=52, open_interest=5000) == (53, 2, 16, 5000)
     assert qualify_side(close_ask=70, entry_ask=24, entry_bid=22, open_interest=9000) is None
@@ -363,3 +379,65 @@ def test_final_grader_writes_outcomes_once(monkeypatch) -> None:
     assert (sent_again, errors_again) == (0, 0)
     assert len(telegrams) == 1
     assert len(updates) == 2
+
+
+def test_a_malformed_event_is_not_deleted_from_radar_games(monkeypatch) -> None:
+    events = [
+        {
+            "id": "live-1",
+            "date": "2026-12-17T02:00:00Z",
+            "status": {"period": 2, "displayClock": "6:40", "type": {"state": "in", "name": "STATUS_IN_PROGRESS", "completed": False}},
+            "competitions": [{
+                "date": "2026-12-17T02:00:00Z",
+                "competitors": [
+                    {"homeAway": "away", "score": "48", "team": {"abbreviation": "BOS"}},
+                    {"homeAway": "home", "score": "55", "team": {"abbreviation": "NYK"}},
+                ],
+            }],
+        },
+        {"id": "bad-1", "status": {"type": {"state": "delayed", "name": "STATUS_DELAYED"}}},
+    ]
+
+    class Response:
+        status_code = 200
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"events": events}
+
+    class Client:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            return None
+
+        def __enter__(self) -> "Client":
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def get(self, *args: object, **kwargs: object) -> Response:
+            return Response()
+
+    monkeypatch.setattr(radar.httpx, "Client", Client)
+    kept: dict[str, list[str]] = {}
+
+    def write(rows: list[dict], keep_ids: list[str]) -> None:
+        kept["rows"] = [row["game_id"] for row in rows]
+        kept["ids"] = list(keep_ids)
+
+    monkeypatch.setattr(radar, "_saved_lines", lambda: {"bad-1": {"game_id": "bad-1"}, "gone-1": {"game_id": "gone-1"}})
+    monkeypatch.setattr(radar, "_write_games", write)
+    monkeypatch.setattr(radar, "_insert_snapshots", lambda rows: len(rows))
+    monkeypatch.setattr(radar, "_load_baselines", lambda game_ids: {})
+    monkeypatch.setattr(radar, "fetch_nba_books", lambda: {})
+    monkeypatch.setattr(radar, "_send_entries", lambda taped, baselines, moment: 0)
+    monkeypatch.setattr(radar, "_finals_pending", lambda ids: [])
+    monkeypatch.setattr(radar, "_refresh_nba_ats_if_final", lambda slate, saved: None)
+
+    radar.run_tick(NOW)
+
+    assert kept["rows"] == ["live-1"]
+    assert "bad-1" in kept["ids"]
+    assert "gone-1" not in kept["ids"]

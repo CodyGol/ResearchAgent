@@ -67,14 +67,15 @@ describe("RadarScreen", () => {
     expect(screen.getByText("2 settled")).toBeInTheDocument();
     expect(screen.getByText("+42.9%")).toBeInTheDocument();
     expect(screen.getByText("+30¢")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Overall Net P&L" })).toBeInTheDocument();
-    expect(screen.getByText("+$31.21")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Unit Net P&L" })).toBeInTheDocument();
+    expect(screen.getByText("1 maker contract at maker bid")).toBeInTheDocument();
+    expect(screen.getByText("+31.21¢")).toBeInTheDocument();
     expect(screen.queryByText("100 contracts / signal")).not.toBeInTheDocument();
     expect(screen.getByText("Dec 16, 7:07 PM PST")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "WIN" })).toHaveClass("text-emerald-400/80");
     expect(screen.getByRole("cell", { name: "LOSS" })).toHaveClass("text-rose-400/80");
-    expect(screen.getByRole("cell", { name: "+$64.60" })).toHaveClass("text-emerald-400/80");
-    expect(screen.getByRole("cell", { name: "-$33.39" })).toHaveClass("text-rose-400/80");
+    expect(screen.getByRole("cell", { name: "+64.60¢" })).toHaveClass("text-emerald-400/80");
+    expect(screen.getByRole("cell", { name: "-33.39¢" })).toHaveClass("text-rose-400/80");
     expect(screen.getByText("40¢")).toBeInTheDocument();
     expect(screen.getByText("70¢")).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Max Bid After" })).not.toBeInTheDocument();
@@ -95,7 +96,7 @@ describe("RadarScreen", () => {
     expect(screen.getByText("1h ago")).toBeInTheDocument();
     expect(screen.getByText("0")).toBeInTheDocument();
     expect(screen.getByText("0 settled")).toBeInTheDocument();
-    expect(screen.getByText("$0.00")).toBeInTheDocument();
+    expect(screen.getByText("0.00¢")).toBeInTheDocument();
     expect(screen.getByText("Awaiting first settled TIER_1 receipt")).toBeInTheDocument();
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     expect(screen.queryByText("NaN")).not.toBeInTheDocument();

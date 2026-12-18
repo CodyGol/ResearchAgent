@@ -411,7 +411,7 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
         logger.exception("radar alerts failed after snapshots: %s", exc)
         errors += 1
     try:
-        keep_ids = [row["game_id"] for row in rows]
+        keep_ids = _games_to_keep(slate)
         _write_games(
             [_game_write_row(row, quotes.get(row["game_id"]) or {}, saved.get(row["game_id"])) for row in rows],
             keep_ids,
@@ -581,7 +581,7 @@ def _send_entries(
         window = deadball_window(
             status_name=str(game.get("statusName") or ""),
             period=int(game.get("period") or 0),
-            clock_seconds_value=float(game.get("clockSeconds") or 0),
+            clock_seconds_value=_clock_value(game.get("clockSeconds")),
             espn_state=str(game.get("espnState") or ""),
             completed=bool(game.get("completed")),
             last_play=str(game.get("lastPlay") or ""),
@@ -1159,7 +1159,11 @@ def _scoreboard() -> list[dict[str, Any]]:
     if not isinstance(events, list):
         raise RadarFeedError("scoreboard payload has no events list")
     slate: list[dict[str, Any]] = []
+    present_ids: list[str] = []
     for event in events:
+        event_id = str(event.get("id")) if isinstance(event, dict) and event.get("id") else ""
+        if event_id:
+            present_ids.append(event_id)
         try:
             game = _event_game(event)
         except Exception as exc:
@@ -1167,6 +1171,7 @@ def _scoreboard() -> list[dict[str, Any]]:
             continue
         if game is not None:
             slate.append(game)
+    _scoreboard.present_ids = present_ids  # type: ignore[attr-defined]
     return slate
 
 
@@ -1776,6 +1781,21 @@ def _write_team_state(rows: list[dict[str, Any]]) -> None:
         abbr = str(saved.get("team_abbr") or "")
         if abbr and abbr not in keep:
             _execute(client.table("nba_team_state").delete().eq("team_abbr", abbr))
+
+
+def _clock_value(raw: Any) -> float | None:
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return None
+    return float(raw)
+
+
+def _games_to_keep(slate: list[dict[str, Any]]) -> list[str]:
+    """Ids the scoreboard named. A failed parse stays. An omitted id can be deleted."""
+
+    present = getattr(_scoreboard, "present_ids", None)
+    if present is None:
+        present = [str(game["gameId"]) for game in slate if game.get("gameId")]
+    return list(dict.fromkeys(str(game_id) for game_id in present if str(game_id)))
 
 
 def _write_games(rows: list[dict[str, Any]], keep_ids: list[str]) -> None:
