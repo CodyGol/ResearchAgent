@@ -237,7 +237,7 @@ def test_live_tick_skips_post_snapshots(monkeypatch) -> None:
     monkeypatch.setattr(radar, "_saved_lines", lambda: {})
     monkeypatch.setattr(radar, "_write_games", lambda rows, keep_ids: None)
     monkeypatch.setattr(radar, "_refresh_nba_ats_if_final", lambda slate, saved: None)
-    monkeypatch.setattr(radar, "_send_entries", lambda taped, baselines, moment: 0)
+    monkeypatch.setattr(radar, "_send_entries", lambda *args, **kwargs: 0)
     monkeypatch.setattr(radar, "_finals_pending", lambda ids: [])
     monkeypatch.setattr(radar, "_insert_snapshots", lambda rows: written.extend(rows) or len(rows))
 
@@ -432,7 +432,7 @@ def test_a_malformed_event_is_not_deleted_from_radar_games(monkeypatch) -> None:
     monkeypatch.setattr(radar, "_insert_snapshots", lambda rows: len(rows))
     monkeypatch.setattr(radar, "_load_baselines", lambda game_ids: {})
     monkeypatch.setattr(radar, "fetch_nba_books", lambda: {})
-    monkeypatch.setattr(radar, "_send_entries", lambda taped, baselines, moment: 0)
+    monkeypatch.setattr(radar, "_send_entries", lambda *args, **kwargs: 0)
     monkeypatch.setattr(radar, "_finals_pending", lambda ids: [])
     monkeypatch.setattr(radar, "_refresh_nba_ats_if_final", lambda slate, saved: None)
 

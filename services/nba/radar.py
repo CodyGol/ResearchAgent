@@ -45,6 +45,7 @@ from services.nba.deadball import (
 )
 from services.nba.kalshi_client import GameBook, fetch_nba_books, get_kalshi_orderbook, quote_for
 from services.nba.kalshi_fees import FeeInputError, kalshi_fee
+from services.nba.paper_trader import process_paper_trades, settle_paper_trades
 from services.nba.radar_rules import ScoreSnapshot
 from services.nba.radar_signals import receipt_stamp, signal_view
 from services.nba.team_state import fetch_team_states, leaderboard_row, lookup_state, public_state
@@ -355,8 +356,10 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
     if not active:
         pending = _finals_pending([str(game["gameId"]) for game in post]) if post else []
         if not pending:
+            _settle_paper_finals(post)
             return _tick_body("idle", games=0, errors=errors)
         sent, grade_errors = _grade_finals(pending, {str(game["gameId"]): game for game in post})
+        _settle_paper_finals(post)
         return _tick_body("ok", games=len(pending), games_processed=len(pending), alerts_sent=sent, errors=errors + grade_errors)
 
     errors = 0
@@ -401,8 +404,9 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
             errors += 1
     written = _insert_snapshots(snapshots)
     sent = 0
+    claimed: list[dict[str, Any]] = []
     try:
-        sent += _send_entries(taped, baselines, moment)
+        sent += _send_entries(taped, baselines, moment, claimed)
         post_ids = [str(game["gameId"]) for game in post]
         graded, grade_errors = _grade_finals(_finals_pending(post_ids), {str(game["gameId"]): game for game in post})
         sent += graded
@@ -410,6 +414,8 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
     except Exception as exc:
         logger.exception("radar alerts failed after snapshots: %s", exc)
         errors += 1
+    _run_paper_tick(taped, claimed, moment)
+    _settle_paper_finals(post)
     try:
         keep_ids = _games_to_keep(slate)
         _write_games(
@@ -429,6 +435,66 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
         alerts_sent=sent,
         errors=errors,
     )
+
+
+def _run_paper_tick(
+    taped: list[tuple[dict[str, Any], dict[str, Any]]],
+    claimed: list[dict[str, Any]],
+    moment: datetime,
+) -> None:
+    """Paper updates must never stop snapshot ingestion or Telegram alerts."""
+
+    try:
+        process_paper_trades(_paper_snapshots(taped, moment), claimed, _client())
+    except Exception as exc:
+        logger.exception("radar paper tick failed: %s", exc)
+
+
+def _settle_paper_finals(games: list[dict[str, Any]]) -> None:
+    """Settle paper rows for finished games. A paper error stays off the live grade path."""
+
+    for game in games:
+        game_id = str(game.get("gameId") or "")
+        if not game_id:
+            continue
+        try:
+            settle_paper_trades(game_id, _winning_team(game), _client())
+        except Exception as exc:
+            logger.exception("radar paper settle failed game_id=%s: %s", game_id, exc)
+
+
+def _paper_snapshots(
+    taped: list[tuple[dict[str, Any], dict[str, Any]]],
+    moment: datetime,
+) -> list[dict[str, Any]]:
+    snapshots: list[dict[str, Any]] = []
+    for _game, row in taped:
+        snapshots.append(
+            {
+                "game_id": row["game_id"],
+                "period": row.get("period"),
+                "away_team": row.get("away_team"),
+                "home_team": row.get("home_team"),
+                "kalshi_away_bid": row.get("kalshi_away_bid"),
+                "kalshi_away_ask": row.get("kalshi_away_ask"),
+                "kalshi_home_bid": row.get("kalshi_home_bid"),
+                "kalshi_home_ask": row.get("kalshi_home_ask"),
+                "captured_at": moment.isoformat(),
+            }
+        )
+    return snapshots
+
+
+def _winning_team(game: dict[str, Any]) -> str:
+    away = str((game.get("awayTeam") or {}).get("teamTricode") or "")
+    home = str((game.get("homeTeam") or {}).get("teamTricode") or "")
+    away_score = int((game.get("awayTeam") or {}).get("score") or 0)
+    home_score = int((game.get("homeTeam") or {}).get("score") or 0)
+    if away_score > home_score:
+        return away
+    if home_score > away_score:
+        return home
+    return ""
 
 
 def _tick_body(
@@ -567,6 +633,7 @@ def _send_entries(
     taped: list[tuple[dict[str, Any], dict[str, Any]]],
     baselines: dict[str, dict[str, dict[str, Any]]],
     moment: datetime,
+    claimed: list[dict[str, Any]] | None = None,
 ) -> int:
     game_ids = [str(game["gameId"]) for game, _row in taped]
     try:
@@ -606,7 +673,7 @@ def _send_entries(
     sent = 0
     for game, row, window, signal, alert_key, team, opponent in ready:
         parsed = summaries.get(str(game["gameId"]))
-        result = _dispatch_entry(row, window, signal, alert_key, team, opponent, parsed, moment)
+        result = _dispatch_entry(row, window, signal, alert_key, team, opponent, parsed, moment, claimed)
         if result == "skipped":
             continue
         marks.append(SentMark(alert_key, str(game["gameId"]), team, signal.entry_ask, window, signal.close_ask, moment))
@@ -624,6 +691,7 @@ def _dispatch_entry(
     opponent: str,
     parsed: dict[str, Any] | None,
     moment: datetime,
+    claimed: list[dict[str, Any]] | None = None,
 ) -> str:
     """Claim the receipt first. Telegram for TIER_1 happens only after that insert succeeds."""
 
@@ -642,6 +710,20 @@ def _dispatch_entry(
     )
     if not logged:
         return "skipped"
+    if claimed is not None:
+        claimed.append(
+            {
+                "game_id": game_id,
+                "team": team,
+                "tier": tier,
+                "window_type": window,
+                "entry_ask": signal.entry_ask,
+                "entry_bid": signal.entry_bid,
+                "maker_bid": signal.maker_bid,
+                "signal_period": int(row.get("period") or 0),
+                "signal_at": moment.isoformat(),
+            }
+        )
     if tier == SUB_60:
         logger.info("radar sub_60 logged key=%s", alert_key)
         return "logged"

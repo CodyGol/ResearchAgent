@@ -16,7 +16,7 @@ On 2026-12-03 the odds `commence_time` was exactly 10 minutes after NBA.com `gam
 
 Kalshi bids, executable asks, sizes, and the last trade are stored on a separate row. The last trade is not an executable price. No expected value is calculated.
 
-This run's mode before the odds call: `no_eligible_games`. Odds request planned: False.
+This run's mode before the odds call: `before_window`. Odds request planned: False.
 
 | Official id | League date | Matchup | Tipoff | Window |
 | --- | --- | --- | --- | --- |
@@ -24,20 +24,20 @@ This run's mode before the odds call: `no_eligible_games`. Odds request planned:
 
 ## Stored observations
 
-Games: 73. Model rows: 129. Sportsbook rows: 1045. Kalshi rows: 246. Valid matched comparisons: 41.
-Odds requests recorded: 43. Credits consumed, from `x-requests-last`: 43. Historical calls: 0.
+Games: 102. Model rows: 142. Sportsbook rows: 1162. Kalshi rows: 272. Valid matched comparisons: 54.
+Odds requests recorded: 48. Credits consumed, from `x-requests-last`: 48. Historical calls: 0.
 Teams: atl, bkn, bos, cha, chi, cle, dal, den, det, gsw, hou, ind, lac, lal, mem, mia, mil, min, nop, nyk, okc, orl, phi, phx, por, sac, sas, tor, uta, was. Months: 2026-12. Market types: elo, h2h, kalshi, result, window.
 
 Status counts:
 
 - `final`: 47
 - `kalshi_unmatched`: 14
-- `missed_window`: 28
+- `missed_window`: 44
 - `model_missing`: 14
 - `odds_unmatched`: 7
 - `outside_window`: 953
 - `quote_after_cutoff`: 14
-- `valid`: 540
+- `valid`: 709
 
 The first request used the two-minute commence tolerance, so those three games stayed `odds_unmatched`. The saved response was joined afterward with the 10-minute rule and was not requested again. The priced rows are `outside_window` because this collection ran hours before tip. They are not valid comparisons.
 

@@ -53,8 +53,53 @@ def test_the_multiplier_scales_the_fee_and_is_configurable() -> None:
 
 
 def test_effective_ask_adds_the_fee_to_the_ask() -> None:
+    """A higher ask is the cost of the fee. Edge math then subtracts it."""
     assert effective_ask(D("0.50")) == D("0.5175")
     assert effective_ask(D("0.10")) == D("0.1063")
+
+
+def test_a_fifty_cent_win_nets_less_than_fifty_cents() -> None:
+    """Taker fee at 50¢ is 1.75¢. Profit is (100 - 50) - fee, not plus fee."""
+    fee = kalshi_fee(D("0.50")) * 100
+    win = D(50) - fee
+    assert fee == D("1.75")
+    assert win == D("48.25")
+    assert win < 50
+
+
+def test_a_fifty_cent_loss_is_deeper_than_fifty_cents_by_the_fee() -> None:
+    fee = kalshi_fee(D("0.50")) * 100
+    loss = -D(50) - fee
+    assert loss == -D("51.75")
+    assert loss == -D(50) - fee
+
+
+def test_net_ev_is_strictly_below_gross_ev_when_the_fee_is_positive() -> None:
+    price = D("0.50")
+    consensus = D("0.60")
+    fee = fee_per_contract(price)
+    gross_ev = consensus - price
+    net_ev = consensus - effective_ask(price)
+    assert fee > 0
+    assert net_ev == gross_ev - fee
+    assert net_ev < gross_ev
+
+
+def test_ledger_pnl_subtracts_the_maker_fee_at_fifty_cents() -> None:
+    from decimal import ROUND_HALF_UP
+
+    from services.nba.deadball import MAKER_FEE_MULTIPLIER
+    from services.nba.radar import _ledger_net_pnl
+
+    fee = kalshi_fee(D("0.50"), 1, MAKER_FEE_MULTIPLIER) * 100
+    win = _ledger_net_pnl("WON", 50)
+    loss = _ledger_net_pnl("LOST", 50)
+    assert fee > 0
+    assert win == (D(50) - fee).quantize(D("0.01"), rounding=ROUND_HALF_UP)
+    assert win < 50
+    assert loss == (-D(50) - fee).quantize(D("0.01"), rounding=ROUND_HALF_UP)
+    assert loss < -50
+    assert D(50) - win == -D(50) - loss
 
 
 @pytest.mark.parametrize("price", ["0", "1", "-0.1", "1.2", "NaN", "Infinity"])
