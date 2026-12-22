@@ -24,8 +24,8 @@ This run's mode before the odds call: `before_window`. Odds request planned: Fal
 
 ## Stored observations
 
-Games: 102. Model rows: 142. Sportsbook rows: 1162. Kalshi rows: 272. Valid matched comparisons: 54.
-Odds requests recorded: 48. Credits consumed, from `x-requests-last`: 48. Historical calls: 0.
+Games: 112. Model rows: 152. Sportsbook rows: 1252. Kalshi rows: 292. Valid matched comparisons: 64.
+Odds requests recorded: 53. Credits consumed, from `x-requests-last`: 53. Historical calls: 0.
 Teams: atl, bkn, bos, cha, chi, cle, dal, den, det, gsw, hou, ind, lac, lal, mem, mia, mil, min, nop, nyk, okc, orl, phi, phx, por, sac, sas, tor, uta, was. Months: 2026-12. Market types: elo, h2h, kalshi, result, window.
 
 Status counts:
@@ -37,7 +37,7 @@ Status counts:
 - `odds_unmatched`: 7
 - `outside_window`: 953
 - `quote_after_cutoff`: 14
-- `valid`: 709
+- `valid`: 839
 
 The first request used the two-minute commence tolerance, so those three games stayed `odds_unmatched`. The saved response was joined afterward with the 10-minute rule and was not requested again. The priced rows are `outside_window` because this collection ran hours before tip. They are not valid comparisons.
 

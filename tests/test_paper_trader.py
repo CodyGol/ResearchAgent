@@ -138,7 +138,7 @@ def test_duplicate_signal_does_not_open_a_second_row() -> None:
     db = FakePaperDB()
     process_paper_trades([_snapshot()], [_alert()], db)
     process_paper_trades([_snapshot()], [_alert()], db)
-    assert len(db.rows) == 8
+    assert len(db.rows) == 9
     assert {(row["strategy_id"], row["entry_mode"]) for row in db.rows} == {
         ("T1_HOLD", "TAKER"),
         ("T1_HOLD", "MAKER"),
@@ -148,6 +148,7 @@ def test_duplicate_signal_does_not_open_a_second_row() -> None:
         ("T1_TP15", "MAKER"),
         ("T1_TP20", "TAKER"),
         ("T1_TP20", "MAKER"),
+        ("T1_TP20_SL35", "TAKER"),
     }
 
 
@@ -200,6 +201,7 @@ def test_take_profit_closes_before_settlement() -> None:
     taker = _by_mode(db, "T1_TP15", "TAKER")
     hold = _by_mode(db, "T1_HOLD", "TAKER")
     assert taker["status"] == "CLOSED_TP"
+    assert taker["outcome"] == "WON"
     assert taker["exit_price"] == 55
     assert taker["exit_fee_c"] == 0.0
     assert float(taker["net_pnl_c"]) == round(55 - 40 - taker_fee_c(40), 2)
@@ -231,3 +233,143 @@ def test_settlement_pnl_and_unfilled_maker_expiry() -> None:
     assert won["outcome"] == "WON"
     assert won["exit_price"] == 100
     assert float(won["net_pnl_c"]) == round(100 - 40 - taker_fee_c(40), 2)
+
+
+def test_maker_does_not_fill_after_the_five_minute_boundary() -> None:
+    db = FakePaperDB()
+    process_paper_trades([_snapshot(kalshi_away_ask=52, kalshi_away_bid=50)], [_alert(entry_ask=52, entry_bid=50, maker_bid=51)], db)
+    maker = _by_mode(db, "T1_HOLD", "MAKER")
+    assert maker["status"] == "PENDING_ENTRY"
+    assert maker["target_entry_price"] == 51
+    assert maker["min_ask_5m"] == 52
+
+    stale = (datetime.now(timezone.utc) - timedelta(minutes=5, seconds=1)).isoformat()
+    for row in db.rows:
+        if row["entry_mode"] == "MAKER":
+            row["signal_at"] = stale
+            row["min_ask_5m"] = 52
+    process_paper_trades([_snapshot(kalshi_away_ask=51, kalshi_away_bid=49)], [], db)
+    maker = _by_mode(db, "T1_HOLD", "MAKER")
+    assert maker["status"] == "EXPIRED"
+    assert maker["fill_entry_price"] is None
+    assert maker["min_ask_5m"] == 52
+
+
+def test_stop_loss_closes_at_the_live_bid_with_a_taker_exit_fee() -> None:
+    db = FakePaperDB()
+    process_paper_trades([_snapshot()], [_alert()], db)
+    control = _by_mode(db, "T1_TP20", "TAKER")
+    stopped = _by_mode(db, "T1_TP20_SL35", "TAKER")
+    assert control["status"] == "OPEN"
+    assert stopped["status"] == "OPEN"
+    assert stopped["fill_entry_price"] == 40
+    assert stopped["tp_price"] == 60
+
+    process_paper_trades([_snapshot(kalshi_away_bid=5, kalshi_away_ask=7)], [], db)
+    control = _by_mode(db, "T1_TP20", "TAKER")
+    stopped = _by_mode(db, "T1_TP20_SL35", "TAKER")
+    assert control["status"] == "OPEN"
+    assert stopped["status"] == "CLOSED_SL"
+    assert stopped["outcome"] == "LOST"
+    assert stopped["exit_price"] == 5
+    assert stopped["exit_fee_c"] == taker_fee_c(5)
+    assert float(stopped["net_pnl_c"]) == round(5 - 40 - taker_fee_c(40) - taker_fee_c(5), 2)
+
+
+def _rich_snapshot(**overrides: Any) -> dict[str, Any]:
+    snapshot = _snapshot(
+        kalshi_open_away_ask=74,
+        kalshi_open_home_ask=28,
+        kalshi_away_ask=62,
+        kalshi_away_bid=60,
+        kalshi_home_ask=40,
+        kalshi_home_bid=38,
+        away_starters_on_court=2,
+        home_starters_on_court=5,
+        away_3pt="2-12",
+        home_3pt="5-10",
+        period=2,
+    )
+    snapshot.update(overrides)
+    return snapshot
+
+
+def test_q2_bench_triggers_and_exits_on_take_profit_or_stop() -> None:
+    db = FakePaperDB()
+    process_paper_trades([_rich_snapshot()], [], db)
+    row = _by_mode(db, "T1_Q2_BENCH", "TAKER")
+    assert row["team"] == "BOS"
+    assert row["fill_entry_price"] == 62
+    assert row["tp_price"] == 82
+
+    process_paper_trades([_rich_snapshot(kalshi_away_bid=82, kalshi_away_ask=84)], [], db)
+    assert _by_mode(db, "T1_Q2_BENCH", "TAKER")["status"] == "CLOSED_TP"
+    assert _by_mode(db, "T1_Q2_BENCH", "TAKER")["outcome"] == "WON"
+
+    db = FakePaperDB()
+    process_paper_trades([_rich_snapshot()], [], db)
+    process_paper_trades([_rich_snapshot(kalshi_away_bid=32, kalshi_away_ask=34)], [], db)
+    stopped = _by_mode(db, "T1_Q2_BENCH", "TAKER")
+    assert stopped["status"] == "CLOSED_SL"
+    assert stopped["outcome"] == "LOST"
+    assert stopped["exit_price"] == 32
+    assert stopped["exit_fee_c"] == taker_fee_c(32)
+
+    skipped = FakePaperDB()
+    process_paper_trades([_rich_snapshot(away_starters_on_court=None)], [], skipped)
+    assert [row for row in skipped.rows if row["strategy_id"] == "T1_Q2_BENCH"] == []
+
+
+def test_three_point_fade_triggers_and_skips_missing_lines() -> None:
+    db = FakePaperDB()
+    process_paper_trades([_rich_snapshot(period=3)], [], db)
+    row = _by_mode(db, "T1_3PT_FADE", "TAKER")
+    assert row["fill_entry_price"] == 62
+    assert row["tp_price"] == 82
+
+    process_paper_trades([_rich_snapshot(period=3, kalshi_away_bid=37, kalshi_away_ask=39)], [], db)
+    stopped = _by_mode(db, "T1_3PT_FADE", "TAKER")
+    assert stopped["status"] == "CLOSED_SL"
+    assert stopped["exit_price"] == 37
+    assert float(stopped["net_pnl_c"]) == round(37 - 62 - taker_fee_c(62) - taker_fee_c(37), 2)
+
+    skipped = FakePaperDB()
+    process_paper_trades([_rich_snapshot(away_3pt=None, home_3pt=None)], [], skipped)
+    assert [row for row in skipped.rows if row["strategy_id"] == "T1_3PT_FADE"] == []
+
+
+def test_dog_scalp_triggers_and_holds_without_a_stop() -> None:
+    db = FakePaperDB()
+    process_paper_trades(
+        [
+            _rich_snapshot(
+                period=2,
+                kalshi_open_home_ask=36,
+                kalshi_home_ask=24,
+                kalshi_home_bid=22,
+            )
+        ],
+        [],
+        db,
+    )
+    row = _by_mode(db, "DOG_SCALP_20C", "TAKER")
+    assert row["team"] == "NYK"
+    assert row["fill_entry_price"] == 24
+    assert row["tp_price"] == 39
+
+    process_paper_trades(
+        [_rich_snapshot(period=2, kalshi_open_home_ask=36, kalshi_home_ask=12, kalshi_home_bid=10)],
+        [],
+        db,
+    )
+    held = _by_mode(db, "DOG_SCALP_20C", "TAKER")
+    assert held["status"] == "OPEN"
+    process_paper_trades(
+        [_rich_snapshot(period=2, kalshi_open_home_ask=36, kalshi_home_bid=39, kalshi_home_ask=41)],
+        [],
+        db,
+    )
+    closed = _by_mode(db, "DOG_SCALP_20C", "TAKER")
+    assert closed["status"] == "CLOSED_TP"
+    assert closed["outcome"] == "WON"
+    assert closed["exit_price"] == 39

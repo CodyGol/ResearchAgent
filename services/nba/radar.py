@@ -48,7 +48,7 @@ from services.nba.kalshi_fees import FeeInputError, kalshi_fee
 from services.nba.paper_trader import process_paper_trades, settle_paper_trades
 from services.nba.radar_rules import ScoreSnapshot
 from services.nba.radar_signals import receipt_stamp, signal_view
-from services.nba.team_state import fetch_team_states, leaderboard_row, lookup_state, public_state
+from services.nba.team_state import canonical_tricode, fetch_team_states, leaderboard_row, lookup_state, public_state
 from services.nfl.team_state import NflStateFeedError
 from services.nfl.team_state import fetch_team_states as fetch_nfl_team_states
 from services.nfl.team_state import leaderboard_row as nfl_leaderboard_row
@@ -91,7 +91,22 @@ ENRICHMENT_KEYS = (
     "home_ft",
     "espn_state",
 )
+LINEUP_KEYS = (
+    "home_starters_on_court",
+    "away_starters_on_court",
+    "home_3pt",
+    "away_3pt",
+)
 SHOOTING_KEYS = ("away_fg", "home_fg", "away_ft", "home_ft")
+NBA_SCOREBOARD_URL = "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json"
+NBA_BOXSCORE_URL = "https://cdn.nba.com/static/json/liveData/boxscore/boxscore_{gid}.json"
+NBA_LIVE_HEADERS = {
+    "Accept": "application/json,text/plain,*/*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:158.0) Gecko/20100101 Firefox/158.0",
+    "Referer": "https://www.nba.com/",
+    "Origin": "https://www.nba.com",
+}
 THREE_STAT = "threePointFieldGoalsMade-threePointFieldGoalsAttempted"
 FG_STAT = "fieldGoalsMade-fieldGoalsAttempted"
 FT_STAT = "freeThrowsMade-freeThrowsAttempted"
@@ -402,6 +417,7 @@ def run_tick(now: datetime | None = None) -> dict[str, Any]:
         except Exception as exc:
             logger.exception("radar snapshot skipped game_id=%s: %s", game_id, exc)
             errors += 1
+    _attach_box_fields(snapshots, taped)
     written = _insert_snapshots(snapshots)
     sent = 0
     claimed: list[dict[str, Any]] = []
@@ -479,6 +495,12 @@ def _paper_snapshots(
                 "kalshi_away_ask": row.get("kalshi_away_ask"),
                 "kalshi_home_bid": row.get("kalshi_home_bid"),
                 "kalshi_home_ask": row.get("kalshi_home_ask"),
+                "kalshi_open_away_ask": row.get("kalshi_open_away_ask"),
+                "kalshi_open_home_ask": row.get("kalshi_open_home_ask"),
+                "away_starters_on_court": row.get("away_starters_on_court"),
+                "home_starters_on_court": row.get("home_starters_on_court"),
+                "away_3pt": row.get("away_3pt"),
+                "home_3pt": row.get("home_3pt"),
                 "captured_at": moment.isoformat(),
             }
         )
@@ -561,6 +583,11 @@ def _insert_many(table: str, rows: list[dict[str, Any]]) -> None:
                 attempt = [_without(row, ENRICHMENT_KEYS) for row in rows]
                 dropped.append("enrichment")
                 logger.warning("%s enrichment columns missing; wrote the rows without them", table)
+                continue
+            if "lineup" not in dropped:
+                attempt = [_without(row, LINEUP_KEYS) for row in attempt]
+                dropped.append("lineup")
+                logger.warning("%s lineup columns missing; wrote the rows without them", table)
                 continue
             if "kalshi" not in dropped:
                 attempt = [_without(row, KALSHI_KEYS) for row in attempt]
@@ -1949,6 +1976,7 @@ def _snapshot_row(
         payload["kalshi_open_interest"] = quote["kalshi_open_interest"]
     payload.update(_locked_open_asks(previous, quote, int(row.get("game_status") or 0)))
     payload.update(_shooting_fields(row))
+    payload.update(_lineup_fields(row))
     return payload
 
 
@@ -1969,6 +1997,138 @@ def _locked_open_asks(previous: dict[str, Any] | None, quote: dict[str, Any], st
         if ask is not None:
             locked[key] = ask
     return locked
+
+
+def _lineup_fields(row: dict[str, Any]) -> dict[str, Any]:
+    found: dict[str, Any] = {}
+    for key in LINEUP_KEYS:
+        if key in row:
+            found[key] = row.get(key)
+    return found
+
+
+def snapshot_box_fields(payload: Any) -> dict[str, Any]:
+    """Starters on court and 3PT made-attempted from one NBA live box score. Missing fields stay None."""
+
+    empty = {key: None for key in LINEUP_KEYS}
+    game = payload.get("game") if isinstance(payload, dict) else None
+    if not isinstance(game, dict):
+        return empty
+    home_starters, home_3pt = _team_box_fields(game.get("homeTeam"))
+    away_starters, away_3pt = _team_box_fields(game.get("awayTeam"))
+    return {
+        "home_starters_on_court": home_starters,
+        "away_starters_on_court": away_starters,
+        "home_3pt": home_3pt,
+        "away_3pt": away_3pt,
+    }
+
+
+def _team_box_fields(team: Any) -> tuple[int | None, str | None]:
+    if not isinstance(team, dict):
+        return None, None
+    players = team.get("players")
+    starters: int | None = None
+    if isinstance(players, list) and players:
+        count = 0
+        seen = False
+        malformed = False
+        for player in players:
+            if not isinstance(player, dict):
+                malformed = True
+                break
+            if "starter" not in player or "oncourt" not in player:
+                malformed = True
+                break
+            seen = True
+            if str(player.get("starter")) == "1" and str(player.get("oncourt")) == "1":
+                count += 1
+        if seen and not malformed:
+            starters = count
+    stats = team.get("statistics") if isinstance(team.get("statistics"), dict) else {}
+    made = _optional_int(stats.get("threePointersMade"))
+    attempted = _optional_int(stats.get("threePointersAttempted"))
+    three = f"{made}-{attempted}" if made is not None and attempted is not None else None
+    return starters, three
+
+
+def _attach_box_fields(
+    snapshots: list[dict[str, Any]],
+    taped: list[tuple[dict[str, Any], dict[str, Any]]],
+) -> None:
+    """Copy live box-score fields onto the snapshot and the paper-trader row. A miss leaves them null."""
+
+    fields = _live_box_fields(taped)
+    by_game = {str(row.get("game_id") or ""): row for _game, row in taped}
+    for snapshot in snapshots:
+        game_id = str(snapshot.get("game_id") or "")
+        extra = fields.get(game_id) or {key: None for key in LINEUP_KEYS}
+        snapshot.update(extra)
+        current = by_game.get(game_id)
+        if current is not None:
+            current.update(extra)
+
+
+def _live_box_fields(taped: list[tuple[dict[str, Any], dict[str, Any]]]) -> dict[str, dict[str, Any]]:
+    if not taped:
+        return {}
+    try:
+        mapping = _nba_game_ids(taped)
+    except Exception as exc:
+        logger.warning("radar nba scoreboard skipped: %s", exc)
+        mapping = {}
+    found: dict[str, dict[str, Any]] = {}
+
+    def load(game_id: str, nba_id: str | None) -> tuple[str, dict[str, Any]]:
+        if not nba_id:
+            return game_id, {key: None for key in LINEUP_KEYS}
+        try:
+            with httpx.Client(timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS), headers=NBA_LIVE_HEADERS) as client:
+                payload = _get_json(client, NBA_BOXSCORE_URL.format(gid=nba_id))
+            return game_id, snapshot_box_fields(payload)
+        except Exception as exc:
+            logger.warning("radar nba boxscore skipped game_id=%s: %s", game_id, exc)
+            return game_id, {key: None for key in LINEUP_KEYS}
+
+    with ThreadPoolExecutor(max_workers=BOX_WORKERS) as pool:
+        jobs = []
+        for game, row in taped:
+            game_id = str(game.get("gameId") or row.get("game_id") or "")
+            jobs.append(pool.submit(load, game_id, mapping.get(game_id)))
+        for job in jobs:
+            try:
+                game_id, extra = job.result()
+            except Exception as exc:
+                logger.warning("radar nba boxscore worker failed: %s", exc)
+                continue
+            found[game_id] = extra
+    return found
+
+
+def _nba_game_ids(taped: list[tuple[dict[str, Any], dict[str, Any]]]) -> dict[str, str]:
+    with httpx.Client(timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS), headers=NBA_LIVE_HEADERS) as client:
+        payload = _get_json(client, NBA_SCOREBOARD_URL)
+    games = ((payload.get("scoreboard") or {}) if isinstance(payload.get("scoreboard"), dict) else {}).get("games")
+    if not isinstance(games, list):
+        return {}
+    index: dict[tuple[str, str], str] = {}
+    for game in games:
+        if not isinstance(game, dict):
+            continue
+        away = canonical_tricode(str((game.get("awayTeam") or {}).get("teamTricode") or ""))
+        home = canonical_tricode(str((game.get("homeTeam") or {}).get("teamTricode") or ""))
+        nba_id = str(game.get("gameId") or "")
+        if away and home and nba_id:
+            index[(away, home)] = nba_id
+    mapped: dict[str, str] = {}
+    for game, row in taped:
+        game_id = str(game.get("gameId") or row.get("game_id") or "")
+        away = canonical_tricode(str(row.get("away_team") or ""))
+        home = canonical_tricode(str(row.get("home_team") or ""))
+        nba_id = index.get((away, home))
+        if game_id and nba_id:
+            mapped[game_id] = nba_id
+    return mapped
 
 
 def _shooting_fields(row: dict[str, Any]) -> dict[str, str]:

@@ -14,6 +14,7 @@ from services.nba.radar import (
     _spread_from_odds,
     _summary_stats,
     secret_matches,
+    snapshot_box_fields,
 )
 from services.nba.radar_rules import (
     BUY_LOW_FAV,
@@ -354,3 +355,51 @@ def test_secret_matches_fails_closed() -> None:
     assert secret_matches("wrong", "right") is False
     assert secret_matches(None, "right") is False
     assert secret_matches("right", "") is False
+
+
+def test_box_fields_count_starters_on_court_and_format_threes() -> None:
+    payload = {
+        "game": {
+            "homeTeam": {
+                "players": [
+                    {"starter": "1", "oncourt": "1"},
+                    {"starter": "1", "oncourt": "0"},
+                    {"starter": "0", "oncourt": "1"},
+                    {"starter": "1", "oncourt": "1"},
+                ],
+                "statistics": {"threePointersMade": 6, "threePointersAttempted": 18},
+            },
+            "awayTeam": {
+                "players": [
+                    {"starter": "1", "oncourt": "1"},
+                    {"starter": "1", "oncourt": "1"},
+                    {"starter": "1", "oncourt": "1"},
+                ],
+                "statistics": {"threePointersMade": 2, "threePointersAttempted": 11},
+            },
+        }
+    }
+    assert snapshot_box_fields(payload) == {
+        "home_starters_on_court": 2,
+        "away_starters_on_court": 3,
+        "home_3pt": "6-18",
+        "away_3pt": "2-11",
+    }
+
+
+def test_malformed_box_fields_stay_null() -> None:
+    assert snapshot_box_fields(None) == {
+        "home_starters_on_court": None,
+        "away_starters_on_court": None,
+        "home_3pt": None,
+        "away_3pt": None,
+    }
+    broken = {
+        "game": {
+            "homeTeam": {"players": [{"starter": "1"}], "statistics": {"threePointersMade": "x"}},
+            "awayTeam": "bad",
+        }
+    }
+    assert snapshot_box_fields(broken)["home_starters_on_court"] is None
+    assert snapshot_box_fields(broken)["home_3pt"] is None
+    assert snapshot_box_fields(broken)["away_starters_on_court"] is None
